@@ -1,0 +1,21 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"declaration": true,
+		"emitDeclarationOnly": true,
+		"outDir": "./dist",
+		"rootDir": "./src"
+	},
+	"include": ["src"],
+	"exclude": [
+		"node_modules",
+		"dist",
+		"src/**/*.test.ts",
+		"src/**/*-test-support.ts",
+		"src/**/*-harness.ts",
+		"src/**/test-boot.ts",
+		"src/**/test-db.ts",
+		"src/ledger.fixtures.ts"
+	]
+}

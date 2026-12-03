@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Payload ${{ matrix.payload }} · ${{ matrix.db }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        payload: ['4', '3']
+        db: [sqlite, postgres, mongodb]
+    env:
+      TEST_DB: ${{ matrix.db }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Payload 4
+        if: matrix.payload == '4'
+        run: |
+          npm run typecheck
+          npm run lint
+          npm run test:unit
+          npm run test:int
+      - name: Payload 3
+        if: matrix.payload == '3'
+        run: |
+          scripts/test-payload3.sh typecheck
+          scripts/test-payload3.sh unit
+          scripts/test-payload3.sh int
+
+  e2e:
+    name: E2E (Payload ${{ matrix.payload }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        payload: ['4', '3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: npx playwright install --with-deps chromium
+      - if: matrix.payload == '4'
+        run: npm run test:e2e
+      - if: matrix.payload == '3'
+        run: scripts/test-payload3.sh e2e
+
+  live:
+    # The Stripe sandbox. Runs only when the repository has a test-mode key configured (the tests skip
+    # themselves otherwise); secrets reach pushes and pull requests from this repository, not forks.
+    name: Live (Stripe sandbox)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: npm run test:live
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: npm run build
+      - run: npm pack --dry-run

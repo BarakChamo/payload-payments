@@ -1,0 +1,171 @@
+# Concepts
+
+## Accounts and payers
+
+Every balance belongs to an **account**, either `personal` (one per user, created on first use) or
+`team` (created and joined through the host). Accounts and memberships live in the host's own
+collections; billing reads them through the `BillingAccounts` interface (see
+[Configuration](configuration.md#accounts)).
+
+A request's **payer** is the account the caller selected (`activeAccountId` in the session), or
+their personal account when they selected none. A member whose membership has `canManage` may
+change the account's plan and buy credits for it.
+
+## The catalog
+
+The catalog, from `defineBilling`, declares everything billing sells and charges for:
+
+- **Meters**: metered actions, each with a unit and a credit cost per unit.
+- **Plans**: what each period grants (credits, or units of a meter used before credits), `limits`
+  your code enforces, `features`, per-meter daily limits, a price and an optional trial.
+- **Credit types**: kinds of credits with a spending `priority` and an optional expiry.
+- **Credit packs**: credits sold for money.
+- **Offers**: plan access for a number of days, sold for credits.
+
+The catalog is typed by its own keys, so `meter`, `plan`, `limit` and `feature` arguments are
+checked at compile time across the client, the hooks and `createAccountAccess`.
+
+## The ledger
+
+Every change to an account's credits is a **ledger row**, written once under a unique key and never
+changed. Each row that affects a balance takes the account's next **sequence** number, so two
+writers cannot both spend the same credits: the second fails its insert, rereads the balance and
+tries again (or answers `BILLING_BUSY` when contention persists, which the caller retries with the
+same key).
+
+Row kinds: `usage` (a debit), `purchase`, `adjustment`, `spend`, `expiry`, `reversal` and
+`dispute`.
+
+The **balance** is a fold of the ledger. `billing-balances` caches the fold per account with the
+sequence it reached; a read folds the snapshot plus any later rows, and rebuilds the snapshot when
+it is missing or stale. The fold is deterministic: applying rows in sequence order from any snapshot
+reaches the same state.
+
+Every key is an **idempotency key**. Debits, grants, spends and offer purchases replay the first
+result when called again with the same key, and answer `KEY_CONFLICT` (or `GRANT_KEY_CONFLICT`)
+when the key was used for a different request. Key prefixes the runtime writes (`hold:`,
+`outcome:`, `stripe:`, `offer:`, `payment:`, `reverse:`, `dispute:`, `expire:`) are refused in
+caller keys.
+
+## Lots and spending order
+
+Credits are issued in **lots**: an amount of one credit type, with an expiry when the type has
+`expiresAfterDays`. A pack issues one lot per credit type it grants.
+
+A debit is paid in this order:
+
+1. the meter's own allowance for the period (plan `grants` in meter units);
+2. period credits (the plan's `credits` grant for the period);
+3. lots, by ascending credit-type `priority`, then soonest expiry, then oldest;
+4. billed overage, only when the meter has `overage`, the account has a live subscription, and its
+   provider reports usage.
+
+When none of these covers the cost, the debit fails with `INSUFFICIENT_CREDITS`, carrying what
+was `required` and what was `available`.
+
+Expired lots are written off with an `expiry` row the next time the account's balance is read, and
+are never drawn. Reading each account's balance on a schedule is therefore an expiry sweep; nothing
+else has to run.
+
+### Periods
+
+Plan grants renew each **allowance period**: monthly, anchored to the subscription's start for paid
+accounts and to the calendar month otherwise. Annual subscriptions still have monthly credit
+windows. Daily meter limits (`actions: { meter: { dailyLimit } }`) reset at midnight UTC.
+
+## Reservations
+
+A metered debit may **reserve** its credits (`reserve: true`): the ledger row holds them while the
+work runs, and the response carries a `reservation` id (`hold:...`). Then:
+
+- **capture** it when the work's result is saved, with `captureReservation(req, operation, key)`
+  inside the same Payload request, so the result and the capture commit together on a
+  transactional database;
+- **release** it when the work fails (`POST <basePath>/release` or `client.release`), which returns
+  what it drew to the lots it drew from.
+
+A reservation neither captured nor released within ten minutes is released on the account's next
+balance read.
+
+## Credit packs
+
+Packs have two owners:
+
+- **Code-owned packs** are the catalog's `creditPacks`. They change only in code and are not stored.
+  Their keys are reserved: no stored pack may use one. If a stored pack already holds a key that code
+  later claims, code's pack sells and each boot logs the stored one until an admin archives it.
+- **Admin-managed packs** live in `billing-credit-packs`. Admins (the `catalog` capability) create,
+  reprice and archive them; every new pack and every save of an active one is checked against the
+  catalog. A pack's key never changes, and packs are archived (`active` unticked), not deleted, so
+  payment history always names the same pack.
+
+The storefront lists both in one order: `sortOrder`, then key.
+
+## Offers and access grants
+
+An **offer** sells access to a plan for `durationDays` at a credit price. The spend and the access
+grant are written together; on a database with transactions they commit or fail together, and
+elsewhere a retry with the same key writes whatever is missing. Buying an offer again while its
+access is active extends it from the current expiry.
+
+An **access grant** gives an account a plan's features and limits until `expiresAt`, without
+changing its subscription. Effective features are the union of the base plan's and active grants';
+each limit is the largest. Grants do not add credits or daily allowances. Product code issues them
+with `createAccountAccess(catalog).grant(...)`, and admins in the `billing-access-grants`
+collection.
+
+## Payments
+
+A **payment** records money taken for a credit pack. Its life:
+
+1. **Quote.** The pack is priced in the requested currency (its explicit price point, or the
+   primary price converted through `rates`) and a pending payment is created with that quote. The
+   quote can be paid for the catalog's `quoteMinutes` (default 30); after that, `quoteExpiresAt`.
+2. **Checkout.** The gateway opens a hosted checkout that closes at `quoteExpiresAt`, fitted into
+   the gateway's own `expiry` range.
+3. **Decision.** The payment is decided by a **lookup**, asking the gateway what happened, whether
+   triggered by a notice or by a reconcile run. A paid lookup confirms it; a failed one fails it.
+4. **Grant.** Confirmation issues the pack's lots exactly once. A paid amount or currency that
+   differs from the quote, or a payment first confirmed more than an hour after its quote expired,
+   grants nothing: the payment is failed and logged for an operator to refund.
+
+Payments taken outside any gateway are recorded by staff (provider `manual`) and confirmed at
+once, or created and confirmed by product code (`createAccountAccess(catalog).payments`) after it
+verifies them itself, for example an app-store receipt.
+
+### References
+
+Billing names each payment by a **reference** of 32 lowercase hex characters, which fits every
+provider's reference rules. The gateway's own id for the checkout is kept as `checkoutRef`, and its
+id for the money (used for refunds and disputes) as `providerRef`.
+
+### Currencies
+
+Currency codes are ISO 4217, accepted in any case and stored in lower case wherever they enter:
+the catalog, pack prices, checkout, manual payments and gateway answers. Amounts are integers in
+the currency's minor unit (cents, or whole yen). A gateway changes case at its own edge if its
+provider wants upper case.
+
+## Reversals
+
+A **refund** or a lost **chargeback** reverses a payment's credits in proportion to the amount
+reversed. Credits still unspent are removed. For credits already spent, the catalog's `reversals`
+policy decides:
+
+- `absorb`: the seller writes them off (the default for refunds);
+- `debt`: the account owes them, and later credits repay the debt first (the default for
+  chargebacks).
+
+With `revokeAccess` (the default), access bought with reversed credits is revoked.
+
+A **dispute** freezes the payment's lots while it is open: they cannot be spent. A won dispute
+releases them; a lost one charges back. Each refund and each dispute state is applied once, keyed
+by the provider's refund or dispute id.
+
+## Subscriptions
+
+Subscriptions are billed by a `SubscriptionProvider`. Billing decides who may subscribe, to which
+plan, whether a trial applies (once per account) and whether a plan change is allowed; the provider
+takes the money and reports back. The account's plan is read from `billing-subscriptions` (what
+the provider reported) and `billing-paid-periods` (periods an invoice paid for). See
+[Subscriptions](subscriptions.md).

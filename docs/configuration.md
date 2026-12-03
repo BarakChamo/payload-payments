@@ -1,0 +1,222 @@
+# Configuration
+
+`billingPlugin(options)` from `payload-payments/plugin` installs billing into a Payload config.
+
+```ts
+import { billingPlugin, roleAccess, fixedRates } from 'payload-payments/plugin'
+
+billingPlugin({
+	catalog, // required
+	accounts, // required
+	access, // required
+	hosts: ['app.example.com'], // required
+	payments: [],
+	subscriptions: undefined,
+	reconcile: undefined,
+	rates: undefined,
+	seedPacks: [],
+	collections: {},
+	endpoints: { basePath: '/billing' },
+	admin: { group: 'Billing' },
+	disabled: false,
+})
+```
+
+## Options
+
+| Option          | Type                                                    | Default      | Description                                                                                                                          |
+| --------------- | ------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `catalog`       | `BillingCatalog`                                        | (required)   | The catalog from `defineBilling`, code-owned credit packs included. See [The catalog](#the-catalog).                                |
+| `accounts`      | `BillingAccounts`                                       | (required)   | Where billing accounts live and who belongs to them. See [Accounts](#accounts).                                                      |
+| `access`        | `BillingAccess`                                         | (required)   | Who may read records, adjust credits, manage the catalog, take payments and record usage. See [Access](#access).                    |
+| `hosts`         | `string[]`                                              | (required)   | Hostnames a purchase may come from and return to. `*` matches any run of characters except `/`, such as `*.example.com`.           |
+| `payments`      | `PaymentGateway[]`                                      | `[]`         | Credit-pack payment gateways. A checkout uses the first one that charges in its currency, or the one it names.                      |
+| `subscriptions` | `SubscriptionProvider`                                  | none         | Bills plans and overage. Without one, every account is on the catalog's free plan and the subscription routes answer `BILLING_DISABLED`. |
+| `reconcile`     | `{ secret: string; batch?: number }`                    | none         | Mounts `<basePath>/payments/reconcile`, guarded by `Authorization: Bearer <secret>`. `batch` is payments per run, 25 by default.     |
+| `rates`         | `RateSource`                                            | none         | Exchange rates for a catalog with `conversion`. Without it, a pack sells only in currencies it has an explicit price in.           |
+| `seedPacks`     | `CreditPackInput[]`                                     | `[]`         | Admin-managed starter packs, created at boot when no stored pack holds their key. See [Seed packs](#seed-packs).                   |
+| `collections`   | `Partial<Record<BillingCollection, BillingCollectionOptions>>` | `{}`  | Slugs and overrides per collection. See [Collections](#collections).                                                                 |
+| `endpoints`     | `{ basePath?: string }`                                 | `/billing`   | Where the endpoints are mounted under Payload's API route.                                                                            |
+| `admin`         | `{ group?: string }`                                    | `Billing`    | The admin navigation group of the billing collections.                                                                                |
+| `disabled`      | `boolean`                                               | `false`      | Installs the collections, so the schema does not change, but no endpoints and no pack seeding.                                       |
+
+The plugin throws an `InvariantError` at config build when:
+
+- two payment gateways share a provider name, or one is named `manual` (reserved for payments staff
+  record by hand);
+- a seed pack is invalid, repeats a key, or uses a key a code-owned pack holds;
+- a collection override changes the slug or drops a billing field.
+
+## The catalog
+
+`defineBilling(input)` from `payload-payments` parses a catalog and types it by its own meter,
+plan, limit and feature keys. An invalid catalog throws, listing every problem.
+
+| Field               | Description                                                                                                                          |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                | Prefixes every Stripe lookup key and meter event, so several catalogs can share one Stripe account.                                |
+| `currency`          | The primary ISO currency code. Plans are priced in it.                                                                               |
+| `currencies`        | Further currencies credit packs may be priced in.                                                                                    |
+| `conversion`        | `{ round: 'minor' \| 'major' }`. Lets packs without a price point in a currency convert the primary price, using `rates`.           |
+| `quoteMinutes`      | How long a payment quote can be paid, 30 to 1440 minutes. Default 30.                                                              |
+| `accounts`          | Which account types are billed: `personal`, `team` or both.                                                                          |
+| `meters`            | Metered actions by key: `label`, `unit`, `credits` per unit, optional `requiresFeature`, and optional `overage: { unitAmount }` in minor units per unit (decimals allowed). |
+| `plans`             | Plans by key: `label`, optional `price: { monthly, annual? }` in minor units, `grants` (`credits` or meter units per period), `limits`, optional `features`, `actions` (per-meter `dailyLimit`), `accounts`, `trialDays` and `enrollment` (`self_serve` or `invite`). |
+| `defaultPlan`       | The plan accounts without a subscription are on. Inferred when exactly one self-serve plan has no price.                          |
+| `features`          | Feature labels by key. Plans list the keys they include.                                                                             |
+| `transitions`       | Per plan pair: `immediate`, `renewal` or `blocked`. Without an entry, upgrades by monthly price apply now and downgrades at renewal. |
+| `creditTypes`       | Credit types by key: `label`, `priority` (lower is spent first) and optional `expiresAfterDays`. Default: one never-expiring `credits` type. |
+| `defaultCreditType` | The type adjustments and a pack's `credits` shorthand issue. Required with several never-expiring types.                          |
+| `bonusCreditType`   | The type a pack's `bonus` shorthand issues.                                                                                          |
+| `creditPacks`       | Packs owned by code, by key. Admins see them on sale but cannot edit them.                                                          |
+| `integerCredits`    | Credits are whole numbers: costs round up and prorated grants round down.                                                          |
+| `reasons`           | Labels for reasons credits come in, beyond the built-in `purchase` and `adjustment`.                                               |
+| `offers`            | Time-limited plan access sold for credits: `label`, `plan`, `durationDays`, `credits`.                                             |
+| `reversals`         | `refund` and `chargeback` policy for credits already spent (`absorb` or `debt`), and `revokeAccess` (default `true`). Defaults: refund `absorb`, chargeback `debt`. |
+
+Each plan must define the same `limits`. Grants name only `credits` or a declared meter. A parsed
+catalog can be passed to `defineBilling` again.
+
+## Accounts
+
+The plugin does not create users or accounts. The host implements `BillingAccounts`, and billing
+reads accounts and memberships only through it. Ids are the host's, passed as strings.
+
+```ts
+import type { BillingAccounts } from 'payload-payments/plugin'
+
+export const accounts: BillingAccounts = {
+	slug: 'organizations', // the collection billing relationships point at
+	byId: async (payload, accountId, req) => ({ id, name, type: 'team' }), // or undefined
+	personalFor: async (payload, user) => personalAccount, // created on first use; must be safe under races
+	memberships: async (payload, userId) => [{ account, role: 'owner', canManage: true }],
+	membershipIn: async (payload, userId, accountId) => membership, // or undefined
+	userById: async (payload, userId) => ({ id, name }), // or undefined
+	session: async (payload, headers) => ({ user, activeAccountId: null }), // or undefined
+}
+```
+
+| Member          | Description                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `slug`          | The account collection. Billing collections relate to it, and store ids in its id type (serial, text or ObjectId).     |
+| `byId`          | An account as billing reads it (`{ id, name, type }`), or `undefined`.                                                  |
+| `personalFor`   | The user's personal account. Called whenever billing needs one, so create it lazily and idempotently.                   |
+| `memberships`   | Every account the user belongs to, with their `role` and whether they `canManage` it (change plans, buy credits).       |
+| `membershipIn`  | One membership, or `undefined` when the user is not a member.                                                            |
+| `userById`      | A user by id, used by service debits that name a `userId`.                                                              |
+| `session`       | The signed-in caller of a request, from its headers, and the account they selected (`activeAccountId`, or `null` for their personal account). |
+
+When the host renames an account, call `accountRenamed(payload, accountId)` from
+`payload-payments/plugin`, so the subscription provider's customer keeps the new name.
+
+The [accounts and access example](../examples/accounts-and-access) implements both interfaces over
+plain Payload collections.
+
+## Access
+
+`BillingAccess` names a rule for each capability billing guards. A rule is
+`(req: PayloadRequest) => boolean | Promise<boolean>`, independent of Payload's access types.
+
+| Capability | Guards                                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------------------------ |
+| `read`     | Reading the ledger, balances, payments, paid periods, packs and grants in the admin and REST API.      |
+| `adjust`   | Recording a credit adjustment by hand, or resetting a cached balance.                                 |
+| `catalog`  | Creating and editing credit packs and access grants.                                                  |
+| `payments` | Recording a payment taken outside the app (`POST <basePath>/payments`) and refunding a payment.       |
+| `usage`    | Service debits (`POST <basePath>/debit`) and releasing reservations.                                  |
+
+`roleAccess({ staff, admin, service })` builds the common setup from three rules: staff `read` and
+`adjust`, admins also manage the `catalog` and `payments`, and the service account records `usage`.
+Write the object by hand to split capabilities differently, for example to let a finance role
+refund without editing the ledger.
+
+Account managers (members whose membership has `canManage`) may buy packs and offers and manage
+subscriptions for their accounts. That check uses `BillingAccounts`, not `BillingAccess`.
+
+## Hosts
+
+`hosts` lists the hostnames browser purchases may come from. Checkout, offer purchase, subscription
+checkout, portal and plan-change requests must carry an `Origin` header whose host matches, over
+`https:`. Plain `http:` is accepted only for `localhost` and `*.localhost`. The checkout returns the
+buyer to that origin.
+
+## Collections
+
+| Name           | Default slug            | Holds                                                                    |
+| -------------- | ----------------------- | ------------------------------------------------------------------------ |
+| `ledger`       | `billing-ledger`        | Append-only ledger rows                                                  |
+| `balances`     | `billing-balances`      | Cached balance snapshots, one per account                                |
+| `payments`     | `billing-payments`      | Payment records with their quote, status, references and refunds        |
+| `creditPacks`  | `billing-credit-packs`  | Admin-managed credit packs                                               |
+| `paidPeriods`  | `billing-paid-periods`  | Periods a subscription invoice paid for                                  |
+| `accessGrants` | `billing-access-grants` | Time-limited plan access (offers and grants)                             |
+| `customers`    | `billing-customers`     | Each account's customer reference at each provider                      |
+| `subscriptions`| `billing-subscriptions` | What the subscription provider reported about each account              |
+
+Rename a collection with `slug`, and change it with `overrides`:
+
+```ts
+billingPlugin({
+	// ...
+	collections: {
+		ledger: { slug: 'wallet-ledger' },
+		payments: {
+			overrides: (defaults) => ({
+				...defaults,
+				admin: { ...defaults.admin, hidden: true },
+				fields: [...defaults.fields, { name: 'invoiceNumber', type: 'text' }],
+			}),
+		},
+	},
+})
+```
+
+An override receives billing's collection config and returns yours. Keep billing's fields and
+slug, and compose with `defaults.hooks` rather than replacing them; dropping a field or changing the
+slug throws at config build. Billing code reads the installed slugs, so renamed collections work
+everywhere. `DEFAULT_SLUGS` exports the defaults.
+
+Billing's own code states `overrideAccess` on every Local API call. Through the admin UI and the
+REST API, the collections follow `access`:
+
+- ledger rows are never edited or deleted; callers with `adjust` may create one, which is a staff
+  adjustment;
+- a balance snapshot can only be deleted (by `adjust`), which rebuilds it from the ledger on the
+  next read;
+- payments, subscriptions, customers and paid periods are read-only (`read`);
+- credit packs and access grants are edited by `catalog`.
+
+## Endpoints
+
+`endpoints.basePath` (default `/billing`) is joined to Payload's API route, so the defaults are
+under `/api/billing`. See [HTTP API](http-api.md) for each route.
+
+## Rates
+
+A `RateSource` is `{ name, rate({ from, to }) }`, returning `Result<{ value, source }, GatewayError>`
+where `value` is units of `to` per unit of `from`. `fixedRates(name, { eur: 0.92 })` serves fixed
+rates from the primary currency, such as rates an operator publishes daily. A missing pair answers
+`RATE_UNAVAILABLE` at checkout.
+
+## Seed packs
+
+```ts
+billingPlugin({
+	// ...
+	seedPacks: [{ key: 'boost', label: '250 credits', credits: 250, price: 1000 }],
+})
+```
+
+Each boot creates every seed pack whose key no stored pack holds; list order is the default
+`sortOrder`. Seeding never changes an existing pack, so admins own packs once they exist.
+
+A pack has a lower snake case `key` that never changes, a `label`, a primary `price` in minor units,
+optional `prices` per further currency, an optional `sortOrder`, and its credits stated once:
+`grants` by credit type, or the shorthand `credits` (the default type) plus optional `bonus` (the
+bonus type).
+
+## Database migrations
+
+The plugin adds collections, so generate and run migrations as you would for your own collections
+after installing or upgrading it. Generate them with the plugin installed, with the same options
+you deploy with.

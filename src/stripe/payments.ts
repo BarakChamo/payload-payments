@@ -1,0 +1,243 @@
+/**
+ * @description Stripe as a credit-pack payment gateway, and the reference implementation of
+ * `payload-payments/gateway`. A checkout is a hosted Checkout session charging the payment's
+ * quote inline, so packs need no Stripe products or prices; a lookup retrieves the session (and its
+ * payment intent) by the id billing kept; a notice is a signed webhook event; a refund is Stripe's
+ * idempotent refund. Adaptive Pricing, which shows the buyer another currency, is reported in the
+ * currency the session was created in.
+ */
+
+import { err, ok } from '@tenets/result'
+import type { Result } from '@tenets/result'
+import type { Stripe } from 'stripe'
+import { z } from 'zod'
+
+import { defineGateway, gatewayError } from '../gateway/index.js'
+import type { GatewayError, NoticeHint, PaymentGateway, PaymentOutcome } from '../gateway/index.js'
+import { PROVIDER } from './customers.js'
+
+/** @description What the Stripe gateway is built from. */
+export interface StripeGatewayInput {
+	readonly stripe: Stripe
+	readonly webhookSecret: string
+}
+
+const paymentEvents = new Set([
+	'checkout.session.completed',
+	'checkout.session.async_payment_succeeded',
+	'checkout.session.async_payment_failed',
+	'checkout.session.expired',
+])
+
+const conversionSchema = z.object({ amount_total: z.number(), source_currency: z.string() })
+
+/** @description The Stripe id behind an expandable reference. */
+const idOf = (value: string | { readonly id: string } | null | undefined) =>
+	typeof value === 'string' ? value : value?.id
+
+/** @description Billing's payment reference on a session it started. */
+const referenceOf = (session: Stripe.Checkout.Session) => session.metadata?.['billingPayment']
+
+/**
+ * @description What a session charged in the currency it was created in. Adaptive Pricing presents
+ * another currency to the shopper and reports the original amount in `currency_conversion`.
+ */
+function chargedIn(session: Stripe.Checkout.Session) {
+	// Parsed rather than trusted: older API versions and the emulator omit the field entirely.
+	const converted = conversionSchema.safeParse(session.currency_conversion)
+	if (converted.success) {
+		return { amount: converted.data.amount_total, currency: converted.data.source_currency }
+	}
+	return session.amount_total === null || session.currency === null
+		? undefined
+		: { amount: session.amount_total, currency: session.currency }
+}
+
+/** @description Whether a completed but unpaid session's payment can no longer succeed. */
+function intentFailed(session: Stripe.Checkout.Session): boolean {
+	const intent = session.payment_intent
+	return typeof intent === 'object' && intent !== null
+		? intent.status === 'canceled' || intent.status === 'requires_payment_method'
+		: false
+}
+
+/**
+ * @description A Checkout session as a payment outcome; a paid session that does not say what it
+ * charged is an answer billing cannot use.
+ */
+function outcomeOf(session: Stripe.Checkout.Session): Result<PaymentOutcome, GatewayError> {
+	const reference = referenceOf(session) ?? ''
+	const summary = { status: session.status, payment_status: session.payment_status }
+	if (session.status === 'expired' || (session.status === 'complete' && intentFailed(session))) {
+		return ok({ status: 'failed', reference, summary })
+	}
+	if (session.status !== 'complete') {
+		return ok({ status: 'open', reference, summary })
+	}
+	if (session.payment_status === 'unpaid') {
+		return ok({ status: 'pending', reference, summary })
+	}
+	const charged = chargedIn(session)
+	return charged === undefined
+		? err(
+				gatewayError(PROVIDER, 'INVALID_RESPONSE', 'Stripe did not say what the session charged.'),
+			)
+		: ok({
+				status: 'paid',
+				reference,
+				...charged,
+				providerRef: idOf(session.payment_intent) ?? session.id,
+				summary,
+			})
+}
+
+/** @description The dispute state an event reports, or null while a closed one is undecided. */
+function disputeState(
+	event: Stripe.Event,
+	dispute: Stripe.Dispute,
+): 'opened' | 'won' | 'lost' | null {
+	if (event.type !== 'charge.dispute.closed') {
+		return 'opened'
+	}
+	if (dispute.status === 'won') {
+		return 'won'
+	}
+	return dispute.status === 'lost' ? 'lost' : null
+}
+
+/** @description What a verified Stripe event says about credit-pack payments. */
+function hintOf(event: Stripe.Event): NoticeHint {
+	const { object } = event.data
+	if (
+		paymentEvents.has(event.type) &&
+		object.object === 'checkout.session' &&
+		object.mode === 'payment'
+	) {
+		const reference = referenceOf(object)
+		// A session without billing's reference was not started by billing.
+		return reference === undefined
+			? { kind: 'unrelated' }
+			: { kind: 'payment', reference, checkoutRef: object.id }
+	}
+	if (
+		(event.type === 'refund.created' || event.type === 'refund.updated') &&
+		object.object === 'refund'
+	) {
+		const providerRef = idOf(object.payment_intent)
+		return providerRef === undefined
+			? { kind: 'unrelated' }
+			: {
+					kind: 'refund',
+					providerRef,
+					refundRef: object.id,
+					amount: object.amount,
+					succeeded: object.status === 'succeeded',
+				}
+	}
+	if (
+		(event.type === 'charge.dispute.created' || event.type === 'charge.dispute.closed') &&
+		object.object === 'dispute'
+	) {
+		const providerRef = idOf(object.payment_intent)
+		return providerRef === undefined
+			? { kind: 'unrelated' }
+			: { kind: 'dispute', providerRef, disputeRef: object.id, state: disputeState(event, object) }
+	}
+	return { kind: 'unrelated' }
+}
+
+/** @description Verifies a webhook body with Stripe's signature check. */
+export async function verifiedEvent(
+	input: StripeGatewayInput,
+	notice: { readonly headers: Headers; readonly body: string },
+): Promise<Result<Stripe.Event, { code: 'BAD_SIGNATURE'; message: string }>> {
+	try {
+		return ok(
+			await input.stripe.webhooks.constructEventAsync(
+				notice.body,
+				notice.headers.get('stripe-signature') ?? '',
+				input.webhookSecret,
+			),
+		)
+	} catch {
+		return err({ code: 'BAD_SIGNATURE', message: 'Invalid Stripe signature.' })
+	}
+}
+
+/** @description A Stripe customer for an account billing has none for yet. */
+async function newCustomer(
+	stripe: Stripe,
+	customer: { readonly id: string; readonly name: string },
+): Promise<string> {
+	const created = await stripe.customers.create(
+		{ metadata: { billingAccount: customer.id }, name: customer.name },
+		// Two first checkouts at once create one customer.
+		{ idempotencyKey: `billing-customer:${customer.id}` },
+	)
+	return created.id
+}
+
+/** @description Stripe as a credit-pack payment gateway. */
+export function stripePaymentGateway(input: StripeGatewayInput): PaymentGateway {
+	const { stripe } = input
+	return defineGateway({
+		provider: PROVIDER,
+		// Stripe charges every currency a catalog sells.
+		currencies: [],
+		// Checkout sessions close between 30 minutes and a day after creation; a minute of margin.
+		expiry: { minMinutes: 31, maxMinutes: 1439 },
+		startCheckout: async (request) => {
+			const customerRef =
+				request.customer.reference ?? (await newCustomer(stripe, request.customer))
+			const session = await stripe.checkout.sessions.create({
+				cancel_url: request.returnUrl,
+				customer: customerRef,
+				...(request.expiresAt === undefined
+					? {}
+					: { expires_at: Math.floor(request.expiresAt.getTime() / 1000) }),
+				// The quote as an inline line item: exactly the amount and currency quoted.
+				line_items: [
+					{
+						price_data: {
+							currency: request.currency,
+							product_data: { name: request.description },
+							unit_amount: request.amount,
+						},
+						quantity: 1,
+					},
+				],
+				metadata: { billingAccount: request.customer.id, billingPayment: request.reference },
+				mode: 'payment',
+				success_url: request.returnUrl,
+			})
+			return session.url === null
+				? err(gatewayError(PROVIDER, 'INVALID_RESPONSE', 'Stripe returned no Checkout page.'))
+				: ok({
+						redirectUrl: session.url,
+						checkoutRef: session.id,
+						...(request.customer.reference === undefined ? { customerRef } : {}),
+					})
+		},
+		lookup: async (keys) => {
+			if (keys.checkoutRef === undefined) {
+				return err(gatewayError(PROVIDER, 'NOT_FOUND', 'The payment has no Checkout session.'))
+			}
+			const session = await stripe.checkout.sessions.retrieve(keys.checkoutRef, {
+				expand: ['payment_intent'],
+			})
+			return outcomeOf(session)
+		},
+		readNotice: async (notice) => {
+			const verified = await verifiedEvent(input, notice)
+			return verified.ok ? ok(hintOf(verified.value)) : verified
+		},
+		acknowledgement: () => Response.json({ received: true }),
+		refund: async (request) => {
+			await stripe.refunds.create(
+				{ payment_intent: request.providerRef, amount: request.amount },
+				{ idempotencyKey: request.idempotencyKey },
+			)
+			return ok(undefined)
+		},
+	})
+}

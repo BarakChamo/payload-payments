@@ -1,0 +1,73 @@
+{
+	"compilerOptions": {
+		"lib": [
+			"DOM",
+			"DOM.Iterable",
+			"ES2024"
+		],
+		"target": "ES2022",
+		"module": "NodeNext",
+		"moduleResolution": "nodenext",
+		"strict": true,
+		"exactOptionalPropertyTypes": true,
+		"noPropertyAccessFromIndexSignature": true,
+		"noUncheckedIndexedAccess": true,
+		"noFallthroughCasesInSwitch": true,
+		"noImplicitOverride": true,
+		"allowUnreachableCode": false,
+		"allowUnusedLabels": false,
+		"verbatimModuleSyntax": true,
+		"isolatedModules": true,
+		"skipLibCheck": true,
+		"resolveJsonModule": true,
+		"noEmit": true,
+		"types": [
+			"node"
+		],
+		"paths": {
+			"payload-payments": [
+				"./src/index.ts"
+			],
+			"payload-payments/changes": [
+				"./src/changes.ts"
+			],
+			"payload-payments/http": [
+				"./src/http.ts"
+			],
+			"payload-payments/client": [
+				"./src/client.ts"
+			],
+			"payload-payments/react": [
+				"./src/react.ts"
+			],
+			"payload-payments/gateway": [
+				"./src/gateway/index.ts"
+			],
+			"payload-payments/gateway/testing": [
+				"./src/gateway/testing/index.ts"
+			],
+			"payload-payments/plugin": [
+				"./src/plugin/index.ts"
+			],
+			"payload-payments/plugin/testing": [
+				"./src/plugin/testing/index.ts"
+			],
+			"payload-payments/stripe": [
+				"./src/stripe/index.ts"
+			]
+		}
+	},
+	"include": [
+		"src",
+		"scripts",
+		"examples",
+		"test",
+		"*.config.ts"
+	],
+	"exclude": [
+		"node_modules",
+		"dist",
+		".tmp",
+		"dev"
+	]
+}

@@ -1,0 +1,59 @@
+{
+	"extends": "../tsconfig.json",
+	"compilerOptions": {
+		"allowJs": true,
+		"jsx": "react-jsx",
+		"noEmit": true,
+		"plugins": [
+			{
+				"name": "next"
+			}
+		],
+		"paths": {
+			"@payload-config": [
+				"./payload.config.ts"
+			],
+			"payload-payments": [
+				"../src/index.ts"
+			],
+			"payload-payments/changes": [
+				"../src/changes.ts"
+			],
+			"payload-payments/http": [
+				"../src/http.ts"
+			],
+			"payload-payments/client": [
+				"../src/client.ts"
+			],
+			"payload-payments/react": [
+				"../src/react.ts"
+			],
+			"payload-payments/gateway": [
+				"../src/gateway/index.ts"
+			],
+			"payload-payments/gateway/testing": [
+				"../src/gateway/testing/index.ts"
+			],
+			"payload-payments/plugin": [
+				"../src/plugin/index.ts"
+			],
+			"payload-payments/plugin/testing": [
+				"../src/plugin/testing/index.ts"
+			],
+			"payload-payments/stripe": [
+				"../src/stripe/index.ts"
+			]
+		}
+	},
+	"include": [
+		"**/*.ts",
+		"**/*.tsx",
+		"../src/**/*.ts",
+		"../src/**/*.tsx",
+		"next-env.d.ts",
+		".next/types/**/*.ts"
+	],
+	"exclude": [
+		"node_modules"
+	]
+}

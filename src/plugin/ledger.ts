@@ -1,0 +1,255 @@
+/**
+ * @description Debits against the credit ledger. A debit is either metered (`meter` × `quantity`,
+ * priced by the catalog, with allowances, daily quotas and overage) or priced by the product
+ * (`credits`, for items whose price is data the catalog cannot know). Both are paid by the same
+ * waterfall, happen once per idempotency key, and take the account's next sequence, so concurrent
+ * debits serialize and the loser re-reads before deciding what the account can afford.
+ */
+
+import { createHash } from 'node:crypto'
+
+import { err, ok } from '@tenets/result'
+import type { Result } from '@tenets/result'
+import type { Payload } from 'payload'
+
+import { actionAccess, allocate, allocateCredits, roundCredits } from '../index.js'
+import type { Allocation, BillingCatalog, InsufficientCredits } from '../index.js'
+import type { Account } from './accounts.js'
+import { balanceOf } from './balance.js'
+import type { Balance } from './balance.js'
+import { APPEND_ATTEMPTS, insertAt, ledgerEntry, ledgerRow } from './entries.js'
+import type { LedgerRow, RowData } from './entries.js'
+import { slugsOf } from './ports.js'
+import { expired, outcomeKey, releaseReservation } from './reservations.js'
+
+export { balanceOf } from './balance.js'
+
+/** @description A debit priced by a catalog meter. */
+interface MeterCharge {
+	readonly meter: string
+	readonly quantity: number
+}
+
+/** @description A debit the product priced; it never touches meter allowances or overage. */
+interface PricedCharge {
+	readonly credits: number
+	/** @description What was bought, as the account's history shows it. */
+	readonly label: string
+}
+
+/** @description One debit's request, already authorized. */
+export type DebitRequest = (MeterCharge | PricedCharge) & {
+	readonly account: Account
+	/** @description The caller's idempotency key; a repeat returns the first result. */
+	readonly key: string
+	/** @description Holds a meter debit until it is captured or released. */
+	readonly reserve?: boolean
+	/**
+	 * @description Whether the account's subscription provider bills overage for it; it also needs
+	 * paid coverage now.
+	 */
+	readonly overageBilling: boolean
+}
+
+/** @description A debit's outcome; `replayed` marks a repeated key. */
+export interface DebitResult {
+	readonly allocation: Allocation
+	readonly reservation?: string
+	readonly replayed: boolean
+}
+
+export type DebitError =
+	| InsufficientCredits
+	| {
+			readonly code:
+				| 'FEATURE_LOCKED'
+				| 'QUOTA_EXHAUSTED'
+				| 'UNKNOWN_METER'
+				| 'KEY_CONFLICT'
+				| 'BILLING_BUSY'
+			readonly message: string
+	  }
+
+const isMeter = (request: DebitRequest): request is DebitRequest & MeterCharge => 'meter' in request
+
+async function attemptKey(payload: Payload, request: DebitRequest): Promise<string> {
+	if (request.reserve !== true) {
+		return request.key
+	}
+	const past = await payload.find({
+		collection: slugsOf(payload).ledger,
+		depth: 0,
+		limit: 1,
+		sort: '-sequence',
+		pagination: false,
+		where: { operation: { equals: request.key } },
+		overrideAccess: true,
+	})
+	const last = past.docs[0] === undefined ? undefined : ledgerRow.parse(past.docs[0])
+	if (last) {
+		const terminal = await ledgerEntry(payload, outcomeKey(last.key))
+		const released =
+			terminal === undefined && expired(last)
+				? await releaseReservation(payload, last)
+				: terminal?.kind === 'usage'
+		if (!released) {
+			return last.key
+		}
+	}
+	const digest = createHash('sha256')
+		.update(JSON.stringify([request.key, last?.key]))
+		.digest('hex')
+	return `hold:${digest}`
+}
+
+/** @description The first result for a key, or a conflict when the key paid for something else. */
+function replay(
+	catalog: BillingCatalog,
+	previous: LedgerRow,
+	request: DebitRequest,
+	key: string,
+): Result<DebitResult, DebitError> {
+	const same = isMeter(request)
+		? previous.kind === 'usage' &&
+			previous.meter === request.meter &&
+			previous.quantity === request.quantity
+		: previous.kind === 'spend' &&
+			previous.offer === undefined &&
+			previous.credits === roundCredits(catalog, request.credits, 'up')
+	if (previous.account !== request.account.id || !same) {
+		return err({
+			code: 'KEY_CONFLICT',
+			message: 'This operation already belongs to a different billing request.',
+		})
+	}
+	const { included, periodCredits, purchasedCredits, overage } = previous
+	return ok({
+		allocation: { included, periodCredits, purchasedCredits, overage, draws: previous.draws ?? [] },
+		replayed: true,
+		...(request.reserve === true ? { reservation: key } : {}),
+	})
+}
+
+/** @description Prices and pays a request against the balance, or says why it cannot. */
+function charge(
+	catalog: BillingCatalog,
+	balance: Balance,
+	request: DebitRequest,
+	now: Date,
+): Result<
+	{
+		readonly allocation: Allocation
+		readonly data: Pick<RowData, 'kind' | 'meter' | 'quantity' | 'credits' | 'label'> & {
+			readonly kind: 'usage' | 'spend'
+		}
+	},
+	DebitError
+> {
+	const funds = {
+		creditGrant: balance.plan.confirmedCredits,
+		plan: balance.plan.plan,
+		used: balance.used,
+		lots: balance.lots,
+	}
+	if (!isMeter(request)) {
+		const paid = allocateCredits(catalog, funds, request.credits)
+		if (!paid.ok) {
+			return paid
+		}
+		const allocation = { ...paid.value, included: 0, overage: 0 }
+		return ok({
+			allocation,
+			data: {
+				kind: 'spend' as const,
+				credits: roundCredits(catalog, request.credits, 'up'),
+				label: request.label,
+			},
+		})
+	}
+	const permission = actionAccess(
+		catalog,
+		balance.plan.plan,
+		request.meter,
+		balance.daily[request.meter] ?? 0,
+		request.quantity,
+		{ now, features: balance.access.features },
+	)
+	if (permission.code !== 'AVAILABLE') {
+		return err(permission)
+	}
+	const allocation = allocate(catalog, {
+		...funds,
+		canBillOverage:
+			request.reserve !== true && request.overageBilling && balance.plan.subscription !== undefined,
+		meter: request.meter,
+		quantity: request.quantity,
+	})
+	if (!allocation.ok) {
+		return allocation
+	}
+	return ok({
+		allocation: allocation.value,
+		data: { kind: 'usage' as const, meter: request.meter, quantity: request.quantity },
+	})
+}
+
+async function tryDebit(
+	payload: Payload,
+	catalog: BillingCatalog,
+	request: DebitRequest,
+): Promise<Result<DebitResult, DebitError> | undefined> {
+	const now = new Date()
+	const balance = await balanceOf(payload, catalog, request.account.id, now)
+	const key = await attemptKey(payload, request)
+	const previous = await ledgerEntry(payload, key)
+	if (previous) {
+		return replay(catalog, previous, request, key)
+	}
+	const charged = charge(catalog, balance, request, now)
+	if (!charged.ok) {
+		return charged
+	}
+	const { draws, ...amounts } = charged.value.allocation
+	const written = await insertAt(payload, {
+		accountId: request.account.id,
+		sequence: balance.revision + 1,
+		data: {
+			...charged.value.data,
+			...amounts,
+			draws,
+			key,
+			period: balance.period.key,
+			...(request.reserve === true ? { operation: request.key } : {}),
+		},
+	})
+	if (written === 'conflict') {
+		return undefined
+	}
+	return ok({
+		allocation: charged.value.allocation,
+		replayed: false,
+		...(request.reserve === true ? { reservation: key } : {}),
+	})
+}
+
+/**
+ * @description Pays for one debit, once per key. A repeated key returns the first allocation, or
+ * `KEY_CONFLICT` when it paid for a different request. `BILLING_BUSY` means the account's sequence
+ * stayed contended through every retry; the caller may retry with the same key.
+ */
+export async function debit(
+	payload: Payload,
+	catalog: BillingCatalog,
+	request: DebitRequest,
+): Promise<Result<DebitResult, DebitError>> {
+	if (isMeter(request) && !catalog.meters[request.meter]) {
+		return err({ code: 'UNKNOWN_METER', message: 'Unknown meter.' })
+	}
+	for (let attempt = 0; attempt < APPEND_ATTEMPTS; attempt += 1) {
+		const result = await tryDebit(payload, catalog, request)
+		if (result !== undefined) {
+			return result
+		}
+	}
+	return err({ code: 'BILLING_BUSY', message: 'Billing is busy. Retry the conversion.' })
+}

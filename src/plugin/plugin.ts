@@ -1,0 +1,201 @@
+/**
+ * @description The billing Payload plugin: adds the billing collections (ledger, balances,
+ * payments, credit packs, paid periods, access grants, customers, subscriptions), the `/billing/*`
+ * endpoints with a notice route per provider, and a boot step that seeds credit packs, to a host
+ * config. It keeps the host's collections, endpoints and `onInit`, and stores its ports under
+ * `config.custom` so billing code can reach them from any Payload instance built from that config.
+ * Every collection's slug and configuration, the endpoints' base path and the admin group are the
+ * host's to change.
+ */
+
+import { invariant } from '@tenets/invariant'
+import type { CollectionConfig, CollectionSlug, Config, Plugin } from 'payload'
+
+import type { BillingCatalog } from '../catalog.js'
+import type { PaymentGateway } from '../gateway/index.js'
+import type { CreditPackInput } from '../packs.js'
+import { accessGrantCollection } from './access-grants.js'
+import { balancesCollection, ledgerCollection } from './collection.js'
+import { customersCollection } from './customers.js'
+import type { ReconcileOptions } from './endpoint-support.js'
+import { billingEndpoints } from './endpoints.js'
+import { creditPackBoot } from './pack-seed.js'
+import { creditPacksCollection } from './packs.js'
+import { paidPeriodsCollection } from './paid-periods.js'
+import { paymentsCollection } from './payment-records.js'
+import { BillingContext, CONTEXT_KEY } from './ports.js'
+import type { BillingAccess, BillingAccounts, CollectionPorts } from './ports.js'
+import type { RateSource } from './rates.js'
+import { BILLING_COLLECTIONS, DEFAULT_SLUGS } from './slugs.js'
+import type { BillingCollection, BillingSlugs } from './slugs.js'
+import type { SubscriptionProvider } from './subscription-provider.js'
+import { subscriptionsCollection } from './subscription-records.js'
+
+/** @description How a host changes one billing collection. */
+export interface BillingCollectionOptions {
+	/** @description The slug to install the collection under; billing code follows it. */
+	readonly slug?: CollectionSlug
+	/**
+	 * @description Changes billing's collection: admin settings, access, hooks, versions or extra
+	 * fields. Keep billing's fields and hooks: compose with `defaults.hooks` rather than replacing
+	 * it.
+	 */
+	readonly overrides?: (defaults: CollectionConfig) => CollectionConfig
+}
+
+/** @description How a host installs billing. */
+export interface BillingPluginOptions {
+	/** @description The product's catalog from `defineBilling`, code-owned credit packs included. */
+	readonly catalog: BillingCatalog
+	/** @description Where billing accounts live and who belongs to them. */
+	readonly accounts: BillingAccounts
+	/**
+	 * @description Who may read billing records, adjust credits, manage the catalog, take payments
+	 * and record usage.
+	 */
+	readonly access: BillingAccess
+	/** @description Hosts a purchase may return to, `*` wildcards allowed. */
+	readonly hosts: readonly string[]
+	/** @description Bills subscriptions and overage; absent, every account is on the free plan. */
+	readonly subscriptions?: SubscriptionProvider | undefined
+	/**
+	 * @description Credit-pack payment gateways (`payload-payments/gateway`), in the order a
+	 * checkout picks among those that charge its currency. Staff-recorded `manual` payments need
+	 * none.
+	 */
+	readonly payments?: readonly PaymentGateway[] | undefined
+	/** @description Reconcile runs for payments whose notice never came, called by a scheduler. */
+	readonly reconcile?: ReconcileOptions | undefined
+	/** @description Exchange rates for a catalog that converts prices into further currencies. */
+	readonly rates?: RateSource | undefined
+	/** @description Admin-managed starter packs, created at boot when no stored pack holds their key. */
+	readonly seedPacks?: readonly CreditPackInput[] | undefined
+	/** @description Slugs and overrides for billing's collections, by name. */
+	readonly collections?: Partial<Record<BillingCollection, BillingCollectionOptions>> | undefined
+	/** @description Where the endpoints are mounted; `/billing` by default. */
+	readonly endpoints?: { readonly basePath?: string | undefined } | undefined
+	/** @description The admin navigation group; `Billing` by default. */
+	readonly admin?: { readonly group?: string | undefined } | undefined
+	/**
+	 * @description Installs the collections (so the schema does not depend on this flag) but no
+	 * endpoints and no pack seeding.
+	 */
+	readonly disabled?: boolean | undefined
+}
+
+/** @description The named fields of a collection, top level. */
+const fieldNames = (collection: CollectionConfig) =>
+	collection.fields.flatMap((field) => ('name' in field ? [field.name] : []))
+
+/**
+ * @description A billing collection after the host's override.
+ *
+ * @throws { InvariantError } When the override changes the slug or drops a billing field.
+ */
+function overridden(
+	name: BillingCollection,
+	defaults: CollectionConfig,
+	options: BillingCollectionOptions | undefined,
+): CollectionConfig {
+	const collection = options?.overrides?.(defaults) ?? defaults
+	invariant(
+		collection.slug === defaults.slug,
+		`The ${name} override changed its slug; set collections.${name}.slug instead.`,
+	)
+	const kept = new Set(fieldNames(collection))
+	const dropped = fieldNames(defaults).filter((field) => !kept.has(field))
+	invariant(
+		dropped.length === 0,
+		`The ${name} override dropped billing fields: ${dropped.join(', ')}.`,
+	)
+	return collection
+}
+
+/** @description The installed slug of each billing collection. */
+function slugsFrom(options: BillingPluginOptions['collections']): BillingSlugs {
+	const slugs = Object.fromEntries(
+		BILLING_COLLECTIONS.map((name) => [name, options?.[name]?.slug ?? DEFAULT_SLUGS[name]]),
+	)
+	return { ...DEFAULT_SLUGS, ...slugs }
+}
+
+/** @description Billing's collections, each after the host's override. */
+function billingCollections(
+	options: BillingPluginOptions,
+	ports: CollectionPorts,
+): CollectionConfig[] {
+	const { catalog } = options
+	const defaults: Record<BillingCollection, CollectionConfig> = {
+		ledger: ledgerCollection(catalog, ports),
+		balances: balancesCollection(ports),
+		payments: paymentsCollection(ports),
+		creditPacks: creditPacksCollection(catalog, ports),
+		paidPeriods: paidPeriodsCollection(ports),
+		accessGrants: accessGrantCollection(catalog, ports),
+		customers: customersCollection(ports),
+		subscriptions: subscriptionsCollection(ports),
+	}
+	return BILLING_COLLECTIONS.map((name) =>
+		overridden(name, defaults[name], options.collections?.[name]),
+	)
+}
+
+/**
+ * @description Installs billing into a Payload config.
+ *
+ * @example
+ * 	buildConfig({
+ * 		// ...the host's own config
+ * 		plugins: [billingPlugin({ catalog, accounts, access, hosts: ['app.example.com'] })],
+ * 	})
+ *
+ * @throws { InvariantError } When two payment gateways share a name or one is named `manual`, a
+ *   seed pack is invalid, or a
+ *   collection override changes a slug or drops a billing field.
+ */
+export function billingPlugin(options: BillingPluginOptions): Plugin {
+	const { catalog, accounts, access } = options
+	const gateways = options.payments ?? []
+	const names = ['manual', ...gateways.map((gateway) => gateway.provider)]
+	const repeated = names.filter((name, index) => names.indexOf(name) !== index)
+	invariant(repeated.length === 0, `Payment provider names repeat: ${repeated.join(', ')}.`)
+	const bootPacks = creditPackBoot(catalog, options.seedPacks ?? [])
+	const slugs = slugsFrom(options.collections)
+	const ports = {
+		accountsSlug: accounts.slug,
+		access,
+		slugs,
+		group: options.admin?.group ?? 'Billing',
+	}
+	const collections = billingCollections(options, ports)
+	const disabled = options.disabled === true
+	return (config: Config): Config => ({
+		...config,
+		collections: [...(config.collections ?? []), ...collections],
+		endpoints: [
+			...(config.endpoints ?? []),
+			...(disabled
+				? []
+				: billingEndpoints({
+						catalog,
+						access,
+						basePath: options.endpoints?.basePath ?? '/billing',
+						hosts: options.hosts,
+						subscriptions: options.subscriptions,
+						gateways,
+						rates: options.rates,
+						reconcile: options.reconcile,
+					})),
+		],
+		custom: {
+			...config.custom,
+			[CONTEXT_KEY]: new BillingContext(accounts, access, slugs, options.subscriptions),
+		},
+		onInit: async (payload) => {
+			await config.onInit?.(payload)
+			if (!disabled) {
+				await bootPacks(payload)
+			}
+		},
+	})
+}

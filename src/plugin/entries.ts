@@ -1,0 +1,143 @@
+/**
+ * @description How billing reads and appends ledger rows. Every row an account's balance depends on
+ * claims the account's next sequence through a unique `revision`, so concurrent writers serialize:
+ * the loser re-reads and tries the next position. An account's state is its cached snapshot plus
+ * the rows after it, folded by `payload-payments`; reads never sum the whole ledger.
+ */
+
+import { err, ok } from '@tenets/result'
+import type { Result } from '@tenets/result'
+import type { Payload, PayloadRequest } from 'payload'
+
+import { accountRef, slugsOf } from './ports.js'
+import { asJson, ledgerRow } from './rows.js'
+import type { LedgerRow, RowData } from './rows.js'
+import { writesOf } from './writes.js'
+
+export { stateOf } from './balance-state.js'
+export { ledgerRow } from './rows.js'
+export type { LedgerRow, RowData } from './rows.js'
+
+/** @description Attempts at a contended sequence before giving up with `BILLING_BUSY`. */
+export const APPEND_ATTEMPTS = 16
+
+/** @description The row with this key, if any. */
+export async function ledgerEntry(
+	payload: Payload,
+	key: string,
+	req?: Partial<PayloadRequest>,
+): Promise<LedgerRow | undefined> {
+	const result = await payload.find({
+		collection: slugsOf(payload).ledger,
+		depth: 0,
+		limit: 1,
+		overrideAccess: true,
+		where: { key: { equals: key } },
+		...(req ? { req } : {}),
+	})
+	return result.docs[0] === undefined ? undefined : ledgerRow.parse(result.docs[0])
+}
+
+/** @description The account's last sequence; zero for an account with no rows. */
+async function lastSequence(
+	payload: Payload,
+	accountId: string,
+	req?: Partial<PayloadRequest>,
+): Promise<number> {
+	const found = await payload.find({
+		collection: slugsOf(payload).ledger,
+		depth: 0,
+		limit: 1,
+		overrideAccess: true,
+		sort: '-sequence',
+		where: { account: { equals: accountId } },
+		...(req ? { req } : {}),
+	})
+	return found.docs[0] === undefined ? 0 : ledgerRow.parse(found.docs[0]).sequence
+}
+
+/**
+ * @description Inserts a row at a sequence. `conflict` means another writer took the sequence or the
+ * key first; the caller re-reads. Inside a transaction a conflict aborts the transaction, so it
+ * propagates for the transaction's owner to retry.
+ */
+export async function insertAt(
+	payload: Payload,
+	input: {
+		readonly accountId: string
+		readonly sequence: number
+		readonly data: RowData
+		readonly req?: Partial<PayloadRequest> | undefined
+	},
+): Promise<'created' | 'conflict'> {
+	const revision = `${input.accountId}#${String(input.sequence)}`
+	const req = input.req
+	try {
+		const { lots, draws, ...fields } = input.data
+		await writesOf(payload).create({
+			collection: slugsOf(payload).ledger,
+			data: {
+				...fields,
+				...(lots === undefined ? {} : { lots: asJson(lots) }),
+				...(draws === undefined ? {} : { draws: asJson(draws) }),
+				account: accountRef(payload, input.accountId),
+				sequence: input.sequence,
+				revision,
+			},
+			overrideAccess: true,
+			context: { billingRuntime: true },
+			...(req ? { req } : {}),
+		})
+		return 'created'
+	} catch (error) {
+		if (req?.transactionID !== undefined) {
+			throw error
+		}
+		const competing = await payload.count({
+			collection: slugsOf(payload).ledger,
+			overrideAccess: true,
+			where: { or: [{ revision: { equals: revision } }, { key: { equals: input.data.key } }] },
+		})
+		if (competing.totalDocs === 0) {
+			throw error
+		}
+		return 'conflict'
+	}
+}
+
+/** @description The account could not claim a sequence within `APPEND_ATTEMPTS`. */
+export interface BillingBusy {
+	readonly code: 'BILLING_BUSY'
+	readonly message: string
+}
+
+export const busy: BillingBusy = {
+	code: 'BILLING_BUSY',
+	message: 'Billing is busy. Retry the request.',
+}
+
+/**
+ * @description Appends a row that does not depend on the account's balance, once per key. A row
+ * already holding the key is returned as a replay for the caller to compare.
+ */
+export async function appendOnce(
+	payload: Payload,
+	input: {
+		readonly accountId: string
+		readonly data: RowData
+		readonly req?: Partial<PayloadRequest> | undefined
+	},
+): Promise<Result<{ readonly replayed: boolean; readonly row?: LedgerRow }, BillingBusy>> {
+	for (let attempt = 0; attempt < APPEND_ATTEMPTS; attempt += 1) {
+		const existing = await ledgerEntry(payload, input.data.key, input.req)
+		if (existing) {
+			return ok({ replayed: true, row: existing })
+		}
+		const sequence = (await lastSequence(payload, input.accountId, input.req)) + 1
+		const outcome = await insertAt(payload, { ...input, sequence })
+		if (outcome === 'created') {
+			return ok({ replayed: false })
+		}
+	}
+	return err(busy)
+}

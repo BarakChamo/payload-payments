@@ -1,0 +1,66 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+First release. Supports Payload 4 (beta) and Payload 3 (3.94 or later) from one package, on
+Postgres, SQLite and MongoDB.
+
+### Billing model (`payload-payments`)
+
+- `defineBilling`: a typed catalog of meters, plans, features, credit types, credit packs, offers,
+  transitions, currencies and reversal policies, checked when it loads.
+- Debits paid in a fixed order: meter allowance, period credits, credit lots by priority and
+  expiry, then billed overage.
+- Credit lots with per-type priority and expiry, a deterministic ledger fold, debt repaid from new
+  credits, and frozen lots for disputed payments.
+- Pack quotes in several currencies, from explicit price points or converted through a rate source,
+  with currency codes accepted in any case and stored in lower case.
+
+### Payload plugin (`payload-payments/plugin`)
+
+- `billingPlugin`: eight collections (ledger, balances, payments, credit packs, paid periods, access
+  grants, customers, subscriptions), the billing endpoints and a pack seed step. Every collection
+  can be renamed and overridden; the base path and admin group are configurable.
+- Accounts and permissions through two host-supplied interfaces, `BillingAccounts` and
+  `BillingAccess` (with `roleAccess` for the common three-role setup). No auth library is imported.
+- An append-only ledger with per-account sequence numbers, idempotent keys, cached balance
+  snapshots, reservations with capture and release, and lazy expiry of credit lots.
+- Code-owned and admin-managed credit packs, offers bought with credits, and time-limited access
+  grants.
+- `createAccountAccess`: server-side reads, grants, credits, spends, offers and product-run
+  payments.
+
+### Payment gateways (`payload-payments/gateway`)
+
+- The `PaymentGateway` contract, with no Payload code: hosted checkout, lookups, signed notices,
+  acknowledgement and optional refunds.
+- The plugin runs every gateway's flow: checkout, a notice route per provider, decisions by lookup,
+  refunds and disputes once per provider event, and a scheduled reconcile run for lost notices.
+- Payments first confirmed long after their quote expired, or in another amount or currency, grant
+  nothing and are logged for an operator.
+- Helpers: `defineGateway`, `gatewayFetch`, `resultCodeReader`, `hmac` and `constantTimeEqual`.
+- `payload-payments/gateway/testing`: the `describeGatewayContract` suite and a deterministic
+  `testGateway`.
+
+### Subscriptions
+
+- The `SubscriptionProvider` interface: hosted checkout, portal, plan changes, usage reporting,
+  notices and account renames.
+- Plan changes previewed as quotes sealed with a key derived from the Payload secret, confirmed
+  exactly as shown, and undone. Trials once per account.
+- Paid periods and current trials decide an account's plan.
+
+### Stripe (`payload-payments/stripe`)
+
+- `stripeBilling`: a payment gateway (Checkout with the quote inline, Adaptive Pricing confirmed in
+  the source currency, refunds and disputes) and a subscription provider (subscription Checkout,
+  the customer portal, prorated plan changes and subscription schedules, paid invoices, meter-based
+  overage) sharing one webhook URL.
+- `syncStripeCatalog`: creates the products, prices and meters a catalog needs, never deleting
+  anything.
+
+### Clients
+
+- `payload-payments/client`: a typed fetch client for every route, and storefront helpers.
+- `payload-payments/react`: a billing snapshot provider and hooks for actions, features and limits.
+- `payload-payments/http` and `payload-payments/changes`: the wire schemas.
