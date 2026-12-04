@@ -96,6 +96,13 @@ export async function createTestDatabase(kind: TestDB = testDB()): Promise<TestD
 				push: true,
 			}),
 			cleanup: async () => {
+				const probe = pg.getPgClient()
+				await probe.connect()
+				const open = await probe.query(
+					"select pid, application_name, state, backend_type, left(query, 80) as query from pg_stat_activity where pid <> pg_backend_pid() and datname is not null",
+				)
+				console.error('PG-OPEN', JSON.stringify(open.rows))
+				await probe.end()
 				await pg.stop()
 				removeDir()
 			},

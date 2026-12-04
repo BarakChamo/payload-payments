@@ -32,7 +32,7 @@ jobs:
           npm run typecheck
           npm run lint
           npm run test:unit
-          npm run test:int
+          npm run test:int -- --silent=false
       - name: Payload 3
         if: matrix.payload == '3'
         run: |
