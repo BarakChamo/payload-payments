@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 
 import { describeGatewayContract } from '../gateway/testing/index.js'
 import { stripeBilling } from './index.js'
-import { catalog, fake, serve, settings, signedEvent } from './stripe-test-support.js'
+import { catalog, fake, lastPosted, serve, settings, signedEvent } from './stripe-test-support.js'
 
 const reference = '0123456789abcdef0123456789abcdef'
 
@@ -27,6 +27,17 @@ function session(state: 'open' | 'paid' | 'failed') {
 	}
 }
 
+/** @description A checkout billing asks Stripe to open for a $5.00 pack. */
+const packCheckout = {
+	reference,
+	amount: 500,
+	currency: 'usd',
+	description: 'Coins',
+	customer: { id: '1', name: 'Ada', reference: 'cus_contract' },
+	returnUrl: 'https://app.example/?billing=open',
+	noticeUrl: 'https://app.example/api/billing/providers/stripe/webhook',
+}
+
 describeGatewayContract('Stripe', () => {
 	const state = { now: session('open') }
 	serve({
@@ -41,15 +52,7 @@ describeGatewayContract('Stripe', () => {
 	}
 	return {
 		gateway: stripeBilling(catalog, settings, fake).payments,
-		checkout: {
-			reference,
-			amount: 500,
-			currency: 'usd',
-			description: 'Coins',
-			customer: { id: '1', name: 'Ada', reference: 'cus_contract' },
-			returnUrl: 'https://app.example/?billing=open',
-			noticeUrl: 'https://app.example/api/billing/providers/stripe/webhook',
-		},
+		checkout: packCheckout,
 		arrange: { open: arrange('open'), paid: arrange('paid'), failed: arrange('failed') },
 		notices: {
 			payment: () => signedEvent('checkout.session.completed', session('paid')),
@@ -60,6 +63,25 @@ describeGatewayContract('Stripe', () => {
 			unrelated: () => signedEvent('customer.created', { id: 'cus_other', object: 'customer' }),
 		},
 	}
+})
+
+describe('Stripe payments.startCheckout', () => {
+	it('should state the quote as a price before tax, and collect no tax unless asked', async () => {
+		// Given: Stripe's Checkout, and a gateway built without automatic tax
+		serve({
+			'POST /v1/checkout/sessions': () => ({ id: 'cs_tax', url: 'https://checkout.stripe.com/c/pay/cs_tax' }),
+		})
+		const gateway = stripeBilling(catalog, settings, fake).payments
+		// When: billing opens a pack checkout
+		await gateway.startCheckout(packCheckout)
+		// Then: the line item is tax-exclusive, and Checkout calculates no tax
+		const session = lastPosted()
+		expect(session).toMatchObject({
+			'line_items[0][price_data][unit_amount]': '500',
+			'line_items[0][price_data][tax_behavior]': 'exclusive',
+		})
+		expect(session['automatic_tax[enabled]']).toBeUndefined()
+	})
 })
 
 describe('Stripe payments.readNotice', () => {

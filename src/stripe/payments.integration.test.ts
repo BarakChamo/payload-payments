@@ -246,6 +246,47 @@ describe('Stripe Checkout sessions', () => {
 		expect(balance.purchased).toBe(100)
 	})
 
+	it('should confirm a session that added tax on top by its pre-tax amount', async () => {
+		// Given: a pending $10.00 pack
+		const { account, payment } = await pendingPack('taxed')
+		// When: Stripe reports $10.80 charged: the $10.00 subtotal plus $0.80 tax
+		const session = completedSession(payment.reference, {
+			amount_subtotal: 1000,
+			amount_total: 1080,
+			currency: 'usd',
+			total_details: { amount_discount: 0, amount_shipping: 0, amount_tax: 80 },
+		})
+		stripeHolds(session)
+		const status = await deliver('checkout.session.completed', session)
+		// Then: the quote was paid, so the payment confirms and its 100 credits are granted
+		expect(status).toBe(200)
+		const balance = await balanceOf(payload, catalog, account.id)
+		const record = await paymentByReference(payload, payment.reference)
+		expect([balance.purchased, record?.status]).toStrictEqual([100, 'confirmed'])
+	})
+
+	it('should confirm a taxed session Adaptive Pricing converted by its source subtotal', async () => {
+		// Given: a pending $10.00 pack
+		const { account, payment } = await pendingPack('taxed-adaptive')
+		// When: Stripe reports €9.94 charged, converted from $10.80: the $10.00 subtotal plus tax
+		const session = completedSession(payment.reference, {
+			amount_subtotal: 920,
+			amount_total: 994,
+			currency: 'eur',
+			currency_conversion: {
+				amount_subtotal: 1000,
+				amount_total: 1080,
+				fx_rate: '0.92',
+				source_currency: 'usd',
+			},
+		})
+		stripeHolds(session)
+		await deliver('checkout.session.completed', session)
+		// Then: the payment confirms on its pre-tax source amount
+		const balance = await balanceOf(payload, catalog, account.id)
+		expect(balance.purchased).toBe(100)
+	})
+
 	it('should ignore a paid session that billing did not start', async () => {
 		// Given: an account, and a paid session naming it and a pack but no payment record
 		const { account, payment } = await pendingPack('foreign')
