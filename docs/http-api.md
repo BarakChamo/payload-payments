@@ -196,15 +196,15 @@ with a quote error code for an unknown pack or unsupported currency.
 ### `POST <base>/payments/:reference/refund`
 
 Staff refund a confirmed payment. Requires `access.payments`. `{ amount? }` in minor units; the
-default is everything not yet refunded.
+default, and what an empty body asks for, is everything not yet refunded.
 
 - A gateway with `refund`: the gateway is asked to refund, and the credits are reversed when its
   refund notice arrives. `200 { status: 'requested' }`.
 - A manual payment, or a gateway without `refund`: the credits are reversed now.
   `200 { status: 'reversed' }`.
 
-`404 UNKNOWN_PAYMENT`, `409 NOT_REFUNDABLE` (not confirmed, or nothing left to refund), `502` when
-the gateway refuses.
+`400 INVALID_REQUEST` (an amount that isn't a positive whole number), `404 UNKNOWN_PAYMENT`,
+`409 NOT_REFUNDABLE` (not confirmed, or nothing left to refund), `502` when the gateway refuses.
 
 ## Subscriptions
 

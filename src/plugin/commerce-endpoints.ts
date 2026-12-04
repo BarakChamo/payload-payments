@@ -192,12 +192,16 @@ async function refund(input: BillingEndpointInput, request: PayloadRequest) {
 	if (!(await allows(input.access.payments, request))) {
 		return fail(403, 'FORBIDDEN', 'Only staff refund payments.')
 	}
-	const body = refundRequestSchema.safeParse(await bodyOf(request))
+	// No body asks to refund everything not yet refunded.
+	const body = refundRequestSchema.safeParse((await bodyOf(request)) ?? {})
+	if (!body.success) {
+		return fail(400, 'INVALID_REQUEST', 'A refund amount must be a positive whole number.')
+	}
 	const route = refundRoute.safeParse(request.routeParams)
 	const payment = route.success
 		? await paymentByReference(request.payload, route.data.reference)
 		: undefined
-	if (!body.success || payment === undefined) {
+	if (payment === undefined) {
 		return fail(404, 'UNKNOWN_PAYMENT', 'No such payment.')
 	}
 	const left = payment.amount - payment.refunded

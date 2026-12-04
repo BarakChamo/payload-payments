@@ -49,6 +49,7 @@ export interface StripeCall {
 	readonly method: string
 	readonly path: string
 	readonly body: URLSearchParams
+	readonly idempotencyKey: string | null
 }
 type Responder = (call: StripeCall) => unknown
 
@@ -63,6 +64,7 @@ export const fake = new Stripe(settings.secretKey, {
 			method: init?.method ?? 'GET',
 			path: url.pathname,
 			body: new URLSearchParams(typeof init?.body === 'string' ? init.body : url.search),
+			idempotencyKey: new Headers(init?.headers).get('idempotency-key'),
 		}
 		calls.push(call)
 		const responder = routes.get(`${call.method} ${call.path}`)
@@ -86,6 +88,10 @@ export function serve(next: Readonly<Record<string, Responder>>): void {
 
 /** @description The POSTed bodies the fake received since the last `serve`, in order. */
 export const posted = () => calls.filter((call) => call.method === 'POST').map((call) => call.body)
+
+/** @description The idempotency key of each request to a path since the last `serve`, in order. */
+export const idempotencyKeysFor = (path: string) =>
+	calls.filter((call) => call.path === path).map((call) => call.idempotencyKey)
 
 /** @description The last body POSTed since the last `serve`, as fields. */
 export const lastPosted = () => Object.fromEntries(posted().at(-1) ?? [])
