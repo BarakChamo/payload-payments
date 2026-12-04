@@ -37,10 +37,11 @@ version is published by hand:
 2. From a clean checkout of the tag, logged in to npm with two-factor authentication:
 
    ```bash
-   bun install --frozen-lockfile && npm run build && npm publish --access public
+   bun install --frozen-lockfile && npm run build && npm publish --access public --provenance=false
    ```
 
-   This version has no provenance statement; later ones do.
+   `publishConfig` asks for provenance, which only CI can sign, hence `--provenance=false`;
+   later versions carry it.
 3. Configure the trusted publisher. The command needs two-factor authentication:
 
    ```bash
