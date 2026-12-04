@@ -25,6 +25,10 @@
   record another's subscription, and its plan, for an unrelated account. Subscriptions are now
   matched only through the customer billing created for the account; one for a customer this
   database did not create is ignored, as documented.
+- A billing write made with the host's request (`captureReservation`, or a grant with `req`) left
+  billing's runtime flag on that request's `context`, so a later ledger write on the same request,
+  such as a staff adjustment, skipped the staff checks and stored a row without a sequence. The
+  request's context is now restored after each billing write.
 
 ## 0.1.2 (2026-12-04)
 
