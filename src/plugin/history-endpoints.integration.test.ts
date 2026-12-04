@@ -9,6 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { historyPageSchema, paymentsPageSchema, subscriptionResponseSchema } from '../http.js'
 import { bootCredits } from './credits-test-support.js'
 import type { CreditsHarness } from './credits-test-support.js'
+import { accountRef } from './ports.js'
+import { DEFAULT_SLUGS } from './slugs.js'
 import { recordSubscription } from './subscription-records.js'
 
 let harness: CreditsHarness
@@ -50,6 +52,52 @@ describe('GET /accounts/:id/ledger', () => {
 			['purchase', '100 coins'],
 		])
 		expect([first.nextCursor === null, second.nextCursor]).toStrictEqual([false, null])
+	})
+
+	it('should hide backfilled rows that never counted from members, and flag them for staff', async () => {
+		// Given: a person who bought a pack and spent once, with two rows backfilled at −1 and −2
+		const buyer = await spender('ava', 1)
+		for (const sequence of [-1, -2]) {
+			await harness.payload.create({
+				collection: DEFAULT_SLUGS.ledger,
+				overrideAccess: true,
+				context: { billingRuntime: true },
+				data: {
+					account: accountRef(harness.payload, buyer.account),
+					key: `legacy:ava:${String(sequence)}`,
+					kind: 'usage',
+					sequence,
+					revision: `${buyer.account}#${String(sequence)}`,
+					meter: 'render',
+					quantity: 1,
+					note: 'render hold',
+				},
+			})
+		}
+		const path = `/billing/accounts/${buyer.account}/ledger`
+		const read = async (headers: Record<string, string>, query: string) =>
+			historyPageSchema.parse((await harness.call(`${path}${query}`, { headers })).body)
+		// When: the member reads it, and staff page through it one row at a time
+		const member = await read(buyer.headers, '')
+		const staff = []
+		let cursor: string | null = ''
+		// Bounded: four rows, one per page.
+		for (let page = 0; page < 5 && cursor !== null; page += 1) {
+			const next = await read(harness.staff.headers, `?limit=1${cursor === '' ? '' : `&cursor=${cursor}`}`)
+			staff.push(...next.entries)
+			cursor = next.nextCursor
+		}
+		// Then: the member sees only the rows that count; staff see all four, the backfill last, flagged
+		expect(member.entries.map((entry) => [entry.sequence, entry.counted])).toStrictEqual([
+			[2, true],
+			[1, true],
+		])
+		expect(staff.map((entry) => [entry.sequence, entry.counted])).toStrictEqual([
+			[2, true],
+			[1, true],
+			[-1, false],
+			[-2, false],
+		])
 	})
 
 	it('should show the ledger to staff and refuse a stranger', async () => {

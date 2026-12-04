@@ -123,10 +123,14 @@ The account's ledger rows, newest first, `limit` at a time (50 by default, at mo
 		included, periodCredits, purchasedCredits, overage, // what usage and spends drew
 		credits, // what purchases and adjustments added (negative to remove)
 		debt, reason?, label?, offer?, payment?, note?,
+		counted, // false for backfilled rows that never counted toward the balance
 	}],
 	nextCursor: string | null,
 }
 ```
+
+Members see only the rows that count toward the balance. Rows a backfill placed at a non-positive
+`sequence` never counted: staff also see them, after the rest, with `counted: false`.
 
 A reservation, its outcome and any extension are rows here like any other: the hold carries the
 debit's key as `operation`, and its outcome is keyed `outcome:<reservation>`.

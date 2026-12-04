@@ -42,17 +42,16 @@ const paymentRow = z.object({
 async function readableAccount(
 	input: BillingEndpointInput,
 	request: PayloadRequest,
-): Promise<{ readonly account: string } | { readonly refusal: Response }> {
+): Promise<{ readonly account: string; readonly staff: boolean } | { readonly refusal: Response }> {
 	const user = signedIn(request)
 	if (user === undefined) {
 		return { refusal: fail(401, 'UNAUTHENTICATED', 'Sign in to see billing history.') }
 	}
 	const account = String(request.routeParams?.['id'])
-	const visible =
-		(await allows(input.access.read, request)) ||
-		(await membershipIn(request.payload, user.id, account)) !== undefined
+	const staff = await allows(input.access.read, request)
+	const visible = staff || (await membershipIn(request.payload, user.id, account)) !== undefined
 	return visible
-		? { account }
+		? { account, staff }
 		: { refusal: fail(403, 'FORBIDDEN', 'Only the account’s members can see its history.') }
 }
 
@@ -77,6 +76,7 @@ function historyEntry(row: LedgerRow): HistoryEntry {
 		overage: row.overage,
 		credits: row.credits,
 		debt: row.debt,
+		counted: row.sequence > 0,
 		...optional('operation', row.operation),
 		...optional('meter', row.meter),
 		...optional('reason', row.reason),
@@ -120,8 +120,11 @@ export function historyEndpoints(input: BillingEndpointInput): Endpoint[] {
 				if ('refusal' in access || page === undefined) {
 					return 'refusal' in access ? access.refusal : invalidPage()
 				}
-				const position: Where =
-					page.cursor === undefined ? { sequence: { exists: true } } : { sequence: { less_than: page.cursor } }
+				// Backfilled rows sit at non-positive positions and never counted: members do not see them.
+				const position: Where[] = [
+					page.cursor === undefined ? { sequence: { exists: true } } : { sequence: { less_than: page.cursor } },
+					...(access.staff ? [] : [{ sequence: { greater_than: 0 } }]),
+				]
 				// One row past the page tells whether another page follows.
 				const found = await request.payload.find({
 					collection: slugsOf(request.payload).ledger,
@@ -130,7 +133,7 @@ export function historyEndpoints(input: BillingEndpointInput): Endpoint[] {
 					pagination: false,
 					overrideAccess: true,
 					sort: '-sequence',
-					where: { and: [{ account: { equals: access.account } }, position] },
+					where: { and: [{ account: { equals: access.account } }, ...position] },
 				})
 				const rows = found.docs.slice(0, page.limit).map((document) => ledgerRow.parse(document))
 				const last = rows.at(-1)

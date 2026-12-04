@@ -36,12 +36,18 @@ export const historyEntrySchema = z.object({
 	offer: z.string().optional(),
 	payment: z.string().optional(),
 	note: z.string().optional(),
+	/**
+	 * @description Whether the row counts toward the balance. Rows backfilled at a non-positive
+	 * position never did; only staff see them.
+	 */
+	counted: z.boolean(),
 })
 export type HistoryEntry = z.infer<typeof historyEntrySchema>
 
 /**
  * @description `GET <base>/accounts/:id/ledger?cursor&limit`: rows newest first. Pass `nextCursor`
- * back as `cursor` for the next page; it is `null` on the last.
+ * back as `cursor` for the next page; it is `null` on the last. Members see the rows that count;
+ * staff also see backfilled rows that never did (`counted: false`), after them.
  */
 export const historyPageSchema = z.object({
 	entries: z.array(historyEntrySchema),
