@@ -8,7 +8,6 @@
 import { err, ok } from '@tenets/result'
 import type { Payload } from 'payload'
 import type { Stripe } from 'stripe'
-import { z } from 'zod'
 
 import type { BillingCatalog } from '../index.js'
 import { accountOfCustomer, recordSubscription } from '../plugin/index.js'
@@ -37,8 +36,6 @@ const seconds = (value: number | null | undefined) =>
 
 const idOf = (value: string | { readonly id: string } | null) =>
 	typeof value === 'string' ? value : value?.id
-
-const accountMetadata = z.object({ billingAccount: z.string().min(1) })
 
 /** @description The catalog plan item of a subscription, if it sells one. */
 export function planItem(catalog: BillingCatalog, subscription: Stripe.Subscription) {
@@ -76,12 +73,12 @@ async function scheduledChange(
 		: { plan, at: new Date(next.start_date * 1000) }
 }
 
-/** @description The billing account a Stripe subscription belongs to. */
+/**
+ * @description The billing account a Stripe subscription belongs to: the account whose customer it
+ * bills. Never its metadata: databases sharing one Stripe account receive each other's events, and
+ * the account id another database wrote there may name a different account here.
+ */
 async function subscriptionAccount(payload: Payload, subscription: Stripe.Subscription) {
-	const tagged = accountMetadata.safeParse(subscription.metadata)
-	if (tagged.success) {
-		return tagged.data.billingAccount
-	}
 	const customer = idOf(subscription.customer)
 	return customer === undefined ? undefined : accountOfCustomer(payload, PROVIDER, customer)
 }

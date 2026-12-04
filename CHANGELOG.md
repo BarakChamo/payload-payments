@@ -19,6 +19,12 @@
   dispute that was `prevented`, left the payment's credits frozen for good, because only `won` and
   `lost` counted as closed. Both now release the credits like a won dispute, and every Stripe
   dispute status maps to a dispute state.
+- Stripe: a subscription event was recorded for the account named in the subscription's
+  `billingAccount` metadata before its customer was checked. Databases that share one Stripe
+  account receive each other's events, and account ids repeat across them, so one database could
+  record another's subscription, and its plan, for an unrelated account. Subscriptions are now
+  matched only through the customer billing created for the account; one for a customer this
+  database did not create is ignored, as documented.
 
 ## 0.1.2 (2026-12-04)
 
