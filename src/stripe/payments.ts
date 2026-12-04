@@ -16,7 +16,8 @@ import { z } from 'zod'
 import { defineGateway, gatewayError } from '../gateway/index.js'
 import type { GatewayError, NoticeHint, PaymentGateway, PaymentOutcome } from '../gateway/index.js'
 import { PROVIDER } from './customers.js'
-import { checkoutTax } from './tax.js'
+import { chargedFor, checkoutCharge, checkoutTax, quotedFor } from './tax.js'
+import type { CheckoutCharge } from './tax.js'
 
 /** @description What the Stripe gateway is built from. */
 export interface StripeGatewayInput {
@@ -32,6 +33,9 @@ const paymentEvents = new Set([
 	'checkout.session.async_payment_failed',
 	'checkout.session.expired',
 ])
+
+/** @description Billing's pre-tax amount, kept on a refund it asked Stripe for. */
+const refundMetadataSchema = z.object({ billingRefund: z.string().regex(/^\d+$/u) })
 
 const conversionSchema = z.object({
 	amount_subtotal: z.number().optional(),
@@ -199,6 +203,39 @@ async function newCustomer(
 	return created.id
 }
 
+/**
+ * @description What to ask Stripe to refund for billing's pre-tax `amount`. The rest of a Checkout
+ * charge is refunded without an amount, so Stripe returns everything left, tax included; a part is
+ * its share of the charge. Without a Checkout session there is nothing to convert.
+ */
+function refundAmount(
+	charge: CheckoutCharge | undefined,
+	request: { readonly amount: number; readonly refunded: number },
+): { amount?: number } {
+	if (charge === undefined) {
+		return { amount: request.amount }
+	}
+	const after = request.refunded + request.amount
+	return after >= charge.quoted
+		? {}
+		: { amount: chargedFor(charge, after) - chargedFor(charge, request.refunded) }
+}
+
+/**
+ * @description A succeeded refund in billing's pre-tax units. One billing asked for carries its
+ * amount; one made elsewhere, such as in the Dashboard, is converted by the charge's ratio. A failed
+ * lookup throws, so the notice is answered as unreadable and Stripe delivers it again.
+ */
+async function refundedBeforeTax(stripe: Stripe, refund: Stripe.Refund): Promise<number> {
+	const asked = refundMetadataSchema.safeParse(refund.metadata)
+	if (asked.success) {
+		return Number(asked.data.billingRefund)
+	}
+	const intent = idOf(refund.payment_intent)
+	const charge = intent === undefined ? undefined : await checkoutCharge(stripe, intent)
+	return charge === undefined ? refund.amount : quotedFor(charge, refund.amount)
+}
+
 /** @description Stripe as a credit-pack payment gateway. */
 export function stripePaymentGateway(input: StripeGatewayInput): PaymentGateway {
 	const { stripe } = input
@@ -258,6 +295,14 @@ export function stripePaymentGateway(input: StripeGatewayInput): PaymentGateway 
 				return verified
 			}
 			const hint = hintOf(verified.value)
+			if (hint.kind === 'refund') {
+				const { object } = verified.value.data
+				return ok(
+					hint.succeeded && object.object === 'refund'
+						? { ...hint, amount: await refundedBeforeTax(stripe, object) }
+						: hint,
+				)
+			}
 			if (hint.kind !== 'dispute') {
 				return ok(hint)
 			}
@@ -268,8 +313,13 @@ export function stripePaymentGateway(input: StripeGatewayInput): PaymentGateway 
 		},
 		acknowledgement: () => Response.json({ received: true }),
 		refund: async (request) => {
+			const charge = await checkoutCharge(stripe, request.providerRef)
 			await stripe.refunds.create(
-				{ payment_intent: request.providerRef, amount: request.amount },
+				{
+					payment_intent: request.providerRef,
+					...refundAmount(charge, request),
+					metadata: { billingPayment: request.reference, billingRefund: String(request.amount) },
+				},
 				{ idempotencyKey: request.idempotencyKey },
 			)
 			return ok(undefined)

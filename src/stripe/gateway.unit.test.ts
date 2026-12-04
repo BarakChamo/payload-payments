@@ -1,7 +1,8 @@
 /**
  * @description Stripe's credit-pack gateway meets the payment gateway contract, against a fake
- * Stripe transport standing in for recorded answers, and reads every Stripe dispute status as the
- * dispute state billing applies.
+ * Stripe transport standing in for recorded answers: it states pack quotes before tax and has
+ * Stripe Tax add tax only when asked, reads every Stripe dispute status as the dispute state billing
+ * applies, and has a refund made outside billing redelivered when Stripe cannot be asked about it.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -141,6 +142,43 @@ describe('Stripe payments.readNotice', () => {
 		const read = await gateway.readNotice(notice)
 		// Then: billing applies the dispute's current state
 		expect(read).toMatchObject({ ok: true, value: { kind: 'dispute', state: 'lost' } })
+	})
+
+	const refund = (status: string) => ({
+		id: 're_lookup',
+		object: 'refund',
+		amount: 540,
+		payment_intent: 'pi_refunded',
+		status,
+		metadata: {},
+	})
+
+	it('should answer a refund made outside billing as unreadable when Stripe cannot be asked', async () => {
+		// Given: a succeeded refund billing did not ask for, and Stripe answering the session lookup
+		// with an error
+		serve({})
+		// When: the gateway reads it
+		const read = await gateway.readNotice(signedEvent('refund.created', refund('succeeded')))
+		// Then: it fails as malformed, so Stripe delivers it again rather than billing guessing
+		expect(read).toMatchObject({ ok: false, error: { code: 'MALFORMED' } })
+	})
+
+	it('should read a refund that has not succeeded without asking Stripe', async () => {
+		// Given: a pending refund, and a Stripe that would refuse any lookup
+		serve({})
+		// When: the gateway reads it
+		const read = await gateway.readNotice(signedEvent('refund.created', refund('pending')))
+		// Then: billing gets it as it came, to ignore until it succeeds
+		expect(read).toStrictEqual({
+			ok: true,
+			value: {
+				kind: 'refund',
+				providerRef: 'pi_refunded',
+				refundRef: 're_lookup',
+				amount: 540,
+				succeeded: false,
+			},
+		})
 	})
 
 	it('should answer a dispute event as unreadable when Stripe cannot be asked, so it is delivered again', async () => {
