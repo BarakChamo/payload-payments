@@ -48,6 +48,10 @@
   webhook endpoint's API version. On an endpoint older than `2025-03-31.basil` the copy has no
   `parent`, so paid invoices were skipped and no paid periods recorded. The invoice is now read
   from Stripe first, as subscriptions and payments already are.
+- Stripe: a dispute was decided by the status its event carried, so a `charge.dispute.created`
+  delivered after the dispute had closed reopened it and froze the credits again. Disputes are now
+  decided by their current state, read from Stripe; a failed lookup answers the event with a 400,
+  so Stripe delivers it again.
 - Collection overrides:
   - Laying billing's fields out in rows, collapsibles or unnamed tabs no longer fails as "dropped
     billing fields".

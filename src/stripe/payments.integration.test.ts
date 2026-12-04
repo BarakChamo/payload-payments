@@ -2,7 +2,8 @@
  * @description Stripe as a credit-pack gateway on the plugin's test host, with signed events
  * delivered to billing's notice route and a fake Stripe transport answering lookups: a refund is
  * keyed by the refund (its created and updated events apply once), a lost dispute charges back into
- * debt, an inquiry closed in the merchant's favour releases the credits it froze, a completed Checkout session confirms its payment through a lookup in the quoted currency
+ * debt, an inquiry closed in the merchant's favour releases the credits it froze, a dispute is
+ * decided from Stripe's current answer so a late `created` event cannot reopen a won one, a completed Checkout session confirms its payment through a lookup in the quoted currency
  * (also when Adaptive Pricing showed the shopper another one), an expired one fails it, and an
  * unsigned event is refused. The Stripe emulator has no refunds or disputes, so events are built
  * here and signed with the webhook secret.
@@ -74,6 +75,13 @@ async function paidPack(name: string, intent: string) {
 	return { account, reference: payment.reference }
 }
 
+/** @description Stripe now holds the dispute in `status`; returns it as an event carries it. */
+function disputeHolds(dispute: Readonly<Record<string, unknown>> & { readonly id: string }, status: string) {
+	const current = { ...dispute, status }
+	serve({ [`GET /v1/disputes/${dispute.id}`]: () => current })
+	return current
+}
+
 async function spend(account: Account, credits: number) {
 	return debit(payload, catalog, {
 		account,
@@ -143,12 +151,12 @@ describe('Stripe reversal webhooks', () => {
 		await spend(account, 60)
 		const dispute = { id: 'dp_1', object: 'dispute', payment_intent: 'pi_dispute', amount: 1000 }
 		// When: a dispute opens
-		await deliver('charge.dispute.created', { ...dispute, status: 'needs_response' })
+		await deliver('charge.dispute.created', disputeHolds(dispute, 'needs_response'))
 		// Then: the 40 credits left cannot be spent
 		const frozen = await balanceOf(payload, catalog, account.id)
 		expect(frozen.purchased).toBe(0)
 		// When: the dispute is lost
-		await deliver('charge.dispute.closed', { ...dispute, status: 'lost' })
+		await deliver('charge.dispute.closed', disputeHolds(dispute, 'lost'))
 		// Then: the pack is reversed, the 60 spent become debt, and the payment shows the dispute
 		const balance = await balanceOf(payload, catalog, account.id)
 		expect([balance.purchased, balance.debt]).toStrictEqual([0, 60])
@@ -163,11 +171,11 @@ describe('Stripe reversal webhooks', () => {
 		const { account, reference } = await paidPack('inquiry', 'pi_inquiry')
 		await spend(account, 60)
 		const inquiry = { id: 'dp_2', object: 'dispute', payment_intent: 'pi_inquiry', amount: 1000 }
-		await deliver('charge.dispute.created', { ...inquiry, status: 'warning_needs_response' })
+		await deliver('charge.dispute.created', disputeHolds(inquiry, 'warning_needs_response'))
 		const frozen = await balanceOf(payload, catalog, account.id)
 		expect(frozen.purchased).toBe(0)
 		// When: the inquiry closes without becoming a chargeback
-		const status = await deliver('charge.dispute.closed', { ...inquiry, status: 'warning_closed' })
+		const status = await deliver('charge.dispute.closed', disputeHolds(inquiry, 'warning_closed'))
 		// Then: the 40 credits left can be spent again and nothing was charged back
 		expect(status).toBe(200)
 		const balance = await balanceOf(payload, catalog, account.id)
@@ -176,6 +184,22 @@ describe('Stripe reversal webhooks', () => {
 			dispute: 'won',
 			refunded: 0,
 		})
+	})
+
+	it('should keep credits released when a won dispute\'s created event arrives late', async () => {
+		// Given: a Stripe-paid pack with 60 credits spent, and a dispute Stripe already decided as won
+		const { account, reference } = await paidPack('late', 'pi_late')
+		await spend(account, 60)
+		const dispute = { id: 'dp_3', object: 'dispute', payment_intent: 'pi_late', amount: 1000 }
+		const opened = { ...dispute, status: 'needs_response' }
+		await deliver('charge.dispute.closed', disputeHolds(dispute, 'won'))
+		// When: the dispute's created event, carrying its first status, arrives after the closing one
+		const status = await deliver('charge.dispute.created', opened)
+		// Then: billing asked Stripe, found it won, and the 40 credits left stay spendable
+		expect(status).toBe(200)
+		const balance = await balanceOf(payload, catalog, account.id)
+		expect(balance.purchased).toBe(40)
+		await expect(paymentByReference(payload, reference)).resolves.toMatchObject({ dispute: 'won' })
 	})
 })
 

@@ -81,7 +81,8 @@ describe('Stripe payments.readNotice', () => {
 		['charge.dispute.closed', 'lost', 'lost'],
 		['charge.dispute.closed', 'a_future_status', null],
 	])('should read a %s event with status %s as %s', async (type, status, state) => {
-		// Given: a signed dispute event in the status Stripe reports
+		// Given: a signed dispute event in the status Stripe reports, and holds
+		serve({ 'GET /v1/disputes/dp_status': () => dispute(status) })
 		const notice = signedEvent(type, dispute(status))
 		// When: the gateway reads it
 		const read = await gateway.readNotice(notice)
@@ -91,5 +92,25 @@ describe('Stripe payments.readNotice', () => {
 			ok: true,
 			value: { kind: 'dispute', providerRef: 'pi_disputed', disputeRef: 'dp_status', state },
 		})
+	})
+
+	it('should read a dispute event as the state Stripe holds now, not the one the event carries', async () => {
+		// Given: a created event still carrying `needs_response`, for a dispute Stripe has since lost
+		serve({ 'GET /v1/disputes/dp_status': () => dispute('lost') })
+		const notice = signedEvent('charge.dispute.created', dispute('needs_response'))
+		// When: the gateway reads it
+		const read = await gateway.readNotice(notice)
+		// Then: billing applies the dispute's current state
+		expect(read).toMatchObject({ ok: true, value: { kind: 'dispute', state: 'lost' } })
+	})
+
+	it('should answer a dispute event as unreadable when Stripe cannot be asked, so it is delivered again', async () => {
+		// Given: a dispute event, and Stripe answering the dispute lookup with an error
+		serve({})
+		const notice = signedEvent('charge.dispute.created', dispute('needs_response'))
+		// When: the gateway reads it
+		const read = await gateway.readNotice(notice)
+		// Then: it fails as malformed, which billing answers with a 400 Stripe redelivers
+		expect(read).toMatchObject({ ok: false, error: { code: 'MALFORMED' } })
 	})
 })
