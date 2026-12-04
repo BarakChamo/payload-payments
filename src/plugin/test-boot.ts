@@ -12,7 +12,7 @@ import type { BillingCatalog, CreditPackInput } from '../index.js'
 import type { ReconcileOptions } from './endpoint-support.js'
 import { fixedRates } from './rates.js'
 import type { SubscriptionProvider } from './subscription-provider.js'
-import { createTestDatabase } from './test-db.js'
+import { createTestDatabase, releaseConnections } from './test-db.js'
 import { USER_HEADER } from './testing/accounts.js'
 import { testHostConfig } from './testing/host.js'
 
@@ -48,22 +48,12 @@ export async function testPayload(
 	return payload
 }
 
-/** @description A Postgres adapter's connection pool, when the adapter has one. */
-interface PooledAdapter {
-	readonly pool?: { readonly ended?: boolean; readonly end: () => Promise<void> }
-}
-
 /**
- * @description Destroys a test boot and removes its database. Payload 3's Postgres `destroy` leaves
- * its pool open, and stopping the server under an open pool raises an unhandled admin-shutdown
- * error, so the pool is ended here when it is still open.
+ * @description Destroys a test boot, closes its database connections and removes its database.
  */
 export async function closeTestPayload(payload: Payload): Promise<void> {
 	await payload.destroy()
-	const { pool } = payload.db as PooledAdapter
-	if (pool !== undefined && pool.ended !== true) {
-		await pool.end()
-	}
+	await releaseConnections(payload.db)
 	await cleanups.get(payload)?.()
 }
 

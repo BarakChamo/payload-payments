@@ -20,6 +20,7 @@ import { balanceOf } from './balance.js'
 import { APPEND_ATTEMPTS, busy, insertAt, ledgerEntry } from './entries.js'
 import type { BillingBusy, LedgerRow } from './entries.js'
 import { accountRef, slugsOf } from './ports.js'
+import { isTransientConflict } from './write-conflicts.js'
 import { writesOf } from './writes.js'
 
 const DAY_MS = 86_400_000
@@ -203,7 +204,7 @@ async function attemptPurchase(
 		await commitTransaction(req)
 	} catch (error) {
 		await killTransaction(req)
-		if (await lostRace(payload, input.account, sequence, key)) {
+		if (isTransientConflict(error) || (await lostRace(payload, input.account, sequence, key))) {
 			return undefined
 		}
 		throw error

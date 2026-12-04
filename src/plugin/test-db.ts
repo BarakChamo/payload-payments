@@ -111,3 +111,35 @@ export async function createTestDatabase(kind: TestDB = testDB()): Promise<TestD
 		kind,
 	}
 }
+
+/** @description A Postgres adapter's connection pool, when the adapter has one. */
+interface PooledAdapter {
+	readonly pool?: {
+		readonly ended?: boolean
+		readonly totalCount?: number
+		readonly end: () => Promise<void>
+	}
+}
+
+/** @description How long a destroyed boot's pool may take to close its connections. */
+const DRAIN_STEPS = 50
+const DRAIN_STEP_MS = 100
+
+/**
+ * @description Closes a destroyed boot's Postgres connections before its server stops. Payload 3's
+ * `destroy` leaves the pool open, and Payload 4's ends it without waiting; stopping the server under
+ * a live connection raises an unhandled admin-shutdown error (57P01) from that connection.
+ */
+export async function releaseConnections(db: unknown): Promise<void> {
+	const { pool } = db as PooledAdapter
+	if (pool === undefined) {
+		return
+	}
+	if (pool.ended !== true) {
+		await pool.end()
+		return
+	}
+	for (let step = 0; step < DRAIN_STEPS && (pool.totalCount ?? 0) > 0; step += 1) {
+		await new Promise((resolve) => setTimeout(resolve, DRAIN_STEP_MS))
+	}
+}

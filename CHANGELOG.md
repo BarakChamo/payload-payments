@@ -25,6 +25,8 @@ Postgres, SQLite and MongoDB.
   `BillingAccess` (with `roleAccess` for the common three-role setup). No auth library is imported.
 - An append-only ledger with per-account sequence numbers, idempotent keys, cached balance
   snapshots, reservations with capture and release, and lazy expiry of credit lots.
+- Concurrent spends, offer purchases and boot seeds serialize on every database. A MongoDB write
+  conflict (`TransientTransactionError`) is retried like a taken sequence or key.
 - Code-owned and admin-managed credit packs, offers bought with credits, and time-limited access
   grants.
 - `createAccountAccess`: server-side reads, grants, credits, spends, offers and product-run

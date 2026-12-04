@@ -12,6 +12,7 @@ import { parseCreditPack } from '../index.js'
 import type { BillingCatalog, CreditPack, CreditPackInput } from '../index.js'
 import { onSale } from './packs.js'
 import { slugsOf } from './ports.js'
+import { isTransientConflict } from './write-conflicts.js'
 
 const packKey = z.object({ key: z.string() })
 
@@ -24,33 +25,40 @@ async function keyExists(payload: Payload, key: string): Promise<boolean> {
 	return found.totalDocs > 0
 }
 
+/** @description Tries at a seed pack a concurrent boot is writing before giving up. */
+const SEED_ATTEMPTS = 8
+
 /** @description Creates one parsed seed pack unless its key is taken, tolerating a concurrent boot. */
 async function seedPack(payload: Payload, catalog: BillingCatalog, pack: CreditPack) {
-	if (await keyExists(payload, pack.key)) {
-		return
-	}
-	try {
-		await payload.create({
-			collection: slugsOf(payload).creditPacks,
-			overrideAccess: true,
-			data: {
-				key: pack.key,
-				label: pack.label,
-				price: pack.price,
-				grants: Object.entries(pack.grants).map(([type, credits]) => ({ type, credits })),
-				// The primary price is `price`; rows hold only the further currencies.
-				prices: Object.entries(pack.prices)
-					.filter(([currency]) => currency !== catalog.currency)
-					.map(([currency, amount]) => ({ currency, amount })),
-				sortOrder: pack.sortOrder,
-			},
-		})
-	} catch (error) {
-		// Another instance booting at the same moment created it first; anything else is real.
-		if (!(await keyExists(payload, pack.key))) {
-			throw error
+	for (let attempt = 0; attempt < SEED_ATTEMPTS; attempt += 1) {
+		if (await keyExists(payload, pack.key)) {
+			return
+		}
+		try {
+			await payload.create({
+				collection: slugsOf(payload).creditPacks,
+				overrideAccess: true,
+				data: {
+					key: pack.key,
+					label: pack.label,
+					price: pack.price,
+					grants: Object.entries(pack.grants).map(([type, credits]) => ({ type, credits })),
+					// The primary price is `price`; rows hold only the further currencies.
+					prices: Object.entries(pack.prices)
+						.filter(([currency]) => currency !== catalog.currency)
+						.map(([currency, amount]) => ({ currency, amount })),
+					sortOrder: pack.sortOrder,
+				},
+			})
+			return
+		} catch (error) {
+			// Another boot is writing the same pack: retry until its row is visible. Anything else is real.
+			if (!isTransientConflict(error) && !(await keyExists(payload, pack.key))) {
+				throw error
+			}
 		}
 	}
+	invariant(await keyExists(payload, pack.key), `Seed pack ${pack.key} stayed contended`)
 }
 
 /**

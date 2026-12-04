@@ -8,7 +8,7 @@
 import { getPayload, handleEndpoints } from 'payload'
 import type { Config, Payload, SanitizedConfig } from 'payload'
 
-import { createTestDatabase } from '../src/plugin/test-db.js'
+import { createTestDatabase, releaseConnections } from '../src/plugin/test-db.js'
 
 /** @description The origin every example suite calls, which each example lists in `hosts`. */
 export const ORIGIN = 'http://localhost'
@@ -29,18 +29,10 @@ export async function bootExample(
 	return payload
 }
 
-/** @description A Postgres adapter's pool, which Payload 3's `destroy` leaves open. */
-interface PooledAdapter {
-	readonly pool?: { readonly ended?: boolean; readonly end: () => Promise<void> }
-}
-
 /** @description Destroys an example's boot and removes its database. */
 export async function closeExample(payload: Payload): Promise<void> {
 	await payload.destroy()
-	const { pool } = payload.db as PooledAdapter
-	if (pool !== undefined && pool.ended !== true) {
-		await pool.end()
-	}
+	await releaseConnections(payload.db)
 	await cleanups.get(payload)?.()
 }
 

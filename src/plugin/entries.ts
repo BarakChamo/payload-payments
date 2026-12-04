@@ -12,6 +12,7 @@ import type { Payload, PayloadRequest } from 'payload'
 import { accountRef, slugsOf } from './ports.js'
 import { asJson, ledgerRow } from './rows.js'
 import type { LedgerRow, RowData } from './rows.js'
+import { isTransientConflict } from './write-conflicts.js'
 import { writesOf } from './writes.js'
 
 export { stateOf } from './balance-state.js'
@@ -92,6 +93,10 @@ export async function insertAt(
 	} catch (error) {
 		if (req?.transactionID !== undefined) {
 			throw error
+		}
+		// A concurrent writer's uncommitted row: MongoDB reports a write conflict, not a duplicate.
+		if (isTransientConflict(error)) {
+			return 'conflict'
 		}
 		const competing = await payload.count({
 			collection: slugsOf(payload).ledger,
