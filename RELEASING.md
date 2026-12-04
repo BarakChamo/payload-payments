@@ -29,15 +29,19 @@
 
 Releases publish from CI with [npm trusted publishing](https://docs.npmjs.com/trusted-publishers),
 so no npm token is kept. npm only lets a trusted publisher be added to a package that already
-exists, so the first release bootstraps with a short-lived token:
+exists, and it refuses tokens that bypass two-factor authentication for publishing, so the first
+version is published by hand:
 
-1. On npmjs.com, create a **granular access token**: packages and scopes **Read and write**, all
-   packages (the name does not exist yet), **Bypass two-factor authentication** on, and an
-   expiry of a day.
-2. Add it as the repository secret `NPM_TOKEN`:
-   `gh secret set NPM_TOKEN --repo BarakChamo/payload-payments`.
-3. Tag and push the first version (step 5 above). The Release workflow publishes with the token.
-4. Configure the trusted publisher. The command needs two-factor authentication on your account:
+1. Tag and push the first version (step 5 above). The Release workflow's checks pass and its
+   publish fails, since no trusted publisher exists yet.
+2. From a clean checkout of the tag, logged in to npm with two-factor authentication:
+
+   ```bash
+   bun install --frozen-lockfile && npm run build && npm publish --access public
+   ```
+
+   This version has no provenance statement; later ones do.
+3. Configure the trusted publisher. The command needs two-factor authentication:
 
    ```bash
    npm trust github payload-payments --file release.yml --repo BarakChamo/payload-payments
@@ -45,9 +49,8 @@ exists, so the first release bootstraps with a short-lived token:
 
    Or on npmjs.com: `payload-payments` → Settings → Trusted publishing → GitHub Actions, with
    repository `BarakChamo/payload-payments` and workflow `release.yml`.
-5. Delete the secret (`gh secret delete NPM_TOKEN --repo BarakChamo/payload-payments`) and revoke
-   the token on npmjs.com. Later releases publish through trusted publishing alone; the workflow
-   uses it whenever `NPM_TOKEN` is unset.
+4. Re-run the tag's Release workflow (`gh run rerun <id>`). It skips the published version and
+   creates the GitHub release.
 
 The optional live Stripe job needs one repository secret, `STRIPE_SECRET_KEY`, set to a `sk_test_`
 key. Without it the job runs and the live suite skips itself.
