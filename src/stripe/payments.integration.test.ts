@@ -2,7 +2,9 @@
  * @description Stripe as a credit-pack gateway on the plugin's test host, with signed events
  * delivered to billing's notice route and a fake Stripe transport answering lookups: a refund is
  * keyed by the refund (its created and updated events apply once), a lost dispute charges back into
- * debt, an inquiry closed in the merchant's favour releases the credits it froze, a completed Checkout session confirms its payment through a lookup in the quoted currency
+ * debt, an inquiry closed in the merchant's favour releases the credits it froze, a dispute is
+ * decided from Stripe's current answer so a late `created` event cannot reopen a won one, a dispute or
+ * refund on a charge billing did not sell and an early fraud warning are logged for an operator, a completed Checkout session confirms its payment through a lookup in the quoted currency
  * (also when Adaptive Pricing showed the shopper another one), an expired one fails it, and an
  * unsigned event is refused. The Stripe emulator has no refunds or disputes, so events are built
  * here and signed with the webhook secret.
@@ -10,7 +12,7 @@
 
 import { invariant } from '@tenets/invariant'
 import type { Payload } from 'payload'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { defineBilling, parseCreditPack, quotePack } from '../index.js'
 import { membershipsOf } from '../plugin/accounts.js'
@@ -74,6 +76,13 @@ async function paidPack(name: string, intent: string) {
 	return { account, reference: payment.reference }
 }
 
+/** @description Stripe now holds the dispute in `status`; returns it as an event carries it. */
+function disputeHolds(dispute: Readonly<Record<string, unknown>> & { readonly id: string }, status: string) {
+	const current = { ...dispute, status }
+	serve({ [`GET /v1/disputes/${dispute.id}`]: () => current })
+	return current
+}
+
 async function spend(account: Account, credits: number) {
 	return debit(payload, catalog, {
 		account,
@@ -90,6 +99,10 @@ beforeAll(async () => {
 		payments: [stripe.payments],
 		subscriptions: stripe.subscriptions,
 	})
+})
+
+afterEach(() => {
+	vi.restoreAllMocks()
 })
 
 afterAll(async () => {
@@ -143,12 +156,12 @@ describe('Stripe reversal webhooks', () => {
 		await spend(account, 60)
 		const dispute = { id: 'dp_1', object: 'dispute', payment_intent: 'pi_dispute', amount: 1000 }
 		// When: a dispute opens
-		await deliver('charge.dispute.created', { ...dispute, status: 'needs_response' })
+		await deliver('charge.dispute.created', disputeHolds(dispute, 'needs_response'))
 		// Then: the 40 credits left cannot be spent
 		const frozen = await balanceOf(payload, catalog, account.id)
 		expect(frozen.purchased).toBe(0)
 		// When: the dispute is lost
-		await deliver('charge.dispute.closed', { ...dispute, status: 'lost' })
+		await deliver('charge.dispute.closed', disputeHolds(dispute, 'lost'))
 		// Then: the pack is reversed, the 60 spent become debt, and the payment shows the dispute
 		const balance = await balanceOf(payload, catalog, account.id)
 		expect([balance.purchased, balance.debt]).toStrictEqual([0, 60])
@@ -163,11 +176,11 @@ describe('Stripe reversal webhooks', () => {
 		const { account, reference } = await paidPack('inquiry', 'pi_inquiry')
 		await spend(account, 60)
 		const inquiry = { id: 'dp_2', object: 'dispute', payment_intent: 'pi_inquiry', amount: 1000 }
-		await deliver('charge.dispute.created', { ...inquiry, status: 'warning_needs_response' })
+		await deliver('charge.dispute.created', disputeHolds(inquiry, 'warning_needs_response'))
 		const frozen = await balanceOf(payload, catalog, account.id)
 		expect(frozen.purchased).toBe(0)
 		// When: the inquiry closes without becoming a chargeback
-		const status = await deliver('charge.dispute.closed', { ...inquiry, status: 'warning_closed' })
+		const status = await deliver('charge.dispute.closed', disputeHolds(inquiry, 'warning_closed'))
 		// Then: the 40 credits left can be spent again and nothing was charged back
 		expect(status).toBe(200)
 		const balance = await balanceOf(payload, catalog, account.id)
@@ -176,6 +189,22 @@ describe('Stripe reversal webhooks', () => {
 			dispute: 'won',
 			refunded: 0,
 		})
+	})
+
+	it('should keep credits released when a won dispute\'s created event arrives late', async () => {
+		// Given: a Stripe-paid pack with 60 credits spent, and a dispute Stripe already decided as won
+		const { account, reference } = await paidPack('late', 'pi_late')
+		await spend(account, 60)
+		const dispute = { id: 'dp_3', object: 'dispute', payment_intent: 'pi_late', amount: 1000 }
+		const opened = { ...dispute, status: 'needs_response' }
+		await deliver('charge.dispute.closed', disputeHolds(dispute, 'won'))
+		// When: the dispute's created event, carrying its first status, arrives after the closing one
+		const status = await deliver('charge.dispute.created', opened)
+		// Then: billing asked Stripe, found it won, and the 40 credits left stay spendable
+		expect(status).toBe(200)
+		const balance = await balanceOf(payload, catalog, account.id)
+		expect(balance.purchased).toBe(40)
+		await expect(paymentByReference(payload, reference)).resolves.toMatchObject({ dispute: 'won' })
 	})
 })
 
@@ -286,5 +315,71 @@ describe('Stripe webhook endpoint', () => {
 		const status = await post(payload, body, 't=1,v1=forged')
 		// Then: Stripe's signature check refuses it
 		expect(status).toBe(400)
+	})
+})
+
+describe('Stripe risk events billing has no payment for', () => {
+	it('should log a dispute on a charge billing did not sell, such as a subscription invoice', async () => {
+		// Given: a dispute on a payment intent no credit-pack payment holds
+		const warn = vi.spyOn(payload.logger, 'warn')
+		const dispute = { id: 'dp_sub', object: 'dispute', payment_intent: 'pi_invoice', amount: 500 }
+		// When: Stripe reports it opened
+		const status = await deliver('charge.dispute.created', disputeHolds(dispute, 'needs_response'))
+		// Then: it is acknowledged, and an operator is told which dispute to resolve with Stripe
+		expect(status).toBe(200)
+		expect(warn).toHaveBeenCalledWith(
+			expect.objectContaining({
+				provider: 'stripe',
+				disputeRef: 'dp_sub',
+				providerRef: 'pi_invoice',
+				msg: 'A dispute arrived for a payment billing did not sell; resolve it with the provider.',
+			}),
+		)
+	})
+
+	it('should log a refund of a charge billing did not sell', async () => {
+		// Given: a succeeded refund of a payment intent no credit-pack payment holds
+		const info = vi.spyOn(payload.logger, 'info')
+		// When: Stripe reports it
+		await deliver('refund.created', {
+			id: 're_sub',
+			object: 'refund',
+			amount: 500,
+			payment_intent: 'pi_invoice',
+			status: 'succeeded',
+		})
+		// Then: it is noted with the refund and the payment it refunded
+		expect(info).toHaveBeenCalledWith(
+			expect.objectContaining({
+				provider: 'stripe',
+				refundRef: 're_sub',
+				providerRef: 'pi_invoice',
+				msg: 'A refund arrived for a payment billing did not sell; nothing was reversed.',
+			}),
+		)
+	})
+
+	it('should log an early fraud warning with the charge it names', async () => {
+		// Given: a Radar early fraud warning on a charge
+		const warn = vi.spyOn(payload.logger, 'warn')
+		// When: Stripe reports it
+		const status = await deliver('radar.early_fraud_warning.created', {
+			id: 'issfr_1',
+			object: 'radar.early_fraud_warning',
+			charge: 'ch_risky',
+			payment_intent: 'pi_risky',
+			fraud_type: 'made_with_stolen_card',
+			actionable: true,
+		})
+		// Then: it is acknowledged, and an operator is told which charge to review
+		expect(status).toBe(200)
+		expect(warn).toHaveBeenCalledWith(
+			expect.objectContaining({
+				warning: 'issfr_1',
+				charge: 'ch_risky',
+				fraudType: 'made_with_stolen_card',
+				msg: 'Stripe raised an early fraud warning; review the charge and consider refunding it.',
+			}),
+		)
 	})
 })

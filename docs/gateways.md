@@ -37,7 +37,9 @@ A checkout uses the gateway it names (`provider`), or the first one that charges
    already confirmed, is acknowledged and ignored.
 4. **Refunds and disputes.** A `refund` or `dispute` hint is applied from the verified notice to
    the payment whose `providerRef` it names: a refund once it has `succeeded`, once per `refundRef`,
-   and a dispute once per decided state (`null` is ignored).
+   and a dispute once per decided state (`null` is ignored). A refund or dispute naming money billing
+   did not take, such as a provider's own subscription invoice, reverses nothing and is logged
+   (a dispute as a warning, since it still needs a response at the provider).
 5. **Unrelated.** An `unrelated` hint is handed to the subscription provider with the same name,
    when there is one and it has `receiveNotice`, so one provider keeps one webhook URL. Otherwise
    it is acknowledged and dropped.

@@ -135,6 +135,7 @@ describe('a host configuring billing', () => {
 		const recorded = await call('/wallet/payments', finance.headers, {
 			accountId: account,
 			pack: 'starter',
+			key: 'transfer-finance',
 		})
 		const ledger = await call('/wallet-ledger', finance.headers)
 		// Then: the payment is recorded and the ledger read is refused

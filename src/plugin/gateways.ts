@@ -140,6 +140,35 @@ async function noticedPayment(
 export type NoticeOutcome = Settlement | 'reversed' | 'disputed' | 'ignored'
 
 /**
+ * @description Tells an operator about a refund or dispute of money billing did not take, such as a
+ * provider's own subscription invoice: billing has nothing to reverse, but a dispute still needs a
+ * response at the provider.
+ */
+function logUnsold(
+	payload: Payload,
+	provider: string,
+	hint: Extract<NoticeHint, { kind: 'refund' | 'dispute' }>,
+) {
+	if (hint.kind === 'dispute') {
+		payload.logger.warn({
+			provider,
+			disputeRef: hint.disputeRef,
+			providerRef: hint.providerRef,
+			state: hint.state,
+			msg: 'A dispute arrived for a payment billing did not sell; resolve it with the provider.',
+		})
+	} else if (hint.succeeded) {
+		payload.logger.info({
+			provider,
+			refundRef: hint.refundRef,
+			providerRef: hint.providerRef,
+			amount: hint.amount,
+			msg: 'A refund arrived for a payment billing did not sell; nothing was reversed.',
+		})
+	}
+}
+
+/**
  * @description Applies a verified notice. A payment notice settles the payment through a lookup; a
  * succeeded refund reverses its share once; a decided dispute state is recorded once. Notices about
  * payments billing did not start, refunds not yet succeeded and undecided disputes are ignored.
@@ -158,6 +187,7 @@ export async function applyNotice(
 	}
 	const payment = await paymentByProviderRef(payload, gateway.provider, hint.providerRef)
 	if (payment === undefined) {
+		logUnsold(payload, gateway.provider, hint)
 		return ok('ignored')
 	}
 	const operations = paymentOperations(catalog)

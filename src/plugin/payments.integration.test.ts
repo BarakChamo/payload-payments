@@ -1,12 +1,16 @@
 /**
  * @description Proves credit-pack payments through a provider other than Stripe against a real
  * in-memory Payload: an explicit price point in a further currency, conversion at a published rate,
- * confirmation granting once, and a mismatched charge granting nothing.
+ * confirmation granting once, a mismatched charge granting nothing, and payments staff record by
+ * hand granting once per key however often, or however concurrently, they are sent, and staff and
+ * service routes refusing a request a browser sent with its cookies from outside the app.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { bootCredits, origin, referenceOf } from './credits-test-support.js'
+import { balanceOf } from './balance.js'
+
+import { bootCredits, catalog, origin, referenceOf } from './credits-test-support.js'
 import type { CreditsHarness } from './credits-test-support.js'
 import { paymentByReference } from './payments.js'
 
@@ -92,5 +96,128 @@ describe('payments through another provider', () => {
 		await expect(paymentByReference(harness.payload, reference)).resolves.toMatchObject({
 			status: 'failed',
 		})
+	})
+})
+
+describe('payments staff record by hand', () => {
+	/** @description Staff record a payment of a pack for the account. */
+	async function record(body: Record<string, unknown>) {
+		return harness.call('/billing/payments', { headers: harness.staff.headers, body })
+	}
+
+	it('should grant a pack once when staff send the same payment twice', async () => {
+		// Given: a person, and a bank transfer staff record with a key
+		const buyer = await harness.person('wire')
+		const payment = { accountId: buyer.account, pack: 'coins', key: 'transfer-881' }
+		// When: staff send it, then send it again
+		const first = await record(payment)
+		const again = await record(payment)
+		// Then: both answer the same confirmed payment, and the pack was granted once
+		expect(first).toMatchObject({ status: 200, body: { status: 'confirmed', replayed: false } })
+		expect(again).toMatchObject({
+			status: 200,
+			body: { reference: first.body['reference'], status: 'confirmed', replayed: true },
+		})
+		const balance = await balanceOf(harness.payload, catalog, buyer.account)
+		expect(balance.purchased).toBe(120)
+	})
+
+	it('should grant a pack once when the same payment is sent twice at once', async () => {
+		// Given: a person, and a payment a double-click sends twice
+		const buyer = await harness.person('double')
+		const payment = { accountId: buyer.account, pack: 'coins', key: 'transfer-882' }
+		// When: both requests run concurrently
+		const answers = await Promise.all([record(payment), record(payment)])
+		// Then: both succeed with one reference and the pack was granted once
+		expect(answers.map((answer) => answer.status)).toStrictEqual([200, 200])
+		expect(new Set(answers.map((answer) => answer.body['reference'])).size).toBe(1)
+		const balance = await balanceOf(harness.payload, catalog, buyer.account)
+		expect(balance.purchased).toBe(120)
+	})
+
+	it('should refuse a key already used for another account or pack', async () => {
+		// Given: a payment recorded for one person under a key
+		const first = await harness.person('payee')
+		const second = await harness.person('other-payee')
+		await record({ accountId: first.account, pack: 'coins', key: 'transfer-883' })
+		// When: the key is sent for another account, then for another pack
+		const otherAccount = await record({ accountId: second.account, pack: 'coins', key: 'transfer-883' })
+		const otherPack = await record({ accountId: first.account, pack: 'chest', key: 'transfer-883' })
+		// Then: both are refused as conflicts, and the second person was granted nothing
+		for (const answer of [otherAccount, otherPack]) {
+			expect(answer).toMatchObject({ status: 409, body: { error: { code: 'KEY_CONFLICT' } } })
+		}
+		const balance = await balanceOf(harness.payload, catalog, second.account)
+		expect(balance.purchased).toBe(0)
+	})
+
+	it('should refuse a payment without a key', async () => {
+		// Given: a person
+		const buyer = await harness.person('keyless')
+		// When: staff record a payment with no key
+		const answer = await record({ accountId: buyer.account, pack: 'coins' })
+		// Then: it is refused as invalid, naming what is required
+		expect(answer).toMatchObject({
+			status: 400,
+			body: {
+				error: {
+					code: 'INVALID_REQUEST',
+					message: 'An account, a credit pack and an idempotency key are required.',
+				},
+			},
+		})
+	})
+})
+
+describe('staff and service routes', () => {
+	const elsewhere = 'https://attacker.example'
+	const session = { cookie: 'payload-token=session' }
+
+	it('should refuse a cookie-carrying request from outside the app, and grant nothing', async () => {
+		// Given: a person, and requests carrying a staff or service session's cookies from another site
+		const buyer = await harness.person('forged')
+		// When: a payment is recorded and a debit made from that site
+		const recorded = await harness.call('/billing/payments', {
+			headers: { ...harness.staff.headers, ...session, origin: elsewhere },
+			body: { accountId: buyer.account, pack: 'coins', key: 'cross-site' },
+		})
+		const debited = await harness.call('/billing/debit', {
+			headers: { ...harness.service.headers, ...session, origin: elsewhere },
+			body: { userId: buyer.userId, credits: 1, label: 'Episode', key: 'cross-site' },
+		})
+		// Then: both are refused, and the account holds nothing
+		for (const answer of [recorded, debited]) {
+			expect(answer).toMatchObject({
+				status: 400,
+				body: {
+					error: { code: 'INVALID_REQUEST', message: 'Send this request from the application.' },
+				},
+			})
+		}
+		const balance = await balanceOf(harness.payload, catalog, buyer.account)
+		expect(balance.purchased).toBe(0)
+	})
+
+	it('should accept a cookie-carrying request from the app, and one that authenticates by header', async () => {
+		// Given: a person
+		const buyer = await harness.person('trusted')
+		// When: staff record a payment from the app, and again by header from another site
+		const fromApp = await harness.call('/billing/payments', {
+			headers: { ...harness.staff.headers, ...session, origin },
+			body: { accountId: buyer.account, pack: 'coins', key: 'from-app' },
+		})
+		const byHeader = await harness.call('/billing/payments', {
+			headers: {
+				...harness.staff.headers,
+				...session,
+				origin: elsewhere,
+				authorization: 'users API-Key staff-key',
+			},
+			body: { accountId: buyer.account, pack: 'coins', key: 'by-header' },
+		})
+		// Then: both are recorded
+		expect([fromApp.status, byHeader.status]).toStrictEqual([200, 200])
+		const balance = await balanceOf(harness.payload, catalog, buyer.account)
+		expect(balance.purchased).toBe(240)
 	})
 })

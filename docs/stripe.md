@@ -73,9 +73,17 @@ either provider alone.
      `customer.subscription.deleted`;
    - `subscription_schedule.updated`, `subscription_schedule.released`,
      `subscription_schedule.canceled`;
-   - `invoice.paid`.
+   - `invoice.paid`;
+   - optionally `radar.early_fraud_warning.created`, which billing logs as a warning naming the
+     charge, for an operator to review and refund before it becomes a dispute.
 
-   Set the signing secret as `webhookSecret`.
+   Disputes and refunds of subscription invoices reverse no credits (billing did not sell that
+   charge) and are logged; respond to disputes in the Stripe Dashboard.
+
+   Set the signing secret as `webhookSecret`. Billing reads every subscription, invoice and payment
+   again from Stripe before acting on it, so the endpoint's API version does not change what is
+   recorded. Billing's own client uses the Stripe SDK's API version; a client you pass in must use
+   `2025-03-31.basil` or later, whose subscription and invoice fields billing reads.
 
 3. **Configure the customer portal** in the Stripe Dashboard if you use `openPortal`.
 
@@ -109,7 +117,7 @@ A Checkout session billing did not start (no `billingPayment` metadata) is ignor
 | Lookup       | Retrieves the session with its payment intent: `expired`, or `complete` with a cancelled or failed payment intent, is `failed`; not yet `complete` is `open`; `complete` and `unpaid` is `pending`; paid is `paid`. |
 | `providerRef`| The payment intent id.                                                                                                         |
 | Refunds      | `refunds.create` on the payment intent, with billing's idempotency key. Credits are reversed when a refund event reports the refund succeeded. |
-| Disputes     | `charge.dispute.created` freezes the payment's credits, inquiries included; `charge.dispute.closed` releases them when won, when an inquiry closes (`warning_closed`) or when the dispute was `prevented`, and charges back when lost. |
+| Disputes     | Each `charge.dispute.*` event is decided by the dispute's current state, read from Stripe, so events arriving out of order apply correctly. An open dispute or inquiry freezes the payment's credits; a won dispute, a closed inquiry (`warning_closed`) or a `prevented` dispute releases them; a lost one charges back. |
 
 ### Adaptive Pricing
 

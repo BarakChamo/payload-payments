@@ -239,7 +239,17 @@ export function stripePaymentGateway(input: StripeGatewayInput): PaymentGateway 
 		},
 		readNotice: async (notice) => {
 			const verified = await verifiedEvent(input, notice)
-			return verified.ok ? ok(hintOf(verified.value)) : verified
+			if (!verified.ok) {
+				return verified
+			}
+			const hint = hintOf(verified.value)
+			if (hint.kind !== 'dispute') {
+				return ok(hint)
+			}
+			// Dispute events can arrive out of order, so the dispute is decided by its state now. A
+			// failed lookup throws, which answers the notice as unreadable and Stripe delivers it again.
+			const current = await stripe.disputes.retrieve(hint.disputeRef)
+			return ok({ ...hint, state: disputeState(current) })
 		},
 		acknowledgement: () => Response.json({ received: true }),
 		refund: async (request) => {

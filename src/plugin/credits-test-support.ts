@@ -207,7 +207,7 @@ export async function bootCredits(billing: BillingCatalog = catalog) {
 	async function recordPack(account: string, pack = 'coins') {
 		const recorded = await call('/billing/payments', {
 			headers: staff.headers,
-			body: { accountId: account, pack, providerRef: `bank-${account}-${crypto.randomUUID()}` },
+			body: { accountId: account, pack, key: crypto.randomUUID(), providerRef: `bank-${account}` },
 		})
 		return z.string().parse(recorded.body['reference'])
 	}

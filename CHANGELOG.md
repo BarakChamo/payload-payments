@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Changed
+
+- **Breaking:** `POST <base>/payments`, where staff record a payment by hand, requires a `key`. The
+  same key answers the first payment with `replayed: true` instead of granting the pack again, so a
+  double-click or a client retry no longer pays out twice; a key used for another account, pack or
+  currency answers `409 KEY_CONFLICT`.
+- Staff and service routes (`/debit`, `/release`, `/payments`, `/payments/:reference/refund`)
+  refuse a request that carries cookies and no `Authorization` header unless its `Origin` is one of
+  the `hosts`, as the routes for signed-in buyers already did. A cross-site form or script can no
+  longer act on a signed-in staff member's session. Callers that authenticate by header are
+  unaffected.
+
 ### Fixed
 
 - An offer purchase that lost its ledger position to a concurrent write (a debit, or another
@@ -25,6 +37,36 @@
   record another's subscription, and its plan, for an unrelated account. Subscriptions are now
   matched only through the customer billing created for the account; one for a customer this
   database did not create is ignored, as documented.
+- A billing write made with the host's request (`captureReservation`, or a grant with `req`) left
+  billing's runtime flag on that request's `context`, so a later ledger write on the same request,
+  such as a staff adjustment, skipped the staff checks and stored a row without a sequence. The
+  request's context is now restored after each billing write.
+- Ledger rows require their `sequence` and `revision`, so a row that missed billing's hook is
+  refused instead of stored at no position. This is a schema change: on Postgres and SQLite, run
+  your migrations to make both columns `NOT NULL`. Every row billing writes already has them.
+- Stripe: `invoice.paid` was decided from the event's copy of the invoice, whose shape follows the
+  webhook endpoint's API version. On an endpoint older than `2025-03-31.basil` the copy has no
+  `parent`, so paid invoices were skipped and no paid periods recorded. The invoice is now read
+  from Stripe first, as subscriptions and payments already are.
+- Stripe: a dispute was decided by the status its event carried, so a `charge.dispute.created`
+  delivered after the dispute had closed reopened it and froze the credits again. Disputes are now
+  decided by their current state, read from Stripe; a failed lookup answers the event with a 400,
+  so Stripe delivers it again.
+
+### Added
+
+- A refund or dispute notice for money billing did not take, such as a Stripe subscription
+  invoice, was acknowledged without a trace. Billing now logs it, a dispute as a warning since it
+  still needs a response at the provider.
+- Stripe: `radar.early_fraud_warning.created` is logged as a warning naming the charge and fraud
+  type, so an operator can review and refund it before it becomes a dispute.
+- Collection overrides:
+  - Laying billing's fields out in rows, collapsibles or unnamed tabs no longer fails as "dropped
+    billing fields".
+  - An override that removes a unique constraint billing relies on is refused.
+  - Billing's `beforeValidate` and `beforeChange` hooks are re-applied after the host's, so an
+    override that replaces `hooks` can no longer remove the staff checks or the pack checks. A host
+    hook on these collections now runs before billing's instead of after.
 
 ## 0.1.2 (2026-12-04)
 

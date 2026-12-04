@@ -285,7 +285,7 @@ describe('credit packs', () => {
 		const buyer = await harness.person('late-buyer')
 		const sold = await harness.call('/billing/payments', {
 			headers: harness.staff.headers,
-			body: { accountId: buyer.account, pack: 'retired' },
+			body: { accountId: buyer.account, pack: 'retired', key: 'retired-sale' },
 		})
 		const listed = await onSale()
 		// Then: it is off sale and a sale is refused

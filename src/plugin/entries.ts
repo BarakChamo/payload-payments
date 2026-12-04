@@ -83,6 +83,9 @@ export async function insertAt(
 	// A failed Payload write rolls back the request's transaction and forgets its id, so whether
 	// this write ran inside one is read before it.
 	const enclosed = transactionOf(req)
+	// Payload merges a write's context into the request it is given. The runtime flag must not stay
+	// on a host's request, or the host's later ledger writes on it would skip the staff checks.
+	const hostContext = req?.context
 	try {
 		const { lots, draws, ...fields } = input.data
 		await writesOf(payload).create({
@@ -117,6 +120,10 @@ export async function insertAt(
 			throw error
 		}
 		return 'conflict'
+	} finally {
+		if (req !== undefined && hostContext !== undefined) {
+			req.context = hostContext
+		}
 	}
 }
 
