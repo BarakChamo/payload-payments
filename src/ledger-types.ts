@@ -56,7 +56,20 @@ export interface LedgerEntry {
 	/** @description Debt a reversal adds because the credits were already spent. */
 	readonly debt: number
 	readonly dispute?: 'opened' | 'won' | 'lost' | undefined
+	/**
+	 * @description On a reservation, when it expires; on an extension, its new expiry. A reservation
+	 * without one expires ten minutes after it was made.
+	 */
+	readonly expiresAt?: Date | undefined
+	/** @description On a reservation: what failing it, or letting it expire, keeps. */
+	readonly onFailure?: FailurePolicy | undefined
 }
+
+/**
+ * @description What a reservation keeps when its work fails or it expires: nothing (`release`, a
+ * refund), everything it reserved (`capture`), or this many of its units.
+ */
+export type FailurePolicy = 'release' | 'capture' | { readonly capture: number }
 
 /** @description A lot of credits and what is left of it. */
 export interface Lot {
@@ -85,6 +98,10 @@ export interface Hold {
 	readonly day: string
 	readonly credits: number
 	readonly draws: readonly Draw[]
+	/** @description When it expires; absent on holds written before reservations carried one. */
+	readonly expiresAt?: Date | undefined
+	/** @description What failing it keeps; absent means `release`. */
+	readonly onFailure?: FailurePolicy | undefined
 }
 
 /** @description Usage within one allowance period. */
@@ -119,6 +136,12 @@ export const EMPTY_BALANCE: BalanceState = {
 
 /** @description The key prefix of a reservation's outcome: `outcome:<reservation key>`. */
 export const OUTCOME = 'outcome:'
+
+/**
+ * @description The key prefix of a reservation's extension. The extension names the reservation in
+ * `operation` and its new expiry in `expiresAt`.
+ */
+export const EXTENSION = 'extend:'
 
 /** @description The UTC day an instant falls on, as `YYYY-MM-DD`. */
 export function dayOf(date: Date): string {

@@ -9,7 +9,7 @@ import { InvariantError, invariant } from '@tenets/invariant'
 
 import type { BillingCatalog } from './catalog.js'
 import { roundCredits } from './credits.js'
-import { EMPTY_BALANCE, OUTCOME, dayOf, lotId } from './ledger-types.js'
+import { EMPTY_BALANCE, EXTENSION, OUTCOME, dayOf, lotId } from './ledger-types.js'
 import type { BalanceState, Draw, Hold, IssuedLot, LedgerEntry, Lot } from './ledger-types.js'
 import { applyDraws } from './lots.js'
 
@@ -103,7 +103,9 @@ function holdOf(entry: LedgerEntry, day: string, draws: readonly Draw[]): Hold |
 		draws,
 	}
 	const metered = entry.meter === undefined ? base : { ...base, meter: entry.meter }
-	return entry.period === undefined ? metered : { ...metered, period: entry.period }
+	const timed = entry.expiresAt === undefined ? metered : { ...metered, expiresAt: entry.expiresAt }
+	const policed = entry.onFailure === undefined ? timed : { ...timed, onFailure: entry.onFailure }
+	return entry.period === undefined ? policed : { ...policed, period: entry.period }
 }
 
 /**
@@ -133,11 +135,19 @@ function applySpending(
 	return { ...used, holds, lots: applyDraws(catalog, state.lots, draws, 'remaining') }
 }
 
-/** @description A captured reservation stops being held; the capture moves no credits. */
+/**
+ * @description A captured reservation stops being held, and an extended one moves its expiry; neither
+ * moves credits.
+ */
 function capture(state: BalanceState, entry: LedgerEntry): BalanceState {
-	return entry.key.startsWith(OUTCOME)
-		? { ...state, holds: without(state.holds, entry.key.slice(OUTCOME.length)) }
-		: state
+	if (entry.key.startsWith(OUTCOME)) {
+		return { ...state, holds: without(state.holds, entry.key.slice(OUTCOME.length)) }
+	}
+	const extended = entry.key.startsWith(EXTENSION) ? entry.operation : undefined
+	const hold = extended === undefined ? undefined : state.holds[extended]
+	return hold === undefined || extended === undefined || entry.expiresAt === undefined
+		? state
+		: { ...state, holds: { ...state.holds, [extended]: { ...hold, expiresAt: entry.expiresAt } } }
 }
 
 /**

@@ -16,6 +16,12 @@ const date = z.coerce.date()
 const optionalDate = date.optional()
 const optionalText = z.string().optional()
 
+/** @description What a reservation keeps on failure, as stored on its row and its hold. */
+export const failurePolicySchema = z.union([
+	z.enum(['release', 'capture']),
+	z.object({ capture: z.number().nonnegative() }),
+])
+
 const lotSchema = z.object({
 	id: z.string(),
 	type: z.string(),
@@ -40,6 +46,8 @@ const holdSchema = z.object({
 	day: z.string(),
 	credits: z.number(),
 	draws,
+	expiresAt: optionalDate,
+	onFailure: failurePolicySchema.optional(),
 })
 
 const periodSchema = z.object({ credits: z.number(), included: counts })

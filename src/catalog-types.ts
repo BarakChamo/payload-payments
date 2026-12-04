@@ -43,6 +43,16 @@ export interface MeterInput<F extends string = string> {
 	 * at this many cents per unit (decimals allowed) instead of being refused.
 	 */
 	readonly overage?: { readonly unitAmount: number }
+	/**
+	 * @description How this meter's reservations behave unless a call says otherwise: how long one
+	 * lasts (`ttlMinutes`, default 10), the longest a call may ask for (`maxTtlMinutes`, default a
+	 * day), and what one keeps when its work fails or it expires (`onFailure`, default `release`).
+	 */
+	readonly reservation?: {
+		readonly ttlMinutes?: number
+		readonly maxTtlMinutes?: number
+		readonly onFailure?: 'release' | 'capture' | { readonly capture: number }
+	}
 }
 
 /** @description A tier of product access. Invite-only tiers may omit pricing. */
