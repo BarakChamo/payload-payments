@@ -2,7 +2,8 @@
  * @description End to end through the dev app: Payload's admin lists billing's collections and
  * seeded packs; a customer signed in with a real session buys a pack through billing's HTTP API, the
  * `dev_pay` gateway's signed notice confirms it through a lookup, and staff see the paid payment
- * and its ledger rows in the admin. Forged notices and an unauthenticated reconcile are refused.
+ * and its ledger rows in the admin, and add a credit adjustment through the admin's own form. Forged
+ * notices and an unauthenticated reconcile are refused.
  */
 
 import { expect, request as http, test } from '@playwright/test'
@@ -12,7 +13,7 @@ import { devCustomer } from '../../dev/helpers/credentials.js'
 
 const CRON_SECRET = process.env['CRON_SECRET'] ?? 'dev-cron-secret'
 
-type Account = { id: string; purchased: number; spendableCredits: number }
+type Account = { id: string; name: string; purchased: number; spendableCredits: number }
 
 const baseURL = (): string => {
 	const url = process.env['E2E_BASE_URL']
@@ -86,6 +87,24 @@ test('a customer buys a pack and the gateway’s notice confirms it', async ({ p
 	await page.goto(`/admin/collections/billing-payments?where[reference][equals]=${reference}`)
 	await expect(page.locator('table tbody tr')).toHaveCount(1, { timeout: 60_000 })
 	await expect(page.locator('table tbody tr')).toContainText('confirmed')
+	await context.dispose()
+})
+
+test('staff add a credit adjustment through the admin form', async ({ page }) => {
+	const context = await customer()
+	const before = await personalAccount(context)
+
+	// Staff fill in only the account and the credits; billing completes the rest of the row.
+	await signInAsStaff(page)
+	await page.goto('/admin/collections/billing-ledger/create')
+	await page.locator('#field-account').click()
+	await page.locator('.rs__option', { hasText: before.name }).first().click()
+	await page.locator('#field-credits').fill('7')
+	await page.locator('#action-save').click()
+	await expect(page).toHaveURL(/billing-ledger\/(?!create)[^/]+$/u, { timeout: 60_000 })
+
+	const after = await personalAccount(context)
+	expect(after.purchased).toBe(before.purchased + 7)
 	await context.dispose()
 })
 

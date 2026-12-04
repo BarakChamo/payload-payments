@@ -72,8 +72,8 @@ export function ledgerCollection(
 				unique: true,
 			},
 			// The account's position; `revision` (`<account>#<sequence>`) makes each position unique.
-			{ name: 'sequence', type: 'number', admin: { readOnly: true } },
-			{ name: 'revision', type: 'text', unique: true, admin: { readOnly: true } },
+			{ name: 'sequence', type: 'number', required: true, admin: { readOnly: true } },
+			{ name: 'revision', type: 'text', required: true, unique: true, admin: { readOnly: true } },
 			{ name: 'operation', type: 'text', index: true },
 			{ name: 'meter', type: 'text' },
 			{ name: 'quantity', type: 'number', defaultValue: 0 },

@@ -224,6 +224,27 @@ describe('a host request billing wrote with', () => {
 	})
 })
 
+describe('ledger rows', () => {
+	it('should refuse a row without its sequence and revision', async () => {
+		// Given: a person's account
+		const buyer = await harness.person('lin')
+		// When: a row is written past the staff hook without claiming a position
+		const written = harness.payload.create({
+			collection: DEFAULT_SLUGS.ledger,
+			data: {
+				account: relationIdFor(harness.payload, 'accounts', buyer.account),
+				key: 'unpositioned',
+				credits: 0,
+			},
+			context: { billingRuntime: true },
+			overrideAccess: true,
+		})
+		// Then: the ledger refuses it, naming both fields
+		await expect(written).rejects.toThrow(/Sequence.*Revision|Revision.*Sequence/)
+		expect(await harness.rowsOf(buyer.account)).toStrictEqual([])
+	})
+})
+
 describe('balance snapshot', () => {
 	it('should match a full fold of the ledger and rebuild identically when deleted', async () => {
 		// Given: an account with more rows than the snapshot lets a read fold

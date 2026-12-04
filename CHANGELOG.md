@@ -29,6 +29,9 @@
   billing's runtime flag on that request's `context`, so a later ledger write on the same request,
   such as a staff adjustment, skipped the staff checks and stored a row without a sequence. The
   request's context is now restored after each billing write.
+- Ledger rows require their `sequence` and `revision`, so a row that missed billing's hook is
+  refused instead of stored at no position. This is a schema change: on Postgres and SQLite, run
+  your migrations to make both columns `NOT NULL`. Every row billing writes already has them.
 
 ## 0.1.2 (2026-12-04)
 
