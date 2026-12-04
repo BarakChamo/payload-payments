@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- An offer purchase that lost its ledger position to a concurrent write (a debit, or another
+  purchase on the same account) granted the plan access without charging for it, on every
+  database. It now retries at the next position and charges once.
+- A billing write inside the host's transaction (`captureReservation`, or
+  `createAccountAccess(catalog).grant` with `req`) that lost a race committed on its own after
+  Payload had rolled back the host's transaction, so a reservation could be captured while the
+  work it paid for was discarded. It now fails, for the transaction's owner to retry.
+
 ## 0.1.2 (2026-12-04)
 
 ### Fixed

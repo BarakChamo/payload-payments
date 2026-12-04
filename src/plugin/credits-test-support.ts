@@ -5,6 +5,7 @@
  */
 
 import { handleEndpoints } from 'payload'
+import type { CollectionSlug, Payload } from 'payload'
 import { vi } from 'vitest'
 import { z } from 'zod'
 
@@ -58,6 +59,30 @@ export const packs: readonly CreditPackInput[] = [
 ]
 
 export const origin = 'https://localhost'
+
+const writeData = z.record(z.string(), z.unknown())
+
+/**
+ * @description Lands a competing write just before the first create in `collection` that `matches`
+ * selects, so that create loses its unique key or ledger position to the competitor's row, as a
+ * concurrent request would. Restore the returned spy afterwards.
+ */
+export function raceWrite(
+	payload: Payload,
+	collection: CollectionSlug,
+	matches: (data: Readonly<Record<string, unknown>>) => boolean,
+	competitor: () => Promise<unknown>,
+) {
+	const create = payload.create.bind(payload)
+	let raced = false
+	return vi.spyOn(payload, 'create').mockImplementation(async (options) => {
+		if (!raced && options.collection === collection && matches(writeData.parse(options.data))) {
+			raced = true
+			await competitor()
+		}
+		return create(options)
+	})
+}
 const WALLET_HOOK = '/billing/providers/wallet/webhook'
 
 /** @description The harness's payment gateway: the test gateway, as a wallet taking NGN and GHS. */

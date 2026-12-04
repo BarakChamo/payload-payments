@@ -19,6 +19,13 @@ export { stateOf } from './balance-state.js'
 export { ledgerRow } from './rows.js'
 export type { LedgerRow, RowData } from './rows.js'
 
+/**
+ * @description Whether a write with this request runs inside a transaction. Read it before the
+ * write: a failed Payload write rolls the transaction back and removes its id from the request.
+ */
+export const transactionOf = (req: Partial<PayloadRequest> | undefined): boolean =>
+	req?.transactionID !== undefined
+
 /** @description Attempts at a contended sequence before giving up with `BILLING_BUSY`. */
 export const APPEND_ATTEMPTS = 16
 
@@ -59,8 +66,8 @@ async function lastSequence(
 
 /**
  * @description Inserts a row at a sequence. `conflict` means another writer took the sequence or the
- * key first; the caller re-reads. Inside a transaction a conflict aborts the transaction, so it
- * propagates for the transaction's owner to retry.
+ * key first; the caller re-reads. Inside a transaction any failure, a conflict included, aborts the
+ * transaction, so it propagates for the transaction's owner to retry.
  */
 export async function insertAt(
 	payload: Payload,
@@ -73,6 +80,9 @@ export async function insertAt(
 ): Promise<'created' | 'conflict'> {
 	const revision = `${input.accountId}#${String(input.sequence)}`
 	const req = input.req
+	// A failed Payload write rolls back the request's transaction and forgets its id, so whether
+	// this write ran inside one is read before it.
+	const enclosed = transactionOf(req)
 	try {
 		const { lots, draws, ...fields } = input.data
 		await writesOf(payload).create({
@@ -91,7 +101,7 @@ export async function insertAt(
 		})
 		return 'created'
 	} catch (error) {
-		if (req?.transactionID !== undefined) {
+		if (enclosed) {
 			throw error
 		}
 		// A concurrent writer's uncommitted row: MongoDB reports a write conflict, not a duplicate.

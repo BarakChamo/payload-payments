@@ -1,15 +1,24 @@
 /**
  * @description Proves offers bought with credits against a real in-memory Payload: a purchase is
  * charged once and grants access, buying again extends it, a failed grant write is repaired by
- * replaying the key, and an account that cannot pay is refused.
+ * replaying the key, a purchase that loses its ledger position to a concurrent spend retries and
+ * is charged, and an account that cannot pay is refused.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { balanceOf } from './balance.js'
-import { accountOf, bootCredits, catalog, grantEnd, origin } from './credits-test-support.js'
+import {
+	accountOf,
+	bootCredits,
+	catalog,
+	grantEnd,
+	origin,
+	raceWrite,
+} from './credits-test-support.js'
 import type { CreditsHarness } from './credits-test-support.js'
 import { purchaseOffer } from './offers.js'
+import { DEFAULT_SLUGS } from './slugs.js'
 
 let harness: CreditsHarness
 
@@ -60,6 +69,31 @@ describe('offers', () => {
 		expect(replayed).toMatchObject({ ok: true, value: { credits: 50 } })
 		const balance = await balanceOf(harness.payload, catalog, buyer.account)
 		expect([balance.purchased, balance.access.features['vip']]).toStrictEqual([70, true])
+	})
+
+	it('should charge for the offer when a concurrent spend takes its ledger position first', async () => {
+		// Given: a person with 120 coins, and a 30-coin spend that lands just before the offer's row
+		const buyer = await harness.person('grace')
+		await harness.recordPack(buyer.account)
+		const spy = raceWrite(
+			harness.payload,
+			DEFAULT_SLUGS.ledger,
+			(data) => data['offer'] === 'day',
+			async () => harness.spend(buyer.userId, 30, 'race:grace'),
+		)
+		// When: the day pass is bought
+		const bought = await purchaseOffer(harness.payload, catalog, {
+			account: accountOf(buyer.account),
+			offer: 'day',
+			key: 'contended',
+		})
+		spy.mockRestore()
+		// Then: the purchase retried at the next position and both charges stand
+		expect(bought).toMatchObject({ ok: true, value: { credits: 50, replayed: false } })
+		const balance = await balanceOf(harness.payload, catalog, buyer.account)
+		expect([balance.purchased, balance.access.features['vip']]).toStrictEqual([40, true])
+		const rows = await harness.rowsOf(buyer.account)
+		expect(rows.filter((row) => row.offer === 'day')).toHaveLength(1)
 	})
 
 	it('should refuse an offer the account cannot pay for', async () => {

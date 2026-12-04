@@ -180,7 +180,7 @@ async function attemptPurchase(
 	const req: Partial<PayloadRequest> & { payload: Payload } = { payload, context: {} }
 	await initTransaction(req)
 	try {
-		await insertAt(payload, {
+		const inserted = await insertAt(payload, {
 			accountId: input.account.id,
 			sequence,
 			req,
@@ -196,6 +196,10 @@ async function attemptPurchase(
 				draws: paid.value.draws,
 			},
 		})
+		// Without a transaction a lost position comes back as a conflict; the grant must not follow.
+		if (inserted === 'conflict') {
+			return undefined
+		}
 		await writeGrant(
 			payload,
 			{ key, account: input.account, plan: offer.plan, reason: offer.label, expiresAt },
