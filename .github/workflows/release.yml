@@ -1,12 +1,11 @@
 name: Release
 
-# Push a tag matching the package version (e.g. `v0.1.0`) to publish to npm and create a GitHub
-# release. Publishing uses npm trusted publishing (OIDC): no token; the package's npm settings list
-# this repository and workflow (`release.yml`) as a trusted publisher. npm only accepts a trusted
-# publisher for a package that already exists, and refuses tokens that bypass 2FA for publishing,
-# so the first version is published by hand (RELEASING.md); re-running this workflow on its tag
-# then skips the publish and creates the GitHub release. An already-published version or existing
-# release is always skipped.
+# Push a tag matching the package version (e.g. `v0.2.0`) to stage the version on npm and create a
+# GitHub release. Publishing uses npm trusted publishing (OIDC) with no token: the package's npm
+# settings list this repository and workflow (`release.yml`) as a trusted publisher allowed to
+# *stage* publish. A maintainer then approves the staged version with two-factor authentication
+# (`npm stage approve`), which makes it public (RELEASING.md). Re-running is safe: a version already
+# on npm, or an existing release, is skipped.
 on:
   push:
     tags: ['v*']
@@ -37,14 +36,15 @@ jobs:
       - run: npm run lint
       - run: npm run test:unit
       - run: npm run build
-      - name: Publish to npm
+      - name: Stage the version on npm
         run: |
           version="$(node -p "require('./package.json').version")"
           if npm view "payload-payments@$version" version >/dev/null 2>&1; then
             echo "payload-payments@$version is already on npm; skipping publish"
             exit 0
           fi
-          npm publish --provenance --access public
+          npm stage publish . --provenance --access public
+          echo "Staged payload-payments@$version: approve it with 'npm stage approve <stage-id>'" >> "$GITHUB_STEP_SUMMARY"
       - name: GitHub release from the CHANGELOG section
         env:
           GH_TOKEN: ${{ github.token }}

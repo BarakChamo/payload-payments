@@ -20,38 +20,33 @@
    The **Release** workflow (`.github/workflows/release.yml`):
    - checks that the tag matches `package.json`;
    - runs the checks;
-   - publishes to npm with provenance;
+   - stages the version on npm, with provenance;
    - creates the GitHub release from the `CHANGELOG.md` section.
 
-   Re-running it is safe: an already-published version or an existing release is skipped.
+   Re-running it is safe: a version already on npm, or an existing release, is skipped.
+6. Approve the staged version, with two-factor authentication. Until then npm serves the previous
+   version:
+
+   ```bash
+   npm stage list payload-payments
+   npm stage approve <stage-id>
+   ```
+
+   Inspect it first with `npm stage view <stage-id>` or `npm stage download <stage-id>` if wanted.
 
 ## One-time setup
 
-Releases publish from CI with [npm trusted publishing](https://docs.npmjs.com/trusted-publishers),
-so no npm token is kept. npm only lets a trusted publisher be added to a package that already
-exists, and it refuses tokens that bypass two-factor authentication for publishing, so the first
-version is published by hand:
+Done for `payload-payments`; kept for reference. Releases use
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers) with staging, so no npm token
+is kept and every version needs a maintainer's two-factor approval. npm only lets a trusted
+publisher be added to a package that already exists, and refuses tokens that bypass two-factor
+authentication, so 0.1.0 was published by hand (`npm publish --access public --provenance=false`
+from the tag; `publishConfig` asks for provenance, which only CI can sign). Then:
 
-1. Tag and push the first version (step 5 above). The Release workflow's checks pass and its
-   publish fails, since no trusted publisher exists yet.
-2. From a clean checkout of the tag, logged in to npm with two-factor authentication:
-
-   ```bash
-   bun install --frozen-lockfile && npm run build && npm publish --access public --provenance=false
-   ```
-
-   `publishConfig` asks for provenance, which only CI can sign, hence `--provenance=false`;
-   later versions carry it.
-3. Configure the trusted publisher. The command needs two-factor authentication:
-
-   ```bash
-   npm trust github payload-payments --file release.yml --repo BarakChamo/payload-payments
-   ```
-
-   Or on npmjs.com: `payload-payments` → Settings → Trusted publishing → GitHub Actions, with
-   repository `BarakChamo/payload-payments` and workflow `release.yml`.
-4. Re-run the tag's Release workflow (`gh run rerun <id>`). It skips the published version and
-   creates the GitHub release.
+```bash
+npm trust github payload-payments --file release.yml --repo BarakChamo/payload-payments --allow-stage-publish
+npm trust list payload-payments   # permissions: stage publish
+```
 
 The optional live Stripe job needs one repository secret, `STRIPE_SECRET_KEY`, set to a `sk_test_`
 key. Without it the job runs and the live suite skips itself.
