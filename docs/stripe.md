@@ -109,7 +109,7 @@ A Checkout session billing did not start (no `billingPayment` metadata) is ignor
 | Lookup       | Retrieves the session with its payment intent: `expired`, or `complete` with a cancelled or failed payment intent, is `failed`; not yet `complete` is `open`; `complete` and `unpaid` is `pending`; paid is `paid`. |
 | `providerRef`| The payment intent id.                                                                                                         |
 | Refunds      | `refunds.create` on the payment intent, with billing's idempotency key. Credits are reversed when a refund event reports the refund succeeded. |
-| Disputes     | `charge.dispute.created` freezes the payment's credits; `charge.dispute.closed` releases them when won, charges back when lost. |
+| Disputes     | `charge.dispute.created` freezes the payment's credits, inquiries included; `charge.dispute.closed` releases them when won, when an inquiry closes (`warning_closed`) or when the dispute was `prevented`, and charges back when lost. |
 
 ### Adaptive Pricing
 

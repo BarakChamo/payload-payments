@@ -91,19 +91,27 @@ function outcomeOf(session: Stripe.Checkout.Session): Result<PaymentOutcome, Gat
 			})
 }
 
-/** @description The dispute state an event reports, or null while a closed one is undecided. */
-function disputeState(
-	event: Stripe.Event,
-	dispute: Stripe.Dispute,
-): 'opened' | 'won' | 'lost' | null {
-	if (event.type !== 'charge.dispute.closed') {
-		return 'opened'
-	}
-	if (dispute.status === 'won') {
-		return 'won'
-	}
-	return dispute.status === 'lost' ? 'lost' : null
+/**
+ * @description The dispute state each Stripe dispute status means for billing. An inquiry that
+ * closed (`warning_closed`) or a dispute that was prevented leaves the money with the merchant, so
+ * it releases the payment like a won dispute; open inquiries, disputes and appeals hold it.
+ */
+const DISPUTE_STATES: Readonly<Record<string, 'opened' | 'won' | 'lost'>> = {
+	warning_needs_response: 'opened',
+	warning_under_review: 'opened',
+	needs_response: 'opened',
+	under_review: 'opened',
+	appeal_needs_response: 'opened',
+	appeal_under_review: 'opened',
+	warning_closed: 'won',
+	prevented: 'won',
+	won: 'won',
+	lost: 'lost',
 }
+
+/** @description The dispute state a dispute's status reports, or null for a status billing does not know. */
+const disputeState = (dispute: Stripe.Dispute): 'opened' | 'won' | 'lost' | null =>
+	DISPUTE_STATES[dispute.status] ?? null
 
 /** @description What a verified Stripe event says about credit-pack payments. */
 function hintOf(event: Stripe.Event): NoticeHint {
@@ -141,7 +149,7 @@ function hintOf(event: Stripe.Event): NoticeHint {
 		const providerRef = idOf(object.payment_intent)
 		return providerRef === undefined
 			? { kind: 'unrelated' }
-			: { kind: 'dispute', providerRef, disputeRef: object.id, state: disputeState(event, object) }
+			: { kind: 'dispute', providerRef, disputeRef: object.id, state: disputeState(object) }
 	}
 	return { kind: 'unrelated' }
 }
