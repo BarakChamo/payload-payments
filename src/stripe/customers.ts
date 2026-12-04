@@ -20,11 +20,13 @@ export function customerResolver(stripe: Stripe) {
 		if (existing !== undefined) {
 			return existing
 		}
-		const customer = await stripe.customers.create(
-			{ metadata: { billingAccount: account.id }, name: account.name },
-			// Two first checkouts at once create one customer.
-			{ idempotencyKey: `billing-customer:${account.id}` },
-		)
+		// No idempotency key: account ids repeat across databases sharing one Stripe account, so a
+		// key built from one would hand this account another database's customer. Two first
+		// checkouts at once leave one unused customer, and the first recorded is the account's.
+		const customer = await stripe.customers.create({
+			metadata: { billingAccount: account.id },
+			name: account.name,
+		})
 		await saveCustomerRef(payload, PROVIDER, account.id, customer.id)
 		return customer.id
 	}

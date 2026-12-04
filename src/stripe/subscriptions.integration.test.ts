@@ -20,6 +20,7 @@ import {
 	customerAccount,
 	deliver,
 	fake,
+	idempotencyKeysFor,
 	lastPosted,
 	newAccount,
 	priceByLookupKey,
@@ -190,5 +191,34 @@ describe('Stripe paid invoices', () => {
 		expect(statuses).toStrictEqual([200, 200, 200, 200])
 		expect([upgraded.plan.plan, upgraded.remaining.credits]).toStrictEqual(['studio', 300])
 		expect([after.plan.plan, receipts.totalDocs]).toStrictEqual(['free', 2])
+	})
+})
+
+describe('Stripe customers', () => {
+	it('should create a customer without a key another database could reuse', async () => {
+		// Given: an account whose id other databases sharing the Stripe account also hand out
+		const account = await newAccount(payload, 'Grace')
+		serve({
+			'GET /v1/prices': priceByLookupKey,
+			'POST /v1/customers': () => ({ id: 'cus_grace' }),
+			'POST /v1/checkout/sessions': () => ({
+				id: 'cs_grace',
+				url: 'https://checkout.stripe.com/c/pay/cs_grace',
+			}),
+		})
+		// When: billing starts the account's first checkout
+		await stripe.subscriptions.startCheckout({
+			payload,
+			account,
+			plan: 'pro',
+			annual: false,
+			trialDays: 0,
+			returnUrl: 'https://localhost/?billing=open',
+		})
+		// Then: Stripe creates a new customer rather than replaying one keyed by the account id (the
+		// SDK's own retry key is random)
+		expect(idempotencyKeysFor('/v1/customers')).toStrictEqual([
+			expect.stringMatching(/^stripe-node-retry-/),
+		])
 	})
 })

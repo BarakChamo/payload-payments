@@ -169,11 +169,13 @@ async function newCustomer(
 	stripe: Stripe,
 	customer: { readonly id: string; readonly name: string },
 ): Promise<string> {
-	const created = await stripe.customers.create(
-		{ metadata: { billingAccount: customer.id }, name: customer.name },
-		// Two first checkouts at once create one customer.
-		{ idempotencyKey: `billing-customer:${customer.id}` },
-	)
+	// No idempotency key: account ids repeat across databases sharing one Stripe account, so a key
+	// built from one would hand this account another database's customer. Two first checkouts at
+	// once leave one unused customer, and the first recorded is the account's.
+	const created = await stripe.customers.create({
+		metadata: { billingAccount: customer.id },
+		name: customer.name,
+	})
 	return created.id
 }
 

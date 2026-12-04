@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.2 (2026-12-04)
+
+### Fixed
+
+- Stripe customers are no longer created with an idempotency key built from the account id. Account
+  ids repeat across databases that share one Stripe account (previews, local development, tests),
+  so within Stripe's 24-hour key window a second database's first checkout either failed with
+  `StripeIdempotencyError` or was handed the other database's customer.
+- A refund request with an invalid body answers `400 INVALID_REQUEST` instead of
+  `404 UNKNOWN_PAYMENT`, and a request with no body refunds everything not yet refunded, as
+  documented.
+
 ## 0.1.1 (2026-12-04)
 
 ### Fixed

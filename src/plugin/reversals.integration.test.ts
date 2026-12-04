@@ -45,6 +45,25 @@ async function disputeEvent(
 }
 
 describe('refunds and chargebacks', () => {
+	it('should refuse an invalid refund request rather than call the payment unknown', async () => {
+		// Given: a confirmed pack, and staff asking to refund a negative amount
+		const buyer = await harness.person('turing')
+		const reference = await harness.recordPack(buyer.account)
+		// When: staff send the invalid request
+		const refused = await harness.call(`/billing/payments/${reference}/refund`, {
+			headers: harness.staff.headers,
+			body: { amount: -1 },
+		})
+		// Then: the request is refused as invalid, and the payment is untouched
+		expect([refused.status, refused.body['error']]).toStrictEqual([
+			400,
+			expect.objectContaining({ code: 'INVALID_REQUEST' }),
+		])
+		await expect(paymentByReference(harness.payload, reference)).resolves.toMatchObject({
+			refunded: 0,
+		})
+	})
+
 	it('should remove an unspent pack on a full staff refund, once', async () => {
 		// Given: an unspent pack recorded by staff
 		const buyer = await harness.person('hopper')
