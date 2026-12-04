@@ -75,7 +75,10 @@ either provider alone.
      `subscription_schedule.canceled`;
    - `invoice.paid`.
 
-   Set the signing secret as `webhookSecret`.
+   Set the signing secret as `webhookSecret`. Billing reads every subscription, invoice and payment
+   again from Stripe before acting on it, so the endpoint's API version does not change what is
+   recorded. Billing's own client uses the Stripe SDK's API version; a client you pass in must use
+   `2025-03-31.basil` or later, whose subscription and invoice fields billing reads.
 
 3. **Configure the customer portal** in the Stripe Dashboard if you use `openPortal`.
 

@@ -1,8 +1,10 @@
 /**
  * @description The Stripe notices about subscriptions: billing's notice route hands them over when
  * the payment gateway finds they are not about a credit pack. A subscription, schedule or
- * subscription Checkout event records the subscription again from Stripe; a paid invoice records
- * its plan lines as paid periods. Every handler is idempotent, so Stripe may redeliver.
+ * subscription Checkout event records the subscription again from Stripe; a paid invoice is read
+ * again from Stripe and its plan lines recorded as paid periods. Nothing is decided from the
+ * event's own copy, whose shape follows the webhook endpoint's API version. Every handler is
+ * idempotent, so Stripe may redeliver.
  */
 
 import { ok } from '@tenets/result'
@@ -47,7 +49,11 @@ async function applySubscriptionEvent(
 	event: Stripe.Event,
 ): Promise<void> {
 	if (event.type === 'invoice.paid') {
-		await recordPaidInvoice(payload, input.catalog, input.stripe, event.data.object)
+		const invoice = event.data.object.id
+		if (invoice !== undefined) {
+			const current = await input.stripe.invoices.retrieve(invoice)
+			await recordPaidInvoice(payload, input.catalog, input.stripe, current)
+		}
 		return
 	}
 	const subscription = subscriptionOfEvent(event)

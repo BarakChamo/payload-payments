@@ -44,6 +44,10 @@
 - Ledger rows require their `sequence` and `revision`, so a row that missed billing's hook is
   refused instead of stored at no position. This is a schema change: on Postgres and SQLite, run
   your migrations to make both columns `NOT NULL`. Every row billing writes already has them.
+- Stripe: `invoice.paid` was decided from the event's copy of the invoice, whose shape follows the
+  webhook endpoint's API version. On an endpoint older than `2025-03-31.basil` the copy has no
+  `parent`, so paid invoices were skipped and no paid periods recorded. The invoice is now read
+  from Stripe first, as subscriptions and payments already are.
 - Collection overrides:
   - Laying billing's fields out in rows, collapsibles or unnamed tabs no longer fails as "dropped
     billing fields".

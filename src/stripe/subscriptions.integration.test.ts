@@ -210,6 +210,9 @@ describe('Stripe paid invoices', () => {
 		const end = Math.floor(Date.UTC(2026, 11, 1) / 1000)
 		const period = { start, middle: (start + end) / 2, end }
 		serve({
+			'GET /v1/invoices/in_failed': () => paidInvoice('in_failed', 'cus_invoices'),
+			'GET /v1/invoices/in_up': () => paidInvoice('in_up', 'cus_invoices'),
+			'GET /v1/invoices/in_base': () => paidInvoice('in_base', 'cus_invoices'),
 			'GET /v1/invoices/in_up/lines': () => ({
 				object: 'list',
 				data: [invoiceLine(true, period)],
@@ -244,6 +247,38 @@ describe('Stripe paid invoices', () => {
 		expect(statuses).toStrictEqual([200, 200, 200, 200])
 		expect([upgraded.plan.plan, upgraded.remaining.credits]).toStrictEqual(['studio', 300])
 		expect([after.plan.plan, receipts.totalDocs]).toStrictEqual(['free', 2])
+	})
+
+	it("should record a paid invoice from Stripe's current answer, whatever shape the event has", async () => {
+		// Given: a customer, and an invoice.paid event in the shape an endpoint on an API version older
+		// than 2025-03 sends: the subscription at the top level, no `parent`
+		const account = await customerAccount(payload, 'Mary', 'cus_legacy')
+		const start = Math.floor(Date.UTC(2026, 10, 1) / 1000)
+		const end = Math.floor(Date.UTC(2026, 11, 1) / 1000)
+		const legacy = {
+			id: 'in_legacy',
+			object: 'invoice',
+			status: 'paid',
+			customer: 'cus_legacy',
+			subscription: 'sub_paid',
+		}
+		serve({
+			'GET /v1/invoices/in_legacy': () => paidInvoice('in_legacy', 'cus_legacy'),
+			'GET /v1/invoices/in_legacy/lines': () => ({
+				object: 'list',
+				data: [{ ...invoiceLine(false, { start, middle: start, end }), id: 'line_legacy' }],
+				has_more: false,
+			}),
+		})
+		// When: Stripe delivers it
+		const status = await deliver(payload, 'invoice.paid', legacy)
+		// Then: billing looked the invoice up and recorded its paid period
+		const receipts = await payload.count({
+			collection: DEFAULT_SLUGS.paidPeriods,
+			overrideAccess: true,
+			where: { account: { equals: account.id } },
+		})
+		expect([status, receipts.totalDocs]).toStrictEqual([200, 1])
 	})
 })
 
