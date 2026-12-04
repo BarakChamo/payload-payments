@@ -96,6 +96,7 @@ export async function createTestDatabase(kind: TestDB = testDB()): Promise<TestD
 				push: true,
 			}),
 			cleanup: async () => {
+				await untilDisconnected(pg)
 				await pg.stop()
 				removeDir()
 			},
@@ -109,6 +110,39 @@ export async function createTestDatabase(kind: TestDB = testDB()): Promise<TestD
 			removeDir()
 		},
 		kind,
+	}
+}
+
+/** @description The part of `embedded-postgres` that opens an admin connection. */
+interface AdminConnector {
+	readonly getPgClient: () => {
+		connect: () => Promise<unknown>
+		query: (sql: string) => Promise<{ rows: unknown[] }>
+		end: () => Promise<void>
+	}
+}
+
+/**
+ * @description Waits until the server has no other client connections, so stopping it terminates
+ * nothing. A connection its pool has ended can still be closing; stopping under it raises an
+ * unhandled admin-shutdown error (57P01) from that connection.
+ */
+async function untilDisconnected(server: AdminConnector): Promise<void> {
+	const admin = server.getPgClient()
+	await admin.connect()
+	try {
+		for (let step = 0; step < DRAIN_STEPS; step += 1) {
+			const { rows } = await admin.query(
+				"select count(*)::int as open from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid()",
+			)
+			const [row] = rows as { open?: number }[]
+			if ((row?.open ?? 0) === 0) {
+				return
+			}
+			await new Promise((resolve) => setTimeout(resolve, DRAIN_STEP_MS))
+		}
+	} finally {
+		await admin.end()
 	}
 }
 
