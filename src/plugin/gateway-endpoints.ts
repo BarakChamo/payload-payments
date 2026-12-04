@@ -15,6 +15,10 @@ import type { BillingEndpointInput } from './endpoint-support.js'
 import { applyNotice, reconcile } from './gateways.js'
 import type { SettleError } from './gateways.js'
 import type { SubscriptionProvider } from './subscription-provider.js'
+import { retryTransient } from './write-conflicts.js'
+
+/** @description Attempts for a subscription notice that loses a write race; notices are idempotent. */
+const NOTICE_ATTEMPTS = 4
 
 /** @description Errors the provider should retry: billing or the provider was busy or down. */
 const RETRY = new Set(['PROVIDER_UNAVAILABLE', 'BILLING_BUSY', 'INVALID_RESPONSE'])
@@ -30,11 +34,17 @@ async function forward(
 	request: PayloadRequest,
 	notice: Notice,
 ): Promise<Response | undefined> {
-	if (subscriptions?.receiveNotice === undefined) {
+	const receiveNotice = subscriptions?.receiveNotice
+	if (subscriptions === undefined || receiveNotice === undefined) {
 		return undefined
 	}
 	try {
-		const received = await subscriptions.receiveNotice(request.payload, notice)
+		// A replay racing the original can lose a MongoDB write conflict; apply it again here rather
+		// than asking the provider to redeliver.
+		const received = await retryTransient(
+			async () => receiveNotice.call(subscriptions, request.payload, notice),
+			NOTICE_ATTEMPTS,
+		)
 		return received.ok ? undefined : fail(400, received.error.code, received.error.message)
 	} catch (error) {
 		request.payload.logger.error({

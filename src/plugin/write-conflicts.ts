@@ -43,3 +43,21 @@ export function isTransientConflict(error: unknown): boolean {
 	}
 	return false
 }
+
+/**
+ * @description Runs idempotent `work`, running it again when it loses a race to a concurrent
+ * transaction, at most `attempts` times in all. Any other failure, or the last conflict once the
+ * bound is reached, is rethrown. Only for work that is safe to repeat, such as a provider notice.
+ */
+export async function retryTransient<T>(work: () => Promise<T>, attempts: number): Promise<T> {
+	for (let attempt = 1; attempt < attempts; attempt += 1) {
+		try {
+			return await work()
+		} catch (error) {
+			if (!isTransientConflict(error)) {
+				throw error
+			}
+		}
+	}
+	return work()
+}

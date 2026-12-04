@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { isTransientConflict } from './write-conflicts.js'
+import { isTransientConflict, retryTransient } from './write-conflicts.js'
 
 describe('isTransientConflict', () => {
 	it('should recognize MongoDB transient transaction labels in each form the driver uses', () => {
@@ -28,5 +28,50 @@ describe('isTransientConflict', () => {
 		const failures = [new Error('Invalid'), { code: 11000 }, undefined, 'conflict']
 		// When / Then: none is a transient conflict
 		expect(failures.map(isTransientConflict)).toStrictEqual([false, false, false, false])
+	})
+})
+
+describe('retryTransient', () => {
+	const conflict = { errorLabels: ['TransientTransactionError'] }
+
+	it('should run the work again after a transient conflict and return its result', async () => {
+		// Given: work that loses one race, then succeeds
+		let calls = 0
+		const work = async () => {
+			calls += 1
+			if (calls === 1) {
+				throw conflict
+			}
+			return 'applied'
+		}
+		// When: it runs with retries
+		const result = await retryTransient(work, 3)
+		// Then: the second attempt's result comes back
+		expect([result, calls]).toStrictEqual(['applied', 2])
+	})
+
+	it('should rethrow any other failure at once', async () => {
+		// Given: work that fails for a reason a retry cannot fix
+		let calls = 0
+		const invalid = new Error('Invalid')
+		const work = async () => {
+			calls += 1
+			throw invalid
+		}
+		// When / Then: the failure surfaces after one attempt
+		await expect(retryTransient(work, 3)).rejects.toBe(invalid)
+		expect(calls).toBe(1)
+	})
+
+	it('should give up after the attempt bound and surface the last conflict', async () => {
+		// Given: work that always loses the race
+		let calls = 0
+		const work = async () => {
+			calls += 1
+			throw conflict
+		}
+		// When / Then: the conflict surfaces after exactly the bound
+		await expect(retryTransient(work, 3)).rejects.toBe(conflict)
+		expect(calls).toBe(3)
 	})
 })

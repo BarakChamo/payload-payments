@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 (2026-12-04)
+
+### Fixed
+
+- A subscription notice replayed while the original is still being applied no longer answers 503
+  on MongoDB. When the two collide in a write conflict (`TransientTransactionError`), the notice is
+  applied again, up to four attempts, instead of asking the provider to redeliver it.
+
 ## 0.1.0 (2026-12-04)
 
 First release. Supports Payload 4 (beta) and Payload 3 (3.94 or later) from one package, on
