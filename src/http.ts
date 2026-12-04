@@ -43,6 +43,21 @@ export type {
 	ReservationResponse,
 	ReservationTerms,
 } from './http-commands.js'
+export {
+	HISTORY_PAGE,
+	historyEntrySchema,
+	historyPageSchema,
+	paymentSummarySchema,
+	paymentsPageSchema,
+	subscriptionResponseSchema,
+} from './http-history.js'
+export type {
+	HistoryEntry,
+	HistoryPage,
+	PaymentSummary,
+	PaymentsPage,
+	SubscriptionResponse,
+} from './http-history.js'
 export { publicCatalog } from './public-catalog.js'
 
 const accountType = z.enum(['personal', 'team'])

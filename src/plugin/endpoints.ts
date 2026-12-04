@@ -19,6 +19,7 @@ import { RESERVED_KEYS, bodyOf, fail, privilegedRefusal } from './endpoint-suppo
 import type { BillingEndpointInput } from './endpoint-support.js'
 import { debit } from './ledger.js'
 import { accountsOf } from './ports.js'
+import { historyEndpoints } from './history-endpoints.js'
 import { reservationEndpoints } from './reservation-endpoints.js'
 import { subscriptionEndpoints } from './subscription-endpoints.js'
 import { subscriptionOf } from './subscription-records.js'
@@ -169,6 +170,7 @@ function routes(input: BillingEndpointInput): Endpoint[] {
 			path: '/debit',
 		},
 		...reservationEndpoints(input),
+		...historyEndpoints(input),
 		...commerceEndpoints(input),
 	]
 }

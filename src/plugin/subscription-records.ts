@@ -15,7 +15,7 @@ import { writesOf } from './writes.js'
 import { withoutAuthorship } from './authorship.js'
 
 /** @description Where a subscription stands at its provider. */
-const SUBSCRIPTION_STATUSES = [
+export const SUBSCRIPTION_STATUSES = [
 	'incomplete',
 	'trialing',
 	'active',

@@ -39,6 +39,9 @@ Common refusals on manager routes:
 | ------------ | ---------------------------------------- | -------------------------- | --------------------------------------------------- |
 | `GET`        | `<base>/catalog`                         | Public                     | The public catalog and packs on sale                |
 | `GET`        | `<base>/accounts`                        | Session                    | The caller's accounts, balances and access          |
+| `GET`        | `<base>/accounts/:id/ledger`             | Member, `read`             | The account's ledger, newest first                  |
+| `GET`        | `<base>/accounts/:id/payments`           | Member, `read`             | The account's payments, newest first                |
+| `GET`        | `<base>/accounts/:id/subscription`       | Member, `read`             | The account's subscription                          |
 | `POST`       | `<base>/debit`                           | `usage`                    | Charge an account for work                          |
 | `GET`        | `<base>/reservations/:id`                | Session (member), `usage`  | A reservation now                                   |
 | `POST`       | `<base>/reservations/:id/capture`        | `usage`                    | Keep all or part of a reservation                   |
@@ -99,6 +102,46 @@ Each `BillingAccount` has:
 
 Parse it with `billingSchemas(catalog).accounts`, which types plan, meter, limit and feature keys
 by your catalog.
+
+## History
+
+Any member of an account reads its history; a caller `access.read` allows (staff) reads any
+account's. Anyone else gets `403 FORBIDDEN`, and a caller who is not signed in `401
+UNAUTHENTICATED`.
+
+### `GET <base>/accounts/:id/ledger?cursor&limit`
+
+The account's ledger rows, newest first, `limit` at a time (50 by default, at most 200). Pass
+`nextCursor` back as `cursor` for the next page; it is `null` on the last. Parse it with
+`historyPageSchema`:
+
+```ts
+{
+	entries: [{
+		id, sequence, kind, createdAt,
+		operation?, meter?, quantity,
+		included, periodCredits, purchasedCredits, overage, // what usage and spends drew
+		credits, // what purchases and adjustments added (negative to remove)
+		debt, reason?, label?, offer?, payment?, note?,
+	}],
+	nextCursor: string | null,
+}
+```
+
+A reservation, its outcome and any extension are rows here like any other: the hold carries the
+debit's key as `operation`, and its outcome is keyed `outcome:<reservation>`.
+
+### `GET <base>/accounts/:id/payments?cursor&limit`
+
+The account's payments, newest first, paged the same way: `{ payments, nextCursor }`, each
+`{ reference, provider, status, pack, label, currency, amount, refunded, dispute, credits,
+createdAt, confirmedAt }` with amounts in minor units. Parse it with `paymentsPageSchema`.
+
+### `GET <base>/accounts/:id/subscription`
+
+`{ subscription }`: the account's live subscription, else its latest, else `null`. Each has
+`provider, plan, status, annual, periodStart, periodEnd, trialEnd, cancelAt, scheduledChange`.
+Parse it with `subscriptionResponseSchema`.
 
 ## Usage
 
