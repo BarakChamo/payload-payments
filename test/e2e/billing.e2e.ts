@@ -97,8 +97,14 @@ test('staff add a credit adjustment through the admin form', async ({ page }) =>
 	// Staff fill in only the account and the credits; billing completes the rest of the row.
 	await signInAsStaff(page)
 	await page.goto('/admin/collections/billing-ledger/create')
-	await page.locator('#field-account').click()
-	await page.locator('.rs__option', { hasText: before.name }).first().click()
+	// A click before the admin hydrates, or before its first options request compiles, opens no
+	// menu, so the picker is opened again until the account is offered.
+	const option = page.locator('.rs__option', { hasText: before.name }).first()
+	await expect(async () => {
+		await page.locator('#field-account').click()
+		await expect(option).toBeVisible({ timeout: 5000 })
+	}).toPass({ timeout: 60_000 })
+	await option.click()
 	await page.locator('#field-credits').fill('7')
 	await page.locator('#action-save').click()
 	await expect(page).toHaveURL(/billing-ledger\/(?!create)[^/]+$/u, { timeout: 60_000 })
