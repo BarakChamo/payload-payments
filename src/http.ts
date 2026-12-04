@@ -14,16 +14,22 @@ import type { BillingCatalog } from './catalog-types.js'
 
 export {
 	DEBIT_ERROR_CODES,
+	RESERVATION_ERROR_CODES,
+	RESERVATION_STATUSES,
 	allocationSchema,
 	billingErrorResponseSchema,
+	captureRequestSchema,
 	checkoutRequestSchema,
 	checkoutResponseSchema,
 	debitResponseSchema,
+	extendRequestSchema,
+	failurePolicySchema,
 	offerPurchaseRequestSchema,
 	offerPurchaseResponseSchema,
 	refundRequestSchema,
 	refundResponseSchema,
 	releaseResponseSchema,
+	reservationSchema,
 	reservationStatusSchema,
 } from './http-commands.js'
 export type {
@@ -32,7 +38,10 @@ export type {
 	DebitErrorCode,
 	DebitRequest,
 	DebitResponse,
+	FailurePolicy,
 	OfferPurchaseRequest,
+	ReservationResponse,
+	ReservationTerms,
 } from './http-commands.js'
 export { publicCatalog } from './public-catalog.js'
 

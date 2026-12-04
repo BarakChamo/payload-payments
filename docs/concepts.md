@@ -75,18 +75,27 @@ windows. Daily meter limits (`actions: { meter: { dailyLimit } }`) reset at midn
 
 ## Reservations
 
-A metered debit may **reserve** its credits (`reserve: true`): the ledger row holds them while the
-work runs, and the response carries a `reservation` id (`hold:...`). Then:
+A debit may **reserve** its credits (`reserve: true`): the ledger row holds them while the work
+runs, and the response carries a `reservation` id (`hold:...`). Then:
 
-- **capture** it when the work's result is saved, with `captureReservation(req, operation, key)`
-  inside the same Payload request, so the result and the capture commit together on a
-  transactional database. If a concurrent write takes the account's next position first, the
-  capture throws and the request's transaction rolls back with it: retry the whole write;
-- **release** it when the work fails (`POST <basePath>/release` or `client.release`), which returns
-  what it drew to the lots it drew from.
+- **capture** it when the work's result is saved: all of it, or part of a metered reservation,
+  which returns the rest. Inside a Payload request use `captureReservation(req, operation, key)`,
+  so the result and the capture commit together on a transactional database. If a concurrent write
+  takes the account's next position first, the capture throws and the request's transaction rolls
+  back with it: retry the whole write. Elsewhere, `POST <basePath>/reservations/:id/capture`;
+- **release** it to refund it whatever happened (`POST <basePath>/reservations/:id/release`);
+- **fail** it when the work fails (`POST <basePath>/reservations/:id/fail`), which keeps what its
+  failure policy says;
+- **extend** it while the work is still running (`POST <basePath>/reservations/:id/extend`).
 
-A reservation neither captured nor released within ten minutes is released on the account's next
-balance read.
+A reservation lasts `ttlMinutes`: the call's, its meter's `reservation.ttlMinutes`, or 10. It may
+last at most the meter's `reservation.maxTtlMinutes`, or a day. Its failure policy (`onFailure`)
+is `'release'` by default (keep nothing), `'capture'` (keep everything) or `{ capture: n }` (keep
+n units of a metered reservation).
+
+**Expiry is failure.** A reservation neither captured nor released before it expires is failed
+under its policy when it is next read or the account's balance is read: with the default policy its
+credits return, with `'capture'` they stay spent. Each ending is one ledger row, written once.
 
 ## Credit packs
 
