@@ -8,6 +8,15 @@
   same key answers the first payment with `replayed: true` instead of granting the pack again, so a
   double-click or a client retry no longer pays out twice; a key used for another account, pack or
   currency answers `409 KEY_CONFLICT`.
+- The gateway contract's `RefundRequest` carries `refunded`: what billing had already refunded of
+  the payment before the request. A gateway that charged more than the quote converts from it.
+  Gateways that ignore it need no change; code that calls a gateway's `refund` itself must pass it.
+- Stripe: pack line items and synced plan and overage prices are tax-exclusive. The next
+  `syncStripeCatalog` marks existing prices with no tax behavior exclusive in place, and replaces a
+  tax-inclusive one with a new price under the same lookup key. Without `automaticTax`, nothing a
+  buyer pays changes.
+- Stripe: a refund of everything left on a payment sends no amount, so Stripe refunds the rest of
+  the charge. Each refund billing asks for carries its amount in `metadata.billingRefund`.
 - Staff and service routes (`/debit`, `/release`, `/payments`, `/payments/:reference/refund`)
   refuse a request that carries cookies and no `Authorization` header unless its `Origin` is one of
   the `hosts`, as the routes for signed-in buyers already did. A cross-site form or script can no
@@ -48,6 +57,9 @@
   webhook endpoint's API version. On an endpoint older than `2025-03-31.basil` the copy has no
   `parent`, so paid invoices were skipped and no paid periods recorded. The invoice is now read
   from Stripe first, as subscriptions and payments already are.
+- Stripe: a partial refund of a payment Adaptive Pricing converted was sent in the quote's
+  currency to a charge in another currency, so it refunded the wrong amount. Refunds are now
+  converted to the currency charged.
 - Stripe: a dispute was decided by the status its event carried, so a `charge.dispute.created`
   delivered after the dispute had closed reopened it and froze the credits again. Disputes are now
   decided by their current state, read from Stripe; a failed lookup answers the event with a 400,
@@ -55,6 +67,11 @@
 
 ### Added
 
+- Stripe: `automaticTax` in `stripeBilling`'s settings has Stripe Tax add tax on top of every price
+  at Checkout, for packs and subscriptions, and saves the buyer's address to the customer for
+  renewal invoices. Billing still records, compares and refunds the price before tax. A pack is
+  confirmed by the session's subtotal, a refund returns its share of the tax, and a refund made in
+  the Stripe Dashboard reverses its pre-tax share. See [Tax](docs/stripe.md#tax).
 - A refund or dispute notice for money billing did not take, such as a Stripe subscription
   invoice, was acknowledged without a trace. Billing now logs it, a dispute as a warning since it
   still needs a response at the provider.
