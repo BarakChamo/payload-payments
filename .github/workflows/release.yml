@@ -2,8 +2,11 @@ name: Release
 
 # Push a tag matching the package version (e.g. `v0.1.0`) to publish to npm and create a GitHub
 # release. Publishing uses npm trusted publishing (OIDC): no token; the package's npm settings list
-# this repository and workflow (`release.yml`) as a trusted publisher. Re-running is safe: an
-# already-published version or existing release is skipped.
+# this repository and workflow (`release.yml`) as a trusted publisher. npm only accepts a trusted
+# publisher for a package that already exists, so the first release is published with a
+# short-lived `NPM_TOKEN` repository secret instead; delete the secret once trusted publishing is
+# configured (RELEASING.md). Re-running is safe: an already-published version or existing release
+# is skipped.
 on:
   push:
     tags: ['v*']
@@ -34,14 +37,22 @@ jobs:
       - run: npm run lint
       - run: npm run test:unit
       - run: npm run build
-      - name: Publish to npm (trusted publishing)
+      - name: Publish to npm
+        env:
+          # Set only for the first release; empty afterwards, when OIDC trusted publishing is used.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           version="$(node -p "require('./package.json').version")"
           if npm view "payload-payments@$version" version >/dev/null 2>&1; then
             echo "payload-payments@$version is already on npm; skipping publish"
-          else
-            npm publish --provenance --access public
+            exit 0
           fi
+          if [ -n "$NODE_AUTH_TOKEN" ]; then
+            echo "Publishing with the NPM_TOKEN secret (first release)"
+          else
+            echo "Publishing with npm trusted publishing (OIDC)"
+          fi
+          npm publish --provenance --access public
       - name: GitHub release from the CHANGELOG section
         env:
           GH_TOKEN: ${{ github.token }}

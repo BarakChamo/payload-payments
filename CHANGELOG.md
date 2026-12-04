@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-04)
 
 First release. Supports Payload 4 (beta) and Payload 3 (3.94 or later) from one package, on
 Postgres, SQLite and MongoDB.
