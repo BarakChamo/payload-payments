@@ -105,7 +105,7 @@ A Checkout session billing did not start (no `billingPayment` metadata) is ignor
 | Currencies   | Any (`currencies: []`).                                                                                                       |
 | Expiry       | Checkout sessions close 31 to 1439 minutes after creation; the quote's expiry is fitted into that range.                    |
 | Checkout     | A hosted Checkout session in `payment` mode with one inline line item (the quote), `metadata.billingPayment` and `metadata.billingAccount`. |
-| Customers    | The account's Stripe customer, created on its first checkout (idempotently per account) and kept in `billing-customers`.    |
+| Customers    | The account's Stripe customer, created on its first checkout and kept in `billing-customers`; subscriptions are matched to accounts through it.    |
 | Lookup       | Retrieves the session with its payment intent: `expired`, or `complete` with a cancelled or failed payment intent, is `failed`; not yet `complete` is `open`; `complete` and `unpaid` is `pending`; paid is `paid`. |
 | `providerRef`| The payment intent id.                                                                                                         |
 | Refunds      | `refunds.create` on the payment intent, with billing's idempotency key. Credits are reversed when a refund event reports the refund succeeded. |
