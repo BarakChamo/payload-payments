@@ -60,7 +60,7 @@ export interface LedgerEntry {
 	 * @description On a reservation, when it expires; on an extension, its new expiry. A reservation
 	 * without one expires ten minutes after it was made.
 	 */
-	readonly expiresAt?: Date | undefined
+	readonly reservedUntil?: Date | undefined
 	/** @description On a reservation: what failing it, or letting it expire, keeps. */
 	readonly onFailure?: FailurePolicy | undefined
 }
@@ -139,7 +139,7 @@ export const OUTCOME = 'outcome:'
 
 /**
  * @description The key prefix of a reservation's extension. The extension names the reservation in
- * `operation` and its new expiry in `expiresAt`.
+ * `operation` and its new expiry in `reservedUntil`.
  */
 export const EXTENSION = 'extend:'
 

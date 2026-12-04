@@ -17,7 +17,7 @@ import { RESERVED_KEYS, bodyOf, fail, privilegedRefusal, signedIn } from './endp
 import type { BillingEndpointInput } from './endpoint-support.js'
 import { debit } from './ledger.js'
 import { accountsOf } from './ports.js'
-import { expired, ledgerEntry, outcomeKey, releaseReservation } from './reservations.js'
+import { endReservation, ledgerEntry, reservationOf } from './reservations.js'
 import { subscriptionEndpoints } from './subscription-endpoints.js'
 import { subscriptionOf } from './subscription-records.js'
 import type { SubscriptionRecord } from './subscription-records.js'
@@ -141,6 +141,7 @@ function routes(input: BillingEndpointInput): Endpoint[] {
 						INSUFFICIENT_CREDITS: 402,
 						KEY_CONFLICT: 409,
 						BILLING_BUSY: 503,
+						INVALID_RESERVATION: 400,
 					}
 					return Response.json({ error: result.error }, { status: statuses[result.error.code] })
 				}
@@ -180,11 +181,9 @@ function routes(input: BillingEndpointInput): Endpoint[] {
 				) {
 					return fail(404, 'NOT_FOUND', 'Reservation missing.')
 				}
-				const terminal = await ledgerEntry(request.payload, outcomeKey(row.key))
-				let released = terminal?.kind === 'usage'
-				if (!terminal && expired(row)) {
-					released = await releaseReservation(request.payload, row)
-				}
+				// Reading it fails a lapsed reservation under its policy.
+				const current = await reservationOf(request.payload, input.catalog, row.key)
+				const released = current !== undefined && current.status !== 'held' && current.capturedQuantity === 0
 				return Response.json({ released })
 			},
 		},
@@ -207,11 +206,17 @@ function routes(input: BillingEndpointInput): Endpoint[] {
 				if (!body.success) {
 					return fail(400, 'INVALID_REQUEST', 'Reservation required.')
 				}
-				const row = await ledgerEntry(request.payload, body.data.reservation)
-				if (typeof row?.operation !== 'string') {
+				const released = await endReservation(request.payload, input.catalog, {
+					reservation: body.data.reservation,
+					ending: { kind: 'release' },
+				})
+				if (!released.ok && released.error.code === 'UNKNOWN_RESERVATION') {
 					return fail(404, 'UNKNOWN_RESERVATION', 'Reservation missing.')
 				}
-				return Response.json({ released: await releaseReservation(request.payload, row) })
+				if (!released.ok && released.error.code === 'BILLING_BUSY') {
+					return fail(503, 'BILLING_BUSY', released.error.message)
+				}
+				return Response.json({ released: released.ok })
 			},
 		},
 		...commerceEndpoints(input),

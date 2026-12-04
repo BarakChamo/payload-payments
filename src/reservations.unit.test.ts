@@ -51,7 +51,7 @@ const remaining = (state: ReturnType<typeof project>) =>
 describe('holdExpiresAt', () => {
 	it('should expire a hold at its own expiry, or ten minutes after it was made', () => {
 		// Given: a hold with an expiry, and one written before holds carried one
-		const timed = heldState(1, { expiresAt: day(2) }).held
+		const timed = heldState(1, { reservedUntil: day(2) }).held
 		const legacy = heldState(1).held
 		// When / Then: the first expires when it says, the second ten minutes in
 		expect([holdExpiresAt(timed), holdExpiresAt(legacy)]).toStrictEqual([
@@ -136,7 +136,7 @@ describe('outcomeEntry', () => {
 describe('extensionEntry', () => {
 	it('should move a held reservation’s expiry', () => {
 		// Given: a hold that expires on the 2nd
-		const { state, held } = heldState(1, { expiresAt: day(2) })
+		const { state, held } = heldState(1, { reservedUntil: day(2) })
 		// When: it is extended to the 5th
 		const after = project(plain, [extensionEntry(held, day(5), 3, day(1))], state)
 		// Then: it expires on the 5th and still holds its credit
@@ -159,7 +159,7 @@ describe('withSettled', () => {
 			quantity: 2,
 			purchasedCredits: 2,
 			draws: [{ lot: paid, credits: 2 }],
-			expiresAt: day(2),
+			reservedUntil: day(2),
 			onFailure: 'release',
 		})
 		const capture = { ...release, key: 'hold:capture', sequence: 3, onFailure: 'capture' as const }
@@ -174,7 +174,7 @@ describe('withSettled', () => {
 describe('a stored balance', () => {
 	it('should keep a hold’s expiry and failure policy through its stored form', () => {
 		// Given: a state holding a reservation that expires on the 2nd and keeps one render on failure
-		const { state } = heldState(4, { expiresAt: day(2), onFailure: { capture: 1 } })
+		const { state } = heldState(4, { reservedUntil: day(2), onFailure: { capture: 1 } })
 		// When: it is stored as JSON and parsed back, as the balance snapshot is
 		const parsed = balanceStateSchema.parse(JSON.parse(JSON.stringify(state)))
 		// Then: the hold still expires on the 2nd and keeps one render

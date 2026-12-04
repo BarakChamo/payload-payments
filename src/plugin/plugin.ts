@@ -250,7 +250,7 @@ export function billingPlugin(options: BillingPluginOptions): Plugin {
 		],
 		custom: {
 			...config.custom,
-			[CONTEXT_KEY]: new BillingContext(accounts, access, slugs, options.subscriptions),
+			[CONTEXT_KEY]: new BillingContext(accounts, access, slugs, options.subscriptions, options.catalog),
 		},
 		onInit: async (payload) => {
 			await config.onInit?.(payload)

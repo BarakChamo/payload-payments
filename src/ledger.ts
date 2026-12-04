@@ -103,7 +103,8 @@ function holdOf(entry: LedgerEntry, day: string, draws: readonly Draw[]): Hold |
 		draws,
 	}
 	const metered = entry.meter === undefined ? base : { ...base, meter: entry.meter }
-	const timed = entry.expiresAt === undefined ? metered : { ...metered, expiresAt: entry.expiresAt }
+	const timed =
+		entry.reservedUntil === undefined ? metered : { ...metered, expiresAt: entry.reservedUntil }
 	const policed = entry.onFailure === undefined ? timed : { ...timed, onFailure: entry.onFailure }
 	return entry.period === undefined ? policed : { ...policed, period: entry.period }
 }
@@ -145,9 +146,12 @@ function capture(state: BalanceState, entry: LedgerEntry): BalanceState {
 	}
 	const extended = entry.key.startsWith(EXTENSION) ? entry.operation : undefined
 	const hold = extended === undefined ? undefined : state.holds[extended]
-	return hold === undefined || extended === undefined || entry.expiresAt === undefined
+	return hold === undefined || extended === undefined || entry.reservedUntil === undefined
 		? state
-		: { ...state, holds: { ...state.holds, [extended]: { ...hold, expiresAt: entry.expiresAt } } }
+		: {
+				...state,
+				holds: { ...state.holds, [extended]: { ...hold, expiresAt: entry.reservedUntil } },
+			}
 }
 
 /**

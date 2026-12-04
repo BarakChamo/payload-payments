@@ -130,7 +130,7 @@ export function extensionEntry(
 		kind: 'adjustment',
 		createdAt: at,
 		operation: hold.key,
-		expiresAt,
+		reservedUntil: expiresAt,
 		quantity: 0,
 		included: 0,
 		periodCredits: 0,

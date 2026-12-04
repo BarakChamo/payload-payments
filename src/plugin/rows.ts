@@ -6,7 +6,7 @@
 
 import { z } from 'zod'
 
-import type { Draw, IssuedLot } from '../index.js'
+import type { Draw, FailurePolicy, IssuedLot } from '../index.js'
 import { ENTRY_KINDS } from './slugs.js'
 
 const rawId = z.union([z.string(), z.number()])
@@ -38,6 +38,26 @@ const drawsSchema = z
 	.array(drawSchema)
 	.nullish()
 	.transform((value) => value ?? undefined)
+/**
+ * @description A reservation's failure policy as its row stores it: `release`, `capture`, or
+ * `capture:<units>`.
+ */
+const policySchema = z
+	.string()
+	.nullish()
+	.transform((value): FailurePolicy | undefined => {
+		if (value === 'release' || value === 'capture') {
+			return value
+		}
+		const units = value?.startsWith('capture:') === true ? Number(value.slice(8)) : Number.NaN
+		return Number.isFinite(units) ? { capture: units } : undefined
+	})
+
+/** @description A failure policy in the form a row stores. */
+export function policyText(policy: FailurePolicy): string {
+	return typeof policy === 'string' ? policy : `capture:${String(policy.capture)}`
+}
+
 const disputeSchema = z
 	.enum(['opened', 'won', 'lost'])
 	.nullish()
@@ -69,6 +89,8 @@ export const ledgerRow = z.object({
 	label: text,
 	offer: text,
 	note: text,
+	reservedUntil: optionalDate,
+	onFailure: policySchema,
 })
 export type LedgerRow = z.infer<typeof ledgerRow>
 
@@ -95,6 +117,9 @@ export interface RowData {
 	readonly label?: string | null
 	readonly issuedBy?: string | null
 	readonly note?: string | null
+	readonly reservedUntil?: Date | null
+	/** @description Written with `policyText`. */
+	readonly onFailure?: string | null
 }
 
 const jsonValue = z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())])

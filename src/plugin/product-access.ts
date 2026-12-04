@@ -4,11 +4,12 @@
  * taking a payment, or reading its access or credits. Payment provider adapters a product adds
  * implement the types exported here.
  */
+import { invariant } from '@tenets/invariant'
 import { err, ok } from '@tenets/result'
 import type { Payload, PayloadRequest } from 'payload'
 import { z } from 'zod'
 
-import type { BillingCatalog } from '../index.js'
+import type { BillingCatalog, FailurePolicy } from '../index.js'
 import { accountEntitlements } from './access-grants.js'
 import { accountById, resolvePayer } from './accounts.js'
 import { transactionOf } from './entries.js'
@@ -16,6 +17,7 @@ import { debit } from './ledger.js'
 import { accountRef, accountsOf, slugsOf } from './ports.js'
 import { productCommerce } from './product-commerce.js'
 import { issueCredits } from './purchases.js'
+import { endReservation, extendReservation, reservationOf } from './reservations.js'
 import { planOf } from './subscription.js'
 import { writesOf } from './writes.js'
 
@@ -30,6 +32,28 @@ export type {
 	ProductCommerce,
 } from './product-commerce.js'
 export type { DebitError, DebitResult } from './ledger.js'
+export type { Reservation, ReservationError, ReservationStatus } from './reservations.js'
+
+/** @description What a charge or reservation costs: units of a meter, or credits the product priced. */
+export type ChargeInput<M extends string = string> = {
+	readonly account: string
+	/** @description The caller's idempotency key for the operation; a repeat replays the first. */
+	readonly key: string
+} & (
+	| { readonly meter: M; readonly quantity: number }
+	| { readonly credits: number; readonly label: string }
+)
+
+/** @description Which reservation to end or extend; with `account`, only that account's. */
+export interface ReservationTarget {
+	readonly reservation: string
+	readonly account?: string | undefined
+}
+
+const noBillingAccount = {
+	code: 'NO_BILLING_ACCOUNT' as const,
+	message: 'That account does not exist.',
+}
 
 const persisted = z.object({
 	account: z.union([z.number(), z.string()]).transform(String),
@@ -99,6 +123,84 @@ export function createAccountAccess<
 				label: input.label,
 				overageBilling: false,
 			})
+		},
+		/**
+		 * @description Charges a meter's units or a priced cost at once, once per key. Fails with
+		 * `INSUFFICIENT_CREDITS`, `FEATURE_LOCKED`, `QUOTA_EXHAUSTED`, `UNKNOWN_METER`, `KEY_CONFLICT`,
+		 * `BILLING_BUSY` or `NO_BILLING_ACCOUNT`.
+		 */
+		async charge(payload: Payload, input: ChargeInput<M>) {
+			const account = await accountById(payload, input.account)
+			if (account === undefined) {
+				return err(noBillingAccount)
+			}
+			const { account: _account, ...charge } = input
+			return debit(payload, catalog, { ...charge, account, overageBilling: false })
+		},
+		/**
+		 * @description Holds what an operation will cost until its work ends, once per key: `capture`
+		 * keeps it, `release` refunds it, `fail` keeps what `onFailure` says, and a reservation that
+		 * lapses after `ttlMinutes` has failed. Terms default to the meter's, then ten minutes and
+		 * `release`; a reservation lasts at most its meter's `maxTtlMinutes`, a day by default.
+		 */
+		async reserve(
+			payload: Payload,
+			input: ChargeInput<M> & {
+				readonly ttlMinutes?: number | undefined
+				readonly onFailure?: FailurePolicy | undefined
+			},
+		) {
+			const account = await accountById(payload, input.account)
+			if (account === undefined) {
+				return err(noBillingAccount)
+			}
+			const { account: _account, ...charge } = input
+			const held = await debit(payload, catalog, {
+				...charge,
+				account,
+				reserve: true,
+				overageBilling: false,
+			})
+			if (!held.ok) {
+				return held
+			}
+			const { reservation } = held.value
+			invariant(reservation !== undefined, 'A reserved debit names its reservation.')
+			const current = await reservationOf(payload, catalog, reservation)
+			invariant(current !== undefined, 'A reservation billing just wrote can be read.')
+			return ok(current)
+		},
+		/**
+		 * @description Keeps a held reservation, all of it or `quantity` of its units, returning the
+		 * rest. Pass the request to capture inside its transaction. Repeating it replays it.
+		 */
+		async capture(
+			payload: Payload,
+			input: ReservationTarget & { readonly quantity?: number | undefined },
+			req?: PayloadRequest,
+		) {
+			return endReservation(payload, catalog, {
+				reservation: input.reservation,
+				account: input.account,
+				ending: { kind: 'capture', quantity: input.quantity },
+				req,
+			})
+		},
+		/** @description Refunds a held reservation in full, whatever its failure policy. */
+		async release(payload: Payload, input: ReservationTarget) {
+			return endReservation(payload, catalog, { ...input, ending: { kind: 'release' } })
+		},
+		/** @description Ends a held reservation as failed work: it keeps what its policy says. */
+		async fail(payload: Payload, input: ReservationTarget) {
+			return endReservation(payload, catalog, { ...input, ending: { kind: 'fail' } })
+		},
+		/** @description Moves a held reservation's expiry to `ttlMinutes` from now. */
+		async extend(payload: Payload, input: ReservationTarget & { readonly ttlMinutes: number }) {
+			return extendReservation(payload, catalog, input)
+		},
+		/** @description A reservation now; one that lapsed by `now` is failed under its policy first. */
+		async reservation(payload: Payload, id: string, now?: Date) {
+			return reservationOf(payload, catalog, id, now)
 		},
 		async forSession(req: PayloadRequest) {
 			const session = await accountsOf(req.payload).session(req.payload, req.headers)

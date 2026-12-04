@@ -10,7 +10,7 @@
 import { invariant } from '@tenets/invariant'
 import type { Access, CollectionSlug, Payload, PayloadRequest } from 'payload'
 
-import type { AccountType } from '../index.js'
+import type { AccountType, BillingCatalog } from '../index.js'
 import type { BillingSlugs } from './slugs.js'
 import type { SubscriptionProvider } from './subscription-provider.js'
 
@@ -127,17 +127,20 @@ export class BillingContext {
 	public readonly access: BillingAccess
 	public readonly slugs: BillingSlugs
 	public readonly subscriptions: SubscriptionProvider | undefined
+	public readonly catalog: BillingCatalog
 
 	public constructor(
 		accounts: BillingAccounts,
 		access: BillingAccess,
 		slugs: BillingSlugs,
 		subscriptions: SubscriptionProvider | undefined,
+		catalog: BillingCatalog,
 	) {
 		this.accounts = accounts
 		this.access = access
 		this.slugs = slugs
 		this.subscriptions = subscriptions
+		this.catalog = catalog
 	}
 }
 
@@ -162,6 +165,9 @@ function contextOf(payload: ConfigHolder): BillingContext {
 	)
 	return context
 }
+
+/** @description The catalog the billing plugin of a Payload instance was installed with. */
+export const catalogOf = (payload: ConfigHolder): BillingCatalog => contextOf(payload).catalog
 
 /** @description The accounts port of a Payload instance. */
 export const accountsOf = (payload: ConfigHolder): BillingAccounts => contextOf(payload).accounts
