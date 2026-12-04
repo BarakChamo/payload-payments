@@ -20,6 +20,14 @@ billingPlugin({
 })
 ```
 
+`settings`:
+
+| Setting         | Description                                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| `secretKey`     | Your Stripe secret key.                                                                         |
+| `webhookSecret` | The signing secret of the webhook endpoint (see [Setup](#setup)).                               |
+| `automaticTax`  | Has Stripe Tax add tax on top of every price at Checkout, for packs and subscriptions. Default `false`. See [Tax](#tax). |
+
 `stripeBilling(catalog, settings, client?)` returns:
 
 | Property        | Description                                                                 |
@@ -42,7 +50,7 @@ either provider alone.
    import { syncStripeCatalog } from 'payload-payments/stripe'
 
    const plan = await syncStripeCatalog(new Stripe(process.env.STRIPE_SECRET_KEY!), catalog)
-   console.log(plan) // { meters, products, prices } it created
+   console.log(plan) // { meters, products, prices, taxExclusive } it wrote
    ```
 
    It creates:
@@ -51,9 +59,14 @@ either provider alone.
    - for each meter with `overage`, a Stripe meter (`<catalog.id>_<meter>`) and a metered price
      (`<catalog.id>_overage_<meter>`).
 
-   It never deletes or archives anything. A changed amount becomes a new price that takes over the
-   lookup key, so existing subscriptions keep their price. Running it twice writes nothing the
-   second time. `desiredStripeCatalog` and `planStripeChanges` are its pure parts, for a dry run.
+   Every price is tax-exclusive: it is the price before tax, and Stripe Tax adds tax on top when
+   `automaticTax` is on. A price synced before prices stated a tax behavior is marked exclusive in
+   place (`taxExclusive` in the result). Stripe allows that once, from unspecified.
+
+   It never deletes or archives anything. A changed amount, or a tax-inclusive price (whose tax
+   behavior Stripe cannot change), becomes a new price that takes over the lookup key, so existing
+   subscriptions keep their price. Running it twice writes nothing the second time.
+   `desiredStripeCatalog` and `planStripeChanges` are its pure parts, for a dry run.
 
    Credit packs need nothing in Stripe: their checkout charges the quote inline.
 
@@ -87,7 +100,9 @@ either provider alone.
 
 3. **Configure the customer portal** in the Stripe Dashboard if you use `openPortal`.
 
-4. **Schedule reconcile** (see [Scheduling reconcile](scheduling.md)) so a pack paid while
+4. **Set up Stripe Tax** if you turn on `automaticTax` (see [Tax](#tax)).
+
+5. **Schedule reconcile** (see [Scheduling reconcile](scheduling.md)) so a pack paid while
    webhooks were failing is still credited.
 
 For local development, `stripe listen --forward-to <your-local-url>/api/billing/providers/stripe/webhook`
@@ -112,26 +127,84 @@ A Checkout session billing did not start (no `billingPayment` metadata) is ignor
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
 | Currencies   | Any (`currencies: []`).                                                                                                       |
 | Expiry       | Checkout sessions close 31 to 1439 minutes after creation; the quote's expiry is fitted into that range.                    |
-| Checkout     | A hosted Checkout session in `payment` mode with one inline line item (the quote), `metadata.billingPayment` and `metadata.billingAccount`. |
+| Checkout     | A hosted Checkout session in `payment` mode with one inline, tax-exclusive line item (the quote), `metadata.billingPayment` and `metadata.billingAccount`. With `automaticTax`, Stripe Tax adds tax on top. |
 | Customers    | The account's Stripe customer, created on its first checkout and kept in `billing-customers`; subscriptions are matched to accounts through it.    |
-| Lookup       | Retrieves the session with its payment intent: `expired`, or `complete` with a cancelled or failed payment intent, is `failed`; not yet `complete` is `open`; `complete` and `unpaid` is `pending`; paid is `paid`. |
+| Lookup       | Retrieves the session with its payment intent: `expired`, or `complete` with a cancelled or failed payment intent, is `failed`; not yet `complete` is `open`; `complete` and `unpaid` is `pending`; paid is `paid`, for the session's subtotal (the amount before tax). |
 | `providerRef`| The payment intent id.                                                                                                         |
-| Refunds      | `refunds.create` on the payment intent, with billing's idempotency key. Credits are reversed when a refund event reports the refund succeeded. |
+| Refunds      | `refunds.create` on the payment intent, with billing's idempotency key and the amount billing asked for in `metadata.billingRefund`. A refund of everything left sends no amount, so Stripe refunds the rest of the charge; a partial one is converted to the charge (see [Tax](#tax)). Credits are reversed when a refund event reports the refund succeeded. |
 | Disputes     | Each `charge.dispute.*` event is decided by the dispute's current state, read from Stripe, so events arriving out of order apply correctly. An open dispute or inquiry freezes the payment's credits; a won dispute, a closed inquiry (`warning_closed`) or a `prevented` dispute releases them; a lost one charges back. |
 
 ### Adaptive Pricing
 
 With [Adaptive Pricing](https://docs.stripe.com/payments/checkout/adaptive-pricing), Stripe may
 show the buyer a local currency. The lookup reports the amount in the currency the session was
-created in, from `currency_conversion.source_currency` and `amount_total`, so the payment matches
-billing's quote. A paid session that does not say what it charged is treated as an invalid answer
-and looked up again later.
+created in, from `currency_conversion.source_currency` and its `amount_subtotal`, so the payment
+matches billing's quote. A paid session that does not say what it charged is treated as an invalid
+answer and looked up again later. Refunds of a converted payment are sent in the currency charged,
+converted the same way as tax.
+
+## Tax
+
+Your catalog's prices are prices before tax. With `automaticTax: true`,
+[Stripe Tax](https://docs.stripe.com/tax/checkout) adds tax on top of them at Checkout, for packs
+and subscriptions, so you keep the price you state and the buyer sees the tax before paying. Tax
+stays inside the Stripe adapter: billing records, compares and refunds the price before tax, and
+never sees the tax.
+
+```ts
+const stripe = stripeBilling(catalog, {
+	secretKey: process.env.STRIPE_SECRET_KEY!,
+	webhookSecret: process.env.STRIPE_WEBHOOK_SECRET!,
+	automaticTax: true,
+})
+```
+
+**Before you turn it on**, set up Stripe Tax in the Dashboard: a head office address, a preset
+product tax code, and a registration for each place you collect tax. Without a registration,
+Checkout collects no tax there and raises no error, so open a test-mode Checkout and check that it
+shows tax. Then run `syncStripeCatalog` so your plan prices are tax-exclusive.
+
+What it does:
+
+- Pack line items and synced prices are tax-exclusive (`tax_behavior: 'exclusive'`). Stripe's
+  automatic default is exclusive only for USD and CAD, so billing states it.
+- Both Checkout sessions set `automatic_tax: { enabled: true }` and
+  `customer_update: { address: 'auto' }`. Checkout collects the buyer's address, and saving it to
+  the customer is what lets Stripe tax renewal invoices.
+- A pack is confirmed by the session's subtotal, the price billing quoted.
+- Subscriptions bought through Checkout keep calculating tax on each invoice. Billing reads
+  invoices only for their plan lines and periods, so tax on them changes nothing in billing.
+
+Show prices as before tax in your storefront, for example "$10.00 plus tax at checkout".
+
+### Refunds
+
+Billing refunds in the amounts it quoted, before tax. The adapter converts each refund to the
+charge by the Checkout session's ratio of charged to quoted, so the buyer gets back the refund's
+share of the tax:
+
+- **Full refunds** (everything not yet refunded) send no amount, and Stripe refunds the rest of the
+  charge, tax included.
+- **Partial refunds** are converted from the start of the payment, so a payment's partial refunds
+  add up to its whole charge. A $10.00 pack charged at $10.80 refunds $5.40 for a $5.00 refund.
+- **Refunds made in the Stripe Dashboard** are converted back: refunding $5.40 there reverses
+  $5.00 of the pack's credits.
+
+Stripe reduces the tax it reports for refunds of a Checkout payment. For a partial refund, Stripe
+does not document how it splits the refund between price and tax, and its
+[tax reports](https://docs.stripe.com/tax/reports) warn that partial refunds may not adjust taxable
+amounts on their own. Check your tax reports after partial refunds of taxed payments, and adjust
+them in Stripe where needed. Full refunds need no adjustment.
+
+A dispute the buyer wins does not reduce the tax Stripe reported: you still owe tax on money you
+lost. Respond to disputes, and act on early fraud warnings (see [Setup](#setup)), to keep these
+rare.
 
 ## The subscription provider
 
 | Feature         | Implementation                                                                                                  |
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
-| Checkout        | A Checkout session in `subscription` mode with the plan's price and every overage price, trial days when due. |
+| Checkout        | A Checkout session in `subscription` mode with the plan's price and every overage price, trial days when due. With `automaticTax`, Stripe Tax adds tax to the subscription's invoices. |
 | Portal          | A Stripe billing portal session for the account's customer.                                                    |
 | Plan changes    | Prices an immediate change from Stripe's prorated invoice preview, then updates the subscription; schedules a renewal change through a subscription schedule; cancels at period end. Undo releases the schedule or the cancellation. Every write is idempotent per quote. |
 | Paid periods    | Each catalog plan line of a paid invoice (`invoice.paid`) is recorded as a paid period, once per line.        |

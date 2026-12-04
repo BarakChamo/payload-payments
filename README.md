@@ -21,7 +21,8 @@ plan changes and overage, and a provider-neutral payment gateway contract, with 
   deterministic test gateway come with it.
 - **Stripe.** A payment gateway (Checkout, Adaptive Pricing, refunds, disputes) and a subscription
   provider (subscriptions, the customer portal, plan changes, invoices, meter-based overage), plus
-  a catalog sync that creates Stripe products, prices and meters.
+  a catalog sync that creates Stripe products, prices and meters. Optional Stripe Tax adds tax on
+  top of your prices at checkout.
 - **Bring your own accounts and roles.** The plugin reads accounts and permissions through two
   small interfaces the host implements. It imports no auth library.
 

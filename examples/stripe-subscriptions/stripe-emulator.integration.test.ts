@@ -140,10 +140,16 @@ describe('credit packs through Stripe Checkout', () => {
 			.find((candidate) => candidate.event === 'checkout.session.completed')
 		invariant(delivery !== undefined, 'The emulator delivered a signed webhook.')
 		await emulator.webhooks.redeliver(delivery.id)
-		// Then: the session charged the quote inline, closing no sooner than the quote
+		// Then: the session charged the quote inline as a price before tax, closing no sooner than
+		// the quote
 		expect(buyer.params?.line_items).toStrictEqual([
 			{
-				price_data: { currency: 'usd', product_data: { name: 'Boost' }, unit_amount: 100 },
+				price_data: {
+					currency: 'usd',
+					product_data: { name: 'Boost' },
+					tax_behavior: 'exclusive',
+					unit_amount: 100,
+				},
 				quantity: 1,
 			},
 		])

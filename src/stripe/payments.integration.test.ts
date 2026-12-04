@@ -5,8 +5,10 @@
  * debt, an inquiry closed in the merchant's favour releases the credits it froze, a dispute is
  * decided from Stripe's current answer so a late `created` event cannot reopen a won one, a dispute or
  * refund on a charge billing did not sell and an early fraud warning are logged for an operator, a completed Checkout session confirms its payment through a lookup in the quoted currency
- * (also when Adaptive Pricing showed the shopper another one), an expired one fails it, and an
- * unsigned event is refused. The Stripe emulator has no refunds or disputes, so events are built
+ * (also when Adaptive Pricing showed the shopper another one) and by its price before tax, an
+ * expired one fails it, refunds of a taxed pack return its share of the tax and reverse its pre-tax
+ * share (also when made in the Dashboard or converted by Adaptive Pricing), and an unsigned event
+ * is refused. The Stripe emulator has no refunds or disputes, so events are built
  * here and signed with the webhook secret.
  */
 
@@ -14,6 +16,7 @@ import { invariant } from '@tenets/invariant'
 import type { Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import type { PaymentGateway } from '../gateway/index.js'
 import { defineBilling, parseCreditPack, quotePack } from '../index.js'
 import { membershipsOf } from '../plugin/accounts.js'
 import type { Account } from '../plugin/accounts.js'
@@ -23,7 +26,7 @@ import { debit } from '../plugin/ledger.js'
 import { setPayment } from '../plugin/payment-records.js'
 import { createPayment, paymentByReference, paymentOperations } from '../plugin/payments.js'
 import { stripeBilling } from './index.js'
-import { deliver as deliverTo, fake, post, serve, settings } from './stripe-test-support.js'
+import { deliver as deliverTo, fake, post, posted, serve, settings } from './stripe-test-support.js'
 
 const catalog = defineBilling({
 	id: 'reversals',
@@ -36,6 +39,7 @@ const catalog = defineBilling({
 const boost = parseCreditPack(catalog, { key: 'boost', label: 'Boost', credits: 100, price: 1000 })
 
 let payload: Payload
+let gateway: PaymentGateway
 
 /** @description Signs an event as Stripe would and delivers it to the webhook endpoint. */
 const deliver = async (type: string, object: Record<string, unknown>) =>
@@ -95,6 +99,7 @@ async function spend(account: Account, credits: number) {
 
 beforeAll(async () => {
 	const stripe = stripeBilling(catalog, settings, fake)
+	gateway = stripe.payments
 	payload = await testPayload(catalog, {
 		payments: [stripe.payments],
 		subscriptions: stripe.subscriptions,
@@ -111,8 +116,9 @@ afterAll(async () => {
 
 describe('Stripe reversal webhooks', () => {
 	it('should reverse a refund once across its created, updated and redelivered events', async () => {
-		// Given: a Stripe-paid pack of 100 credits
+		// Given: a Stripe-paid pack of 100 credits, charged without tax
 		const { account, reference } = await paidPack('refund', 'pi_refund')
+		taxedCharge('pi_refund', 0)
 		const refund = {
 			id: 're_1',
 			object: 'refund',
@@ -246,6 +252,47 @@ describe('Stripe Checkout sessions', () => {
 		expect(balance.purchased).toBe(100)
 	})
 
+	it('should confirm a session that added tax on top by its pre-tax amount', async () => {
+		// Given: a pending $10.00 pack
+		const { account, payment } = await pendingPack('taxed')
+		// When: Stripe reports $10.80 charged: the $10.00 subtotal plus $0.80 tax
+		const session = completedSession(payment.reference, {
+			amount_subtotal: 1000,
+			amount_total: 1080,
+			currency: 'usd',
+			total_details: { amount_discount: 0, amount_shipping: 0, amount_tax: 80 },
+		})
+		stripeHolds(session)
+		const status = await deliver('checkout.session.completed', session)
+		// Then: the quote was paid, so the payment confirms and its 100 credits are granted
+		expect(status).toBe(200)
+		const balance = await balanceOf(payload, catalog, account.id)
+		const record = await paymentByReference(payload, payment.reference)
+		expect([balance.purchased, record?.status]).toStrictEqual([100, 'confirmed'])
+	})
+
+	it('should confirm a taxed session Adaptive Pricing converted by its source subtotal', async () => {
+		// Given: a pending $10.00 pack
+		const { account, payment } = await pendingPack('taxed-adaptive')
+		// When: Stripe reports €9.94 charged, converted from $10.80: the $10.00 subtotal plus tax
+		const session = completedSession(payment.reference, {
+			amount_subtotal: 920,
+			amount_total: 994,
+			currency: 'eur',
+			currency_conversion: {
+				amount_subtotal: 1000,
+				amount_total: 1080,
+				fx_rate: '0.92',
+				source_currency: 'usd',
+			},
+		})
+		stripeHolds(session)
+		await deliver('checkout.session.completed', session)
+		// Then: the payment confirms on its pre-tax source amount
+		const balance = await balanceOf(payload, catalog, account.id)
+		expect(balance.purchased).toBe(100)
+	})
+
 	it('should ignore a paid session that billing did not start', async () => {
 		// Given: an account, and a paid session naming it and a pack but no payment record
 		const { account, payment } = await pendingPack('foreign')
@@ -307,6 +354,152 @@ describe('Stripe Checkout sessions', () => {
 	})
 })
 
+/**
+ * @description Stripe for a pack paid through intent `intent` at Checkout: $10.00 plus `tax`, refunds
+ * created as asked, and the refund requests it received.
+ */
+function taxedCharge(intent: string, tax: number) {
+	serve({
+		'GET /v1/checkout/sessions': (call) => ({
+			object: 'list',
+			data:
+				call.body.get('payment_intent') === intent
+					? [{ id: `cs_${intent}`, object: 'checkout.session', amount_subtotal: 1000, amount_total: 1000 + tax }]
+					: [],
+			has_more: false,
+		}),
+		'POST /v1/refunds': () => ({ id: `re_${crypto.randomUUID()}`, object: 'refund' }),
+	})
+	return () => posted().map((body) => Object.fromEntries(body))
+}
+
+/** @description Billing's refund request for part of a $10.00 pack. */
+const refundOf = (reference: string, intent: string, amount: number, refunded: number) => ({
+	reference,
+	providerRef: intent,
+	amount,
+	refunded,
+	currency: 'usd',
+	idempotencyKey: `refund:${reference}:${String(refunded)}:${String(amount)}`,
+})
+
+describe('Stripe refunds of packs Stripe Tax added tax to', () => {
+	it('should refund the whole charge, tax included, and reverse the whole pack', async () => {
+		// Given: a pack paid at $10.80, $0.80 of it tax
+		const { account, reference } = await paidPack('taxed-refund', 'pi_taxed_full')
+		const requests = taxedCharge('pi_taxed_full', 80)
+		// When: billing refunds the whole $10.00, and Stripe reports the $10.80 refund it made
+		const asked = await gateway.refund?.(refundOf(reference, 'pi_taxed_full', 1000, 0))
+		const status = await deliver('refund.created', {
+			id: 're_taxed_full',
+			object: 'refund',
+			amount: 1080,
+			currency: 'usd',
+			payment_intent: 'pi_taxed_full',
+			status: 'succeeded',
+			metadata: { billingPayment: reference, billingRefund: '1000' },
+		})
+		// Then: Stripe was asked to refund what is left of the charge, and all 100 credits went
+		expect([asked?.ok, status]).toStrictEqual([true, 200])
+		const [request] = requests()
+		expect(request).toMatchObject({
+			payment_intent: 'pi_taxed_full',
+			'metadata[billingRefund]': '1000',
+		})
+		expect(request?.['amount']).toBeUndefined()
+		const balance = await balanceOf(payload, catalog, account.id)
+		expect(balance.purchased).toBe(0)
+		await expect(paymentByReference(payload, reference)).resolves.toMatchObject({ refunded: 1000 })
+	})
+
+	it('should refund the tax share with each partial refund, adding up to the whole charge', async () => {
+		// Given: a pack paid at $10.83, $0.83 of it tax
+		const { reference } = await paidPack('taxed-parts', 'pi_taxed_parts')
+		const requests = taxedCharge('pi_taxed_parts', 83)
+		// When: billing refunds $3.33, another $3.33, then the $3.34 left
+		await gateway.refund?.(refundOf(reference, 'pi_taxed_parts', 333, 0))
+		await gateway.refund?.(refundOf(reference, 'pi_taxed_parts', 333, 333))
+		await gateway.refund?.(refundOf(reference, 'pi_taxed_parts', 334, 666))
+		// Then: Stripe refunds $3.61 and $3.60, each with its share of the tax, then all that is left
+		expect(requests().map((request) => request['amount'])).toStrictEqual(['361', '360', undefined])
+	})
+
+	it('should reverse the pre-tax share of a refund made in the Dashboard', async () => {
+		// Given: a pack paid at $10.80, $0.80 of it tax
+		const { account, reference } = await paidPack('taxed-dashboard', 'pi_taxed_dashboard')
+		taxedCharge('pi_taxed_dashboard', 80)
+		// When: $5.40 is refunded in the Stripe Dashboard, outside billing
+		const status = await deliver('refund.created', {
+			id: 're_dashboard',
+			object: 'refund',
+			amount: 540,
+			currency: 'usd',
+			payment_intent: 'pi_taxed_dashboard',
+			status: 'succeeded',
+			metadata: {},
+		})
+		// Then: half the pack, $5.00 before tax, is reversed
+		expect(status).toBe(200)
+		const balance = await balanceOf(payload, catalog, account.id)
+		expect(balance.purchased).toBe(50)
+		await expect(paymentByReference(payload, reference)).resolves.toMatchObject({ refunded: 500 })
+	})
+
+	it('should refund in the currency charged when Adaptive Pricing converted a taxed pack', async () => {
+		// Given: a $10.00 pack charged at €9.94 (€9.20 plus tax) under Adaptive Pricing
+		const { account, reference } = await paidPack('taxed-converted', 'pi_taxed_converted')
+		serve({
+			'GET /v1/checkout/sessions': () => ({
+				object: 'list',
+				data: [
+					{
+						id: 'cs_converted',
+						object: 'checkout.session',
+						amount_subtotal: 920,
+						amount_total: 994,
+						currency: 'eur',
+						currency_conversion: {
+							amount_subtotal: 1000,
+							amount_total: 1080,
+							fx_rate: '0.92',
+							source_currency: 'usd',
+						},
+					},
+				],
+				has_more: false,
+			}),
+			'POST /v1/refunds': () => ({ id: 're_converted', object: 'refund' }),
+		})
+		// When: billing refunds $5.00, and €4.97 is refunded in the Dashboard
+		await gateway.refund?.(refundOf(reference, 'pi_taxed_converted', 500, 0))
+		const asked = posted().map((body) => Object.fromEntries(body))
+		await deliver('refund.created', {
+			id: 're_converted_dashboard',
+			object: 'refund',
+			amount: 497,
+			currency: 'eur',
+			payment_intent: 'pi_taxed_converted',
+			status: 'succeeded',
+			metadata: {},
+		})
+		// Then: Stripe was asked for €4.97, and the Dashboard's €4.97 reversed half the pack
+		expect(asked.map((request) => request['amount'])).toStrictEqual(['497'])
+		const balance = await balanceOf(payload, catalog, account.id)
+		expect(balance.purchased).toBe(50)
+		await expect(paymentByReference(payload, reference)).resolves.toMatchObject({ refunded: 500 })
+	})
+
+	it('should refund the amount asked when the payment was not made at Checkout', async () => {
+		// Given: a pack paid through a payment intent no Checkout session holds
+		const { reference } = await paidPack('intent-only', 'pi_no_session')
+		const requests = taxedCharge('pi_other', 80)
+		// When: billing refunds $2.50 of it
+		await gateway.refund?.(refundOf(reference, 'pi_no_session', 250, 0))
+		// Then: Stripe is asked for $2.50, as there is no tax to add
+		expect(requests().map((request) => request['amount'])).toStrictEqual(['250'])
+	})
+})
+
 describe('Stripe webhook endpoint', () => {
 	it('should refuse an event without a valid signature', async () => {
 		// Given: a forged refund
@@ -338,8 +531,9 @@ describe('Stripe risk events billing has no payment for', () => {
 	})
 
 	it('should log a refund of a charge billing did not sell', async () => {
-		// Given: a succeeded refund of a payment intent no credit-pack payment holds
+		// Given: a succeeded refund of a payment intent no credit-pack payment or Checkout session holds
 		const info = vi.spyOn(payload.logger, 'info')
+		taxedCharge('pi_pack', 0)
 		// When: Stripe reports it
 		await deliver('refund.created', {
 			id: 're_sub',

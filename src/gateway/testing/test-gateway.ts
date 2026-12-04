@@ -64,7 +64,11 @@ export interface TestGateway {
 	/** @description A notice whose signature does not match. */
 	readonly forged: (reference: string) => { headers: Headers; body: string }
 	readonly checkoutOf: (reference: string) => TestCheckout | undefined
-	readonly refunds: { readonly providerRef: string; readonly amount: number }[]
+	readonly refunds: {
+		readonly providerRef: string
+		readonly amount: number
+		readonly refunded: number
+	}[]
 }
 
 /** @description The test provider's id for the money a checkout took. */
@@ -75,7 +79,7 @@ export function testGateway(options: TestGatewayOptions = {}): TestGateway {
 	const provider = options.provider ?? 'test_gateway'
 	const secret = options.secret ?? 'test-gateway-secret'
 	const checkouts = new Map<string, TestCheckout>()
-	const refunds: { providerRef: string; amount: number }[] = []
+	const refunds: { providerRef: string; amount: number; refunded: number }[] = []
 	let outage = false
 
 	const sign = (body: string) => hmac('sha256', secret, body)
@@ -155,7 +159,11 @@ export function testGateway(options: TestGatewayOptions = {}): TestGateway {
 		},
 		acknowledgement: () => Response.json({ received: true }),
 		refund: async (request) => {
-			refunds.push({ providerRef: request.providerRef, amount: request.amount })
+			refunds.push({
+				providerRef: request.providerRef,
+				amount: request.amount,
+				refunded: request.refunded,
+			})
 			return ok(undefined)
 		},
 	})

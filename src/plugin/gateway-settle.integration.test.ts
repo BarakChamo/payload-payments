@@ -49,8 +49,38 @@ describe('refunds through a gateway', () => {
 		await notify('wallet', wallet.notice(refund))
 		// Then: the wallet was asked once, and the credits went when it confirmed, once
 		expect(requested.body).toStrictEqual({ status: 'requested' })
-		expect(wallet.refunds).toStrictEqual([{ providerRef: `pi_${reference}`, amount: 750_000 }])
+		expect(wallet.refunds).toStrictEqual([
+			{ providerRef: `pi_${reference}`, amount: 750_000, refunded: 0 },
+		])
 		expect([before, await person.purchased()]).toStrictEqual([120, 0])
+	})
+
+	it('should tell the gateway what was already refunded when staff refund the rest', async () => {
+		// Given: a paid wallet pack, a quarter of it refunded and reported by the wallet
+		const person = await buyer('Mary')
+		const staff = await buyer('Annie', 'admin')
+		const reference = await pending(person)
+		wallet.pay(reference)
+		await notify('wallet', wallet.notice({ type: 'payment', reference }))
+		await call(`/payments/${reference}/refund`, { headers: staff.headers, body: { amount: 187_500 } })
+		await notify(
+			'wallet',
+			wallet.notice({
+				type: 'refund',
+				providerRef: `pi_${reference}`,
+				refundRef: 're_quarter',
+				amount: 187_500,
+				succeeded: true,
+			}),
+		)
+		// When: staff refund what is left
+		await call(`/payments/${reference}/refund`, { headers: staff.headers, body: {} })
+		// Then: the second request asks for the rest and says how much was refunded before it, which
+		// a gateway that charged more than billing quoted, such as for tax, converts from
+		expect(wallet.refunds.filter((refund) => refund.providerRef === `pi_${reference}`)).toStrictEqual([
+			{ providerRef: `pi_${reference}`, amount: 187_500, refunded: 0 },
+			{ providerRef: `pi_${reference}`, amount: 562_500, refunded: 187_500 },
+		])
 	})
 })
 

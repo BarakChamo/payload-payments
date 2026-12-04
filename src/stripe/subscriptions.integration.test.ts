@@ -105,7 +105,37 @@ describe('Stripe subscription Checkout', () => {
 			'subscription_data[trial_period_days]': '7',
 			'subscription_data[metadata][billingAccount]': account.id,
 		})
+		expect(session['automatic_tax[enabled]']).toBeUndefined()
 		await expect(customerRefOf(payload, 'stripe', account.id)).resolves.toBe('cus_ada')
+	})
+
+	it('should have Stripe Tax add tax to the subscription and keep the address, when asked', async () => {
+		// Given: an account with a Stripe customer, and Stripe's providers built with automatic tax
+		const account = await customerAccount(payload, 'Hedy', 'cus_hedy')
+		const taxed = stripeBilling(catalog, { ...settings, automaticTax: true }, fake)
+		serve({
+			'GET /v1/prices': priceByLookupKey,
+			'POST /v1/checkout/sessions': () => ({
+				id: 'cs_hedy',
+				url: 'https://checkout.stripe.com/c/pay/cs_hedy',
+			}),
+		})
+		// When: billing starts a monthly Pro checkout
+		await taxed.subscriptions.startCheckout({
+			payload,
+			account,
+			plan: 'pro',
+			annual: false,
+			trialDays: 0,
+			returnUrl: 'https://localhost/?billing=open',
+		})
+		// Then: Checkout calculates tax for the subscription, and saves the address its renewal
+		// invoices are taxed by
+		expect(lastPosted()).toMatchObject({
+			customer: 'cus_hedy',
+			'automatic_tax[enabled]': 'true',
+			'customer_update[address]': 'auto',
+		})
 	})
 })
 

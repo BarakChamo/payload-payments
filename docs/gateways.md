@@ -113,9 +113,13 @@ Refuse a bad signature with `{ code: 'BAD_SIGNATURE' }` and an unreadable body w
 
 ### `refund(request)` (optional)
 
-`{ reference, providerRef, amount, currency, idempotencyKey }`. Ask the provider to refund; the
-credits are reversed when its `refund` notice arrives. Without `refund`, a staff refund reverses
-the credits at once and the money is returned outside billing.
+`{ reference, providerRef, amount, refunded, currency, idempotencyKey }`. Ask the provider to
+refund; the credits are reversed when its `refund` notice arrives. Without `refund`, a staff refund
+reverses the credits at once and the money is returned outside billing.
+
+`amount` and `refunded` (what billing had already refunded before this request) are in the units
+billing quoted. A provider that charged more than the quote, such as tax added on top, converts
+them to its own amounts, and reports the refund's `amount` in billing's units in its notice.
 
 ### Errors
 

@@ -295,6 +295,7 @@ async function refund(input: BillingEndpointInput, request: PayloadRequest) {
 			reference: payment.reference,
 			providerRef: payment.providerRef,
 			amount,
+			refunded: payment.refunded,
 			currency: payment.currency,
 			idempotencyKey: `refund:${payment.reference}:${String(payment.refunded)}:${String(amount)}`,
 		})

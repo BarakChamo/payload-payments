@@ -177,9 +177,18 @@ export function defineGateway(gateway: PaymentGateway): PaymentGateway {
 			? {}
 			: {
 					refund: async (request) =>
-						Number.isInteger(request.amount) && request.amount > 0
+						Number.isInteger(request.amount) &&
+						request.amount > 0 &&
+						Number.isInteger(request.refunded) &&
+						request.refunded >= 0
 							? guarded(provider, async () => gateway.refund?.(request) ?? ok(undefined))
-							: err(gatewayError(provider, 'INVALID_REQUEST', 'A refund needs a positive amount.')),
+							: err(
+									gatewayError(
+										provider,
+										'INVALID_REQUEST',
+										'A refund needs a positive amount and what was refunded before it.',
+									),
+								),
 				}),
 	}
 }

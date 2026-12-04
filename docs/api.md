@@ -124,7 +124,7 @@ request (`req`) where accepted to join an enclosing transaction.
 | Export                                                                         | Description                                                    |
 | ------------------------------------------------------------------------------ | -------------------------------------------------------------- |
 | `stripeBilling(catalog, settings, client?)` (`StripeBilling`, `StripeSettings`) | Stripe's gateway and subscription provider.                    |
-| `syncStripeCatalog(stripe, catalog)` (`StripeSyncPlan`)                        | Creates the products, prices and meters the catalog needs.     |
+| `syncStripeCatalog(stripe, catalog)` (`StripeSyncPlan`)                        | Creates the products, tax-exclusive prices and meters the catalog needs. |
 | `desiredStripeCatalog(catalog)`, `planStripeChanges(desired, existing)` (`ExistingStripeCatalog`) | The pure parts of the sync.                     |
 | `planLookupKey`, `overageLookupKey`, `meterEventName`                          | Stripe names derived from the catalog.                         |
 

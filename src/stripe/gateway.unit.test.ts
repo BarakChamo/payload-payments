@@ -1,14 +1,15 @@
 /**
  * @description Stripe's credit-pack gateway meets the payment gateway contract, against a fake
- * Stripe transport standing in for recorded answers, and reads every Stripe dispute status as the
- * dispute state billing applies.
+ * Stripe transport standing in for recorded answers: it states pack quotes before tax and has
+ * Stripe Tax add tax only when asked, reads every Stripe dispute status as the dispute state billing
+ * applies, and has a refund made outside billing redelivered when Stripe cannot be asked about it.
  */
 
 import { describe, expect, it } from 'vitest'
 
 import { describeGatewayContract } from '../gateway/testing/index.js'
 import { stripeBilling } from './index.js'
-import { catalog, fake, serve, settings, signedEvent } from './stripe-test-support.js'
+import { catalog, fake, lastPosted, serve, settings, signedEvent } from './stripe-test-support.js'
 
 const reference = '0123456789abcdef0123456789abcdef'
 
@@ -27,6 +28,17 @@ function session(state: 'open' | 'paid' | 'failed') {
 	}
 }
 
+/** @description A checkout billing asks Stripe to open for a $5.00 pack. */
+const packCheckout = {
+	reference,
+	amount: 500,
+	currency: 'usd',
+	description: 'Coins',
+	customer: { id: '1', name: 'Ada', reference: 'cus_contract' },
+	returnUrl: 'https://app.example/?billing=open',
+	noticeUrl: 'https://app.example/api/billing/providers/stripe/webhook',
+}
+
 describeGatewayContract('Stripe', () => {
 	const state = { now: session('open') }
 	serve({
@@ -41,15 +53,7 @@ describeGatewayContract('Stripe', () => {
 	}
 	return {
 		gateway: stripeBilling(catalog, settings, fake).payments,
-		checkout: {
-			reference,
-			amount: 500,
-			currency: 'usd',
-			description: 'Coins',
-			customer: { id: '1', name: 'Ada', reference: 'cus_contract' },
-			returnUrl: 'https://app.example/?billing=open',
-			noticeUrl: 'https://app.example/api/billing/providers/stripe/webhook',
-		},
+		checkout: packCheckout,
 		arrange: { open: arrange('open'), paid: arrange('paid'), failed: arrange('failed') },
 		notices: {
 			payment: () => signedEvent('checkout.session.completed', session('paid')),
@@ -60,6 +64,42 @@ describeGatewayContract('Stripe', () => {
 			unrelated: () => signedEvent('customer.created', { id: 'cus_other', object: 'customer' }),
 		},
 	}
+})
+
+describe('Stripe payments.startCheckout', () => {
+	it('should state the quote as a price before tax, and collect no tax unless asked', async () => {
+		// Given: Stripe's Checkout, and a gateway built without automatic tax
+		serve({
+			'POST /v1/checkout/sessions': () => ({ id: 'cs_tax', url: 'https://checkout.stripe.com/c/pay/cs_tax' }),
+		})
+		const gateway = stripeBilling(catalog, settings, fake).payments
+		// When: billing opens a pack checkout
+		await gateway.startCheckout(packCheckout)
+		// Then: the line item is tax-exclusive, and Checkout calculates no tax
+		const session = lastPosted()
+		expect(session).toMatchObject({
+			'line_items[0][price_data][unit_amount]': '500',
+			'line_items[0][price_data][tax_behavior]': 'exclusive',
+		})
+		expect(session['automatic_tax[enabled]']).toBeUndefined()
+	})
+
+	it('should have Stripe Tax add tax on top and keep the address it collects, when asked', async () => {
+		// Given: Stripe's Checkout, and a gateway built with automatic tax
+		serve({
+			'POST /v1/checkout/sessions': () => ({ id: 'cs_tax', url: 'https://checkout.stripe.com/c/pay/cs_tax' }),
+		})
+		const gateway = stripeBilling(catalog, { ...settings, automaticTax: true }, fake).payments
+		// When: billing opens a pack checkout
+		await gateway.startCheckout(packCheckout)
+		// Then: Checkout calculates tax on the tax-exclusive quote and saves the buyer's address to
+		// the customer
+		expect(lastPosted()).toMatchObject({
+			'line_items[0][price_data][tax_behavior]': 'exclusive',
+			'automatic_tax[enabled]': 'true',
+			'customer_update[address]': 'auto',
+		})
+	})
 })
 
 describe('Stripe payments.readNotice', () => {
@@ -102,6 +142,43 @@ describe('Stripe payments.readNotice', () => {
 		const read = await gateway.readNotice(notice)
 		// Then: billing applies the dispute's current state
 		expect(read).toMatchObject({ ok: true, value: { kind: 'dispute', state: 'lost' } })
+	})
+
+	const refund = (status: string) => ({
+		id: 're_lookup',
+		object: 'refund',
+		amount: 540,
+		payment_intent: 'pi_refunded',
+		status,
+		metadata: {},
+	})
+
+	it('should answer a refund made outside billing as unreadable when Stripe cannot be asked', async () => {
+		// Given: a succeeded refund billing did not ask for, and Stripe answering the session lookup
+		// with an error
+		serve({})
+		// When: the gateway reads it
+		const read = await gateway.readNotice(signedEvent('refund.created', refund('succeeded')))
+		// Then: it fails as malformed, so Stripe delivers it again rather than billing guessing
+		expect(read).toMatchObject({ ok: false, error: { code: 'MALFORMED' } })
+	})
+
+	it('should read a refund that has not succeeded without asking Stripe', async () => {
+		// Given: a pending refund, and a Stripe that would refuse any lookup
+		serve({})
+		// When: the gateway reads it
+		const read = await gateway.readNotice(signedEvent('refund.created', refund('pending')))
+		// Then: billing gets it as it came, to ignore until it succeeds
+		expect(read).toStrictEqual({
+			ok: true,
+			value: {
+				kind: 'refund',
+				providerRef: 'pi_refunded',
+				refundRef: 're_lookup',
+				amount: 540,
+				succeeded: false,
+			},
+		})
 	})
 
 	it('should answer a dispute event as unreadable when Stripe cannot be asked, so it is delivered again', async () => {

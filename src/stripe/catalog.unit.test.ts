@@ -1,9 +1,14 @@
-/** @description Behavior tests for the catalog's Stripe shape and the sync plan. */
+/**
+ * @description Behavior tests for the catalog's Stripe shape, the sync plan, and the sync's writes
+ * against a fake Stripe transport: prices are created tax-exclusive, and a synced price with no tax
+ * behavior is marked so in place.
+ */
 
 import { describe, expect, it } from 'vitest'
 
 import { defineBilling } from '../catalog.js'
-import { desiredStripeCatalog, planStripeChanges } from './catalog.js'
+import { desiredStripeCatalog, planStripeChanges, syncStripeCatalog } from './catalog.js'
+import { fake, posted, serve } from './stripe-test-support.js'
 
 const input = {
 	currency: 'usd',
@@ -69,6 +74,7 @@ describe('planStripeChanges', () => {
 			meters: [],
 			prices: [],
 			products: [],
+			taxExclusive: [],
 		})
 	})
 
@@ -88,5 +94,93 @@ describe('planStripeChanges', () => {
 		expect(plan.prices.map((price) => [price.lookupKey, price.replaces])).toStrictEqual([
 			['sample_plan_pro_month', true],
 		])
+	})
+})
+
+describe('planStripeChanges and tax behavior', () => {
+	const matching = {
+		meterEvents: new Set(['sample_token']),
+		prices: new Map(desired.prices.map((price) => [price.lookupKey, price.unitAmount])),
+		products: new Set(desired.prices.map((price) => price.product.id)),
+	}
+
+	it('should mark a price with no tax behavior as tax-exclusive in place', () => {
+		// Given: the monthly and annual prices at the right amounts, created before prices stated a
+		// tax behavior (Stripe reports it as unspecified or null), and the overage already exclusive
+		const existing = {
+			...matching,
+			taxBehaviors: new Map([
+				['sample_plan_pro_month', { price: 'price_month', behavior: 'unspecified' }],
+				['sample_plan_pro_year', { price: 'price_year', behavior: null }],
+				['sample_overage_token', { price: 'price_token', behavior: 'exclusive' }],
+			]),
+		}
+		// When: the sync is planned
+		const plan = planStripeChanges(desired, existing)
+		// Then: the monthly and annual prices are marked, and no price is created
+		expect([plan.taxExclusive, plan.prices]).toStrictEqual([
+			[
+				{ lookupKey: 'sample_plan_pro_month', price: 'price_month' },
+				{ lookupKey: 'sample_plan_pro_year', price: 'price_year' },
+			],
+			[],
+		])
+	})
+
+	it('should replace a tax-inclusive price, whose tax behavior Stripe cannot change', () => {
+		// Given: the monthly price at the right amount but with tax included in it
+		const existing = {
+			...matching,
+			taxBehaviors: new Map([['sample_plan_pro_month', { price: 'price_month', behavior: 'inclusive' }]]),
+		}
+		// When: the sync is planned
+		const plan = planStripeChanges(desired, existing)
+		// Then: a tax-exclusive price takes over its lookup key
+		expect([plan.taxExclusive, plan.prices.map((price) => [price.lookupKey, price.replaces])]).toStrictEqual([
+			[],
+			[['sample_plan_pro_month', true]],
+		])
+	})
+})
+
+describe('syncStripeCatalog', () => {
+	it('should create prices tax-exclusive, and mark an existing price with no tax behavior', async () => {
+		// Given: Stripe holding the meter, both products and the monthly price with no tax behavior
+		const monthly = {
+			id: 'price_month',
+			lookup_key: 'sample_plan_pro_month',
+			unit_amount_decimal: '2000',
+			tax_behavior: 'unspecified',
+		}
+		serve({
+			'GET /v1/billing/meters': () => ({
+				object: 'list',
+				data: [{ id: 'mtr_token', event_name: 'sample_token' }],
+				has_more: false,
+			}),
+			'GET /v1/products': () => ({
+				object: 'list',
+				data: [{ id: 'sample_plan_pro' }, { id: 'sample_overage_token' }],
+				has_more: false,
+			}),
+			'GET /v1/prices': (call) => ({
+				object: 'list',
+				data: [...call.body.values()].includes(monthly.lookup_key) ? [monthly] : [],
+				has_more: false,
+			}),
+			'POST /v1/prices': () => ({ id: 'price_new' }),
+			'POST /v1/prices/price_month': () => ({ ...monthly, tax_behavior: 'exclusive' }),
+		})
+		// When: the catalog is synced
+		const plan = await syncStripeCatalog(fake, catalog)
+		// Then: the annual and overage prices are created tax-exclusive, and the monthly price is
+		// marked tax-exclusive rather than replaced
+		const bodies = posted().map((body) => Object.fromEntries(body))
+		expect(plan.taxExclusive).toStrictEqual([{ lookupKey: 'sample_plan_pro_month', price: 'price_month' }])
+		expect(bodies.filter((body) => body['lookup_key'] !== undefined)).toStrictEqual([
+			expect.objectContaining({ lookup_key: 'sample_plan_pro_year', tax_behavior: 'exclusive' }),
+			expect.objectContaining({ lookup_key: 'sample_overage_token', tax_behavior: 'exclusive' }),
+		])
+		expect(bodies).toContainEqual({ tax_behavior: 'exclusive' })
 	})
 })

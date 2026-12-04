@@ -35,10 +35,16 @@ export {
 } from './catalog.js'
 export type { ExistingStripeCatalog, StripeSyncPlan } from './catalog.js'
 
-/** @description Stripe credentials. */
+/** @description Stripe credentials, and whether Stripe Tax collects tax. */
 export interface StripeSettings {
 	readonly secretKey: string
 	readonly webhookSecret: string
+	/**
+	 * @description Has Stripe Tax add tax on top of every price at Checkout, for packs and
+	 * subscriptions. Needs Stripe Tax set up: a head office address and a registration wherever tax is
+	 * collected. Off by default.
+	 */
+	readonly automaticTax?: boolean | undefined
 }
 
 /** @description Stripe's providers, and the client they share. */
@@ -77,12 +83,12 @@ export function stripeBilling(
 	const priceOf = priceResolver(stripe)
 	const customerOf = customerResolver(stripe)
 	const sync = subscriptionRecorder(stripe, catalog)
-	const { webhookSecret } = settings
+	const { webhookSecret, automaticTax = false } = settings
 	return {
 		client: stripe,
-		payments: stripePaymentGateway({ stripe, webhookSecret }),
+		payments: stripePaymentGateway({ stripe, webhookSecret, automaticTax }),
 		subscriptions: {
-			...stripeSubscriptions({ catalog, stripe, priceOf, customerOf }),
+			...stripeSubscriptions({ catalog, stripe, priceOf, customerOf, automaticTax }),
 			changes: stripePlanChanges({ catalog, stripe, priceOf, sync }),
 			receiveNotice: subscriptionNotices({ catalog, stripe, webhookSecret, sync }),
 			accountRenamed: async (payload, account) => {
