@@ -194,6 +194,8 @@ export async function createPayment(
 		readonly provider: string
 		/** @description The catalog's `quoteMinutes`: how long the quote can be paid. */
 		readonly quoteMinutes: number
+		/** @description A reference derived from the caller's key; a random one otherwise. */
+		readonly reference?: string
 	},
 ): Promise<PaymentRecord> {
 	const { quote } = input
@@ -201,7 +203,7 @@ export async function createPayment(
 		collection: slugsOf(payload).payments,
 		data: {
 			// 32 hex characters: within every provider's reference rules (no `_`, at most 32).
-			reference: crypto.randomUUID().replaceAll('-', ''),
+			reference: input.reference ?? crypto.randomUUID().replaceAll('-', ''),
 			account: accountRef(payload, input.account.id),
 			provider: input.provider,
 			status: 'pending',

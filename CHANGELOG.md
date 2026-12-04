@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- **Breaking:** `POST <base>/payments`, where staff record a payment by hand, requires a `key`. The
+  same key answers the first payment with `replayed: true` instead of granting the pack again, so a
+  double-click or a client retry no longer pays out twice; a key used for another account, pack or
+  currency answers `409 KEY_CONFLICT`.
+
 ### Fixed
 
 - An offer purchase that lost its ledger position to a concurrent write (a debit, or another

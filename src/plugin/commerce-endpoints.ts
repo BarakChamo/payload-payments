@@ -4,11 +4,14 @@
  * refunds. Each gateway's notices and reconcile are in `gateway-endpoints.ts`.
  */
 
-import type { Endpoint, PayloadRequest } from 'payload'
+import { createHash } from 'node:crypto'
+
+import type { Endpoint, Payload, PayloadRequest } from 'payload'
 import { z } from 'zod'
 
 import { sells } from '../gateway/index.js'
 import type { PaymentGateway } from '../gateway/index.js'
+import type { Quote } from '../index.js'
 import {
 	checkoutRequestSchema,
 	checkoutResponseSchema,
@@ -18,21 +21,80 @@ import {
 	refundResponseSchema,
 } from '../http.js'
 import { accountById } from './accounts.js'
+import type { Account } from './accounts.js'
 import { RESERVED_KEYS, bodyOf, fail, managedAccount } from './endpoint-support.js'
 import type { BillingEndpointInput } from './endpoint-support.js'
+import { APPEND_ATTEMPTS, busy } from './entries.js'
 import { gatewayEndpoints } from './gateway-endpoints.js'
 import { startGatewayCheckout } from './gateways.js'
 import { purchaseOffer } from './offers.js'
 import { createPayment, paymentByReference, paymentOperations } from './payments.js'
+import type { PaymentRecord } from './payments.js'
 import { allows } from './ports.js'
 import { quoteIn } from './rates.js'
+import { isTransientConflict, retryTransient } from './write-conflicts.js'
 
 /** @description The payment kind for money staff record by hand; it has no gateway. */
 const MANUAL = 'manual'
 
 const manualPaymentSchema = checkoutRequestSchema
 	.pick({ accountId: true, pack: true, currency: true })
-	.extend({ providerRef: z.string().min(1).max(200).optional() })
+	.extend({
+		providerRef: z.string().min(1).max(200).optional(),
+		key: z.string().min(1).max(200),
+	})
+
+/** @description The reference a manual payment's key names: 32 hex characters, like any reference. */
+const manualReference = (key: string) =>
+	createHash('sha256').update(`manual:${key}`).digest('hex').slice(0, 32)
+
+/** @description What recording a keyed manual payment came to. */
+type ManualRecording =
+	| { readonly payment: PaymentRecord; readonly replayed: boolean }
+	| 'KEY_CONFLICT'
+	| 'BILLING_BUSY'
+
+/**
+ * @description The manual payment a key names, recorded now unless it exists. A concurrent request
+ * with the same key loses the reference's unique index and finds the winner's payment; on MongoDB it
+ * may first meet the winner's uncommitted write as a write conflict, and tries again.
+ */
+async function manualPayment(
+	payload: Payload,
+	input: {
+		readonly account: Account
+		readonly quote: Quote
+		readonly quoteMinutes: number
+		readonly reference: string
+	},
+): Promise<ManualRecording> {
+	const replay = (payment: PaymentRecord): ManualRecording =>
+		payment.provider === MANUAL &&
+		payment.account === input.account.id &&
+		payment.pack === input.quote.pack &&
+		payment.currency === input.quote.currency
+			? { payment, replayed: true }
+			: 'KEY_CONFLICT'
+	for (let attempt = 0; attempt < APPEND_ATTEMPTS; attempt += 1) {
+		const existing = await paymentByReference(payload, input.reference)
+		if (existing !== undefined) {
+			return replay(existing)
+		}
+		try {
+			const payment = await createPayment(payload, { ...input, provider: MANUAL })
+			return { payment, replayed: false }
+		} catch (error) {
+			if (!isTransientConflict(error)) {
+				const raced = await paymentByReference(payload, input.reference)
+				if (raced === undefined) {
+					throw error
+				}
+				return replay(raced)
+			}
+		}
+	}
+	return 'BILLING_BUSY'
+}
 
 const refundRoute = z.object({ reference: z.string().min(1) })
 
@@ -153,7 +215,11 @@ async function recordManualPayment(input: BillingEndpointInput, request: Payload
 	}
 	const body = manualPaymentSchema.safeParse(await bodyOf(request))
 	if (!body.success) {
-		return fail(400, 'INVALID_REQUEST', 'An account and a credit pack are required.')
+		return fail(
+			400,
+			'INVALID_REQUEST',
+			'An account, a credit pack and an idempotency key are required.',
+		)
 	}
 	const account = await accountById(request.payload, body.data.accountId)
 	if (account === undefined) {
@@ -166,21 +232,34 @@ async function recordManualPayment(input: BillingEndpointInput, request: Payload
 	if (!quote.ok) {
 		return fail(400, quote.error.code, quote.error.message)
 	}
-	const payment = await createPayment(request.payload, {
+	const recorded = await manualPayment(request.payload, {
 		account,
 		quote: quote.value,
-		provider: MANUAL,
 		quoteMinutes: input.catalog.quoteMinutes,
+		reference: manualReference(body.data.key),
 	})
-	const confirmed = await paymentOperations(input.catalog).confirm(request.payload, {
-		reference: payment.reference,
-		provider: MANUAL,
-		providerRef: body.data.providerRef ?? `staff:${String(request.user?.id)}`,
-	})
+	if (recorded === 'KEY_CONFLICT') {
+		return fail(409, 'KEY_CONFLICT', 'This key already belongs to a different payment.')
+	}
+	if (recorded === 'BILLING_BUSY') {
+		return fail(503, busy.code, busy.message)
+	}
+	const { payment, replayed } = recorded
+	// Confirming grants once, so a replay also completes a first attempt that stopped before it,
+	// and a duplicate confirming at the same moment may simply run again after a write conflict.
+	const confirmed = await retryTransient(
+		async () =>
+			paymentOperations(input.catalog).confirm(request.payload, {
+				reference: payment.reference,
+				provider: MANUAL,
+				providerRef: body.data.providerRef ?? `staff:${String(request.user?.id)}`,
+			}),
+		APPEND_ATTEMPTS,
+	)
 	if (!confirmed.ok) {
 		return fail(503, confirmed.error.code, confirmed.error.message)
 	}
-	return Response.json({ reference: payment.reference, status: 'confirmed' })
+	return Response.json({ reference: payment.reference, status: 'confirmed', replayed })
 }
 
 /**

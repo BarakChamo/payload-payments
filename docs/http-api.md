@@ -187,11 +187,16 @@ and a repeat replays the first purchase.
 ### `POST <base>/payments`
 
 Staff record a payment taken outside the app, such as a bank transfer. Requires
-`access.payments`. `{ accountId, pack, currency?, providerRef? }`. The payment is recorded with
-provider `manual` and confirmed at once, granting the pack's credits.
+`access.payments`. `{ accountId, pack, key, currency?, providerRef? }`. The payment is recorded
+with provider `manual` and confirmed at once, granting the pack's credits.
 
-`200 { reference, status: 'confirmed' }`. `404 NO_BILLING_ACCOUNT` for an unknown account; `400`
-with a quote error code for an unknown pack or unsupported currency.
+`key` is an idempotency key, such as the transfer's own id. Sending the same payment again, or
+twice at once, answers the first payment with `replayed: true` and grants the pack once; a key
+already used for another account, pack or currency answers `409 KEY_CONFLICT`.
+
+`200 { reference, status: 'confirmed', replayed }`. `400 INVALID_REQUEST` without an account, pack
+or key; `404 NO_BILLING_ACCOUNT` for an unknown account; `400` with a quote error code for an
+unknown pack or unsupported currency.
 
 ### `POST <base>/payments/:reference/refund`
 
