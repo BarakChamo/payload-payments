@@ -124,6 +124,105 @@ describe('billingPlugin', () => {
 		)
 	})
 
+	it('should accept an override that only lays billing fields out in tabs, rows and collapsibles', async () => {
+		// Given: an override that moves every ledger field into a collapsible inside an unnamed tab,
+		// with the account in a row of its own
+		const [first, ...rest] = (await billingPlugin(options)(hostConfig())).collections?.find(
+			(collection) => collection.slug === 'billing-ledger',
+		)?.fields ?? []
+		if (first === undefined) {
+			throw new Error('The ledger has fields.')
+		}
+		const collections = {
+			ledger: {
+				overrides: (defaults: CollectionConfig): CollectionConfig => ({
+					...defaults,
+					fields: [
+						{ type: 'row', fields: [first] },
+						{
+							type: 'tabs',
+							tabs: [{ label: 'Entry', fields: [{ type: 'collapsible', label: 'All', fields: rest }] }],
+						},
+					],
+				}),
+			},
+		}
+		// When: the plugin is applied
+		const config = await billingPlugin({ ...options, collections })(hostConfig())
+		// Then: the laid-out ledger is installed
+		expect(config.collections?.map((collection) => collection.slug)).toContain('billing-ledger')
+	})
+
+	it('should refuse an override that moves a billing field into a named group', () => {
+		// Given: an override that nests the ledger key under a `meta` group, changing its data path
+		const collections = {
+			ledger: {
+				overrides: (defaults: CollectionConfig): CollectionConfig => {
+					const key = defaults.fields.find((field) => 'name' in field && field.name === 'key')
+					if (key === undefined) {
+						throw new Error('The ledger has a key.')
+					}
+					return {
+						...withoutField(defaults, 'key'),
+						fields: [...withoutField(defaults, 'key').fields, { name: 'meta', type: 'group', fields: [key] }],
+					}
+				},
+			},
+		}
+		// When / Then: the plugin refuses, naming the field
+		expect(() => billingPlugin({ ...options, collections })).toThrow(
+			'The ledger override dropped billing fields: key.',
+		)
+	})
+
+	it('should refuse an override that drops a unique constraint billing relies on', () => {
+		// Given: an override that makes payment references non-unique
+		const collections = {
+			payments: {
+				overrides: (defaults: CollectionConfig): CollectionConfig => ({
+					...defaults,
+					fields: defaults.fields.map((field) =>
+						'name' in field && field.name === 'reference' ? { ...field, unique: false } : field,
+					),
+				}),
+			},
+		}
+		// When / Then: the plugin refuses, naming the collection and the field
+		expect(() => billingPlugin({ ...options, collections })).toThrow(
+			'The payments override removed the unique constraint on: reference.',
+		)
+	})
+
+	it('should run billing’s hooks after the host’s, even when an override replaces them', async () => {
+		// Given: one override that replaces the ledger's hooks, and one that appends to the packs'
+		const hostHook = ({ data }: { data: Record<string, unknown> }) => data
+		let ledgerHooks: readonly unknown[] = []
+		let packHooks: readonly unknown[] = []
+		const collections = {
+			ledger: {
+				overrides: (defaults: CollectionConfig): CollectionConfig => {
+					ledgerHooks = defaults.hooks?.beforeChange ?? []
+					return { ...defaults, hooks: { beforeChange: [hostHook] } }
+				},
+			},
+			creditPacks: {
+				overrides: (defaults: CollectionConfig): CollectionConfig => {
+					packHooks = defaults.hooks?.beforeChange ?? []
+					const beforeChange = [...(defaults.hooks?.beforeChange ?? []), hostHook]
+					return { ...defaults, hooks: { ...defaults.hooks, beforeChange } }
+				},
+			},
+		}
+		// When: the plugin is applied
+		const config = await billingPlugin({ ...options, collections })(hostConfig())
+		// Then: each collection runs the host's hook first and billing's own last, once
+		const hooksOf = (slug: string) =>
+			config.collections?.find((collection) => collection.slug === slug)?.hooks?.beforeChange
+		expect(ledgerHooks).toHaveLength(1)
+		expect(hooksOf('billing-ledger')).toStrictEqual([hostHook, ...ledgerHooks])
+		expect(hooksOf('billing-credit-packs')).toStrictEqual([hostHook, ...packHooks])
+	})
+
 	it('should refuse an override that renames the collection', () => {
 		// Given: an override that changes the payments slug
 		const collections = {

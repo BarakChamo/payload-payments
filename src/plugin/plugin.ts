@@ -9,7 +9,7 @@
  */
 
 import { invariant } from '@tenets/invariant'
-import type { CollectionConfig, CollectionSlug, Config, Plugin } from 'payload'
+import type { CollectionConfig, CollectionSlug, Config, Field, Plugin } from 'payload'
 
 import type { BillingCatalog } from '../catalog.js'
 import type { PaymentGateway } from '../gateway/index.js'
@@ -83,14 +83,51 @@ export interface BillingPluginOptions {
 	readonly disabled?: boolean | undefined
 }
 
-/** @description The named fields of a collection, top level. */
-const fieldNames = (collection: CollectionConfig) =>
-	collection.fields.flatMap((field) => ('name' in field ? [field.name] : []))
+/** @description The fields a layout field only arranges: rows, collapsibles and unnamed tabs. */
+function laidOut(field: Field): readonly Field[] | undefined {
+	if (field.type === 'row' || field.type === 'collapsible') {
+		return field.fields
+	}
+	if (field.type === 'tabs') {
+		return field.tabs.flatMap((tab) => ('name' in tab && tab.name ? [] : tab.fields))
+	}
+	return undefined
+}
 
 /**
- * @description A billing collection after the host's override.
+ * @description A collection's fields at the top of its data, by name, looking through layout
+ * fields. A field inside a named group or tab sits under that name, so it is not among them.
+ */
+function dataFields(fields: readonly Field[]): ReadonlyMap<string, Field> {
+	return new Map(
+		fields.flatMap((field): [string, Field][] => {
+			const children = laidOut(field)
+			if (children !== undefined) {
+				return [...dataFields(children)]
+			}
+			return 'name' in field && field.type !== 'ui' ? [[field.name, field]] : []
+		}),
+	)
+}
+
+const isUnique = (field: Field | undefined) =>
+	field !== undefined && 'unique' in field && field.unique === true
+
+/** @description Hook kinds billing's collections use; each is re-applied after an override. */
+const BILLING_HOOKS = ['beforeValidate', 'beforeChange'] as const
+
+/** @description The host's hooks of one kind, then billing's, each once. */
+const billingLast = <H>(host: readonly H[] | undefined, billing: readonly H[]): H[] => [
+	...(host ?? []).filter((hook) => !billing.includes(hook)),
+	...billing,
+]
+
+/**
+ * @description A billing collection after the host's override. Billing's hooks run after the
+ * host's whatever the override did with them, so what is stored is what billing checked.
  *
- * @throws { InvariantError } When the override changes the slug or drops a billing field.
+ * @throws { InvariantError } When the override changes the slug, drops a billing field (moving it
+ * into a named group or tab counts), or removes a unique constraint billing relies on.
  */
 function overridden(
 	name: BillingCollection,
@@ -102,13 +139,37 @@ function overridden(
 		collection.slug === defaults.slug,
 		`The ${name} override changed its slug; set collections.${name}.slug instead.`,
 	)
-	const kept = new Set(fieldNames(collection))
-	const dropped = fieldNames(defaults).filter((field) => !kept.has(field))
+	const billing = dataFields(defaults.fields)
+	const kept = dataFields(collection.fields)
+	const dropped = [...billing.keys()].filter((field) => !kept.has(field))
 	invariant(
 		dropped.length === 0,
 		`The ${name} override dropped billing fields: ${dropped.join(', ')}.`,
 	)
-	return collection
+	const loosened = [...billing]
+		.filter(([field, config]) => isUnique(config) && !isUnique(kept.get(field)))
+		.map(([field]) => field)
+	invariant(
+		loosened.length === 0,
+		`The ${name} override removed the unique constraint on: ${loosened.join(', ')}.`,
+	)
+	const hooks = defaults.hooks ?? {}
+	invariant(
+		Object.keys(hooks).every((kind) => (BILLING_HOOKS as readonly string[]).includes(kind)),
+		`Billing's ${name} collection uses a hook kind the override check does not re-apply.`,
+	)
+	return {
+		...collection,
+		hooks: {
+			...collection.hooks,
+			...(hooks.beforeValidate === undefined
+				? {}
+				: { beforeValidate: billingLast(collection.hooks?.beforeValidate, hooks.beforeValidate) }),
+			...(hooks.beforeChange === undefined
+				? {}
+				: { beforeChange: billingLast(collection.hooks?.beforeChange, hooks.beforeChange) }),
+		},
+	}
 }
 
 /** @description The installed slug of each billing collection. */

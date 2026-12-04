@@ -32,6 +32,13 @@
 - Ledger rows require their `sequence` and `revision`, so a row that missed billing's hook is
   refused instead of stored at no position. This is a schema change: on Postgres and SQLite, run
   your migrations to make both columns `NOT NULL`. Every row billing writes already has them.
+- Collection overrides:
+  - Laying billing's fields out in rows, collapsibles or unnamed tabs no longer fails as "dropped
+    billing fields".
+  - An override that removes a unique constraint billing relies on is refused.
+  - Billing's `beforeValidate` and `beforeChange` hooks are re-applied after the host's, so an
+    override that replaces `hooks` can no longer remove the staff checks or the pack checks. A host
+    hook on these collections now runs before billing's instead of after.
 
 ## 0.1.2 (2026-12-04)
 

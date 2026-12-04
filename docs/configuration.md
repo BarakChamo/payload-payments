@@ -45,7 +45,8 @@ The plugin throws an `InvariantError` at config build when:
 - two payment gateways share a provider name, or one is named `manual` (reserved for payments staff
   record by hand);
 - a seed pack is invalid, repeats a key, or uses a key a code-owned pack holds;
-- a collection override changes the slug or drops a billing field.
+- a collection override changes the slug, drops a billing field (or moves it into a named group
+  or tab), or removes a unique constraint billing relies on.
 
 ## The catalog
 
@@ -171,10 +172,12 @@ billingPlugin({
 })
 ```
 
-An override receives billing's collection config and returns yours. Keep billing's fields and
-slug, and compose with `defaults.hooks` rather than replacing them; dropping a field or changing the
-slug throws at config build. Billing code reads the installed slugs, so renamed collections work
-everywhere. `DEFAULT_SLUGS` exports the defaults.
+An override receives billing's collection config and returns yours. Keep billing's fields, their
+unique constraints and the slug; anything else throws at config build. You may lay billing's fields
+out in rows, collapsibles and unnamed tabs, add fields, and add hooks. Billing's own
+`beforeValidate` and `beforeChange` hooks are re-applied after yours whatever the override does
+with `hooks`, so what is stored is what billing checked. Billing code reads the installed slugs, so
+renamed collections work everywhere. `DEFAULT_SLUGS` exports the defaults.
 
 Billing's own code states `overrideAccess` on every Local API call. Through the admin UI and the
 REST API, the collections follow `access`:
