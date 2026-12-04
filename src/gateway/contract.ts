@@ -108,6 +108,12 @@ export interface RefundRequest {
 	readonly providerRef: string
 	/** @description In the payment's currency's minor units. */
 	readonly amount: number
+	/**
+	 * @description What billing had already refunded of the payment before this request, in the same
+	 * units. A provider that charged more than billing quoted, such as tax added on top, converts
+	 * from it so partial refunds add up to the whole charge.
+	 */
+	readonly refunded: number
 	readonly currency: string
 	/** @description Stable per refund request, for the provider's idempotency. */
 	readonly idempotencyKey: string
