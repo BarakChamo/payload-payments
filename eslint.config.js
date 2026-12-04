@@ -16,6 +16,25 @@ export default tseslint.config(
 		},
 	},
 	{
+		// Payment gateways are written with no Payload or provider SDK code, so a gateway package
+		// depends only on the gateway contract and the billing model (docs/gateways.md).
+		files: ['src/gateway/**'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{ group: ['payload', 'payload/*', '@payloadcms/*', 'stripe'], message: 'Gateways are Payload-free.' },
+						{
+							group: ['../plugin/*', '../stripe/*', '../../plugin/*', '../../stripe/*'],
+							message: 'Gateways depend only on the gateway contract and the billing model.',
+						},
+					],
+				},
+			],
+		},
+	},
+	{
 		files: ['scripts/**', '**/*.test.ts'],
 		rules: { 'no-console': 'off' },
 	},
