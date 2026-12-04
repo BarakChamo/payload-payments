@@ -141,6 +141,11 @@ checkout, portal and plan-change requests must carry an `Origin` header whose ho
 `https:`. Plain `http:` is accepted only for `localhost` and `*.localhost`. The checkout returns the
 buyer to that origin.
 
+Staff and service routes (debits, releases, manual payments and refunds) apply the same check to a
+request that carries cookies and no `Authorization` header: that is what a browser sends on its
+own, and what a cross-site form or script would send with a signed-in staff member's session.
+Services that authenticate by header, such as an API key, are not affected.
+
 ## Collections
 
 | Name           | Default slug            | Holds                                                                    |

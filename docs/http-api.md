@@ -14,7 +14,7 @@ Routes authenticate in one of these ways:
 | **Public**    | No authentication.                                                                                                              |
 | **Session**   | The caller signed in through Payload (`req.user`). `GET <base>/accounts` reads the caller through `BillingAccounts.session` instead. |
 | **Manager**   | A session whose user `canManage` the account named in the body, from a browser on one of the plugin's `hosts` (the `Origin` header). |
-| **Capability**| A request that passes one of the `BillingAccess` rules, such as `usage` for the service account or `payments` for staff.       |
+| **Capability**| A request that passes one of the `BillingAccess` rules, such as `usage` for the service account or `payments` for staff. A request that carries cookies and no `Authorization` header must also come from one of the `hosts`, or it is refused with `400 INVALID_REQUEST`. |
 | **Signed**    | Verified by the provider's gateway or the reconcile secret.                                                                     |
 
 Errors have one shape:

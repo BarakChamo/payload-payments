@@ -13,10 +13,10 @@ import { accountReads } from './account-reads.js'
 import { membershipIn, resolvePayer } from './accounts.js'
 import type { Account } from './accounts.js'
 import { commerceEndpoints } from './commerce-endpoints.js'
-import { RESERVED_KEYS, bodyOf, fail, signedIn } from './endpoint-support.js'
+import { RESERVED_KEYS, bodyOf, fail, privilegedRefusal, signedIn } from './endpoint-support.js'
 import type { BillingEndpointInput } from './endpoint-support.js'
 import { debit } from './ledger.js'
-import { accountsOf, allows } from './ports.js'
+import { accountsOf } from './ports.js'
 import { expired, ledgerEntry, outcomeKey, releaseReservation } from './reservations.js'
 import { subscriptionEndpoints } from './subscription-endpoints.js'
 import { subscriptionOf } from './subscription-records.js'
@@ -88,8 +88,14 @@ function routes(input: BillingEndpointInput): Endpoint[] {
 		...subscriptionEndpoints(input),
 		{
 			handler: async (request) => {
-				if (!(await allows(input.access.usage, request))) {
-					return fail(403, 'FORBIDDEN', 'Only the service account records usage.')
+				const refused = await privilegedRefusal(
+					input,
+					request,
+					input.access.usage,
+					'Only the service account records usage.',
+				)
+				if (refused !== undefined) {
+					return refused
 				}
 				const body = debitSchema.safeParse(await bodyOf(request))
 				if (!body.success) {
@@ -186,8 +192,14 @@ function routes(input: BillingEndpointInput): Endpoint[] {
 			method: 'post',
 			path: '/release',
 			handler: async (request) => {
-				if (!(await allows(input.access.usage, request))) {
-					return fail(403, 'FORBIDDEN', 'Service key required.')
+				const refused = await privilegedRefusal(
+					input,
+					request,
+					input.access.usage,
+					'Service key required.',
+				)
+				if (refused !== undefined) {
+					return refused
 				}
 				const body = z
 					.object({ reservation: z.string().startsWith('hold:') })

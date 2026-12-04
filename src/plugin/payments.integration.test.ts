@@ -2,7 +2,8 @@
  * @description Proves credit-pack payments through a provider other than Stripe against a real
  * in-memory Payload: an explicit price point in a further currency, conversion at a published rate,
  * confirmation granting once, a mismatched charge granting nothing, and payments staff record by
- * hand granting once per key however often, or however concurrently, they are sent.
+ * hand granting once per key however often, or however concurrently, they are sent, and staff and
+ * service routes refusing a request a browser sent with its cookies from outside the app.
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -165,5 +166,58 @@ describe('payments staff record by hand', () => {
 				},
 			},
 		})
+	})
+})
+
+describe('staff and service routes', () => {
+	const elsewhere = 'https://attacker.example'
+	const session = { cookie: 'payload-token=session' }
+
+	it('should refuse a cookie-carrying request from outside the app, and grant nothing', async () => {
+		// Given: a person, and requests carrying a staff or service session's cookies from another site
+		const buyer = await harness.person('forged')
+		// When: a payment is recorded and a debit made from that site
+		const recorded = await harness.call('/billing/payments', {
+			headers: { ...harness.staff.headers, ...session, origin: elsewhere },
+			body: { accountId: buyer.account, pack: 'coins', key: 'cross-site' },
+		})
+		const debited = await harness.call('/billing/debit', {
+			headers: { ...harness.service.headers, ...session, origin: elsewhere },
+			body: { userId: buyer.userId, credits: 1, label: 'Episode', key: 'cross-site' },
+		})
+		// Then: both are refused, and the account holds nothing
+		for (const answer of [recorded, debited]) {
+			expect(answer).toMatchObject({
+				status: 400,
+				body: {
+					error: { code: 'INVALID_REQUEST', message: 'Send this request from the application.' },
+				},
+			})
+		}
+		const balance = await balanceOf(harness.payload, catalog, buyer.account)
+		expect(balance.purchased).toBe(0)
+	})
+
+	it('should accept a cookie-carrying request from the app, and one that authenticates by header', async () => {
+		// Given: a person
+		const buyer = await harness.person('trusted')
+		// When: staff record a payment from the app, and again by header from another site
+		const fromApp = await harness.call('/billing/payments', {
+			headers: { ...harness.staff.headers, ...session, origin },
+			body: { accountId: buyer.account, pack: 'coins', key: 'from-app' },
+		})
+		const byHeader = await harness.call('/billing/payments', {
+			headers: {
+				...harness.staff.headers,
+				...session,
+				origin: elsewhere,
+				authorization: 'users API-Key staff-key',
+			},
+			body: { accountId: buyer.account, pack: 'coins', key: 'by-header' },
+		})
+		// Then: both are recorded
+		expect([fromApp.status, byHeader.status]).toStrictEqual([200, 200])
+		const balance = await balanceOf(harness.payload, catalog, buyer.account)
+		expect(balance.purchased).toBe(240)
 	})
 })

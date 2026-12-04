@@ -22,7 +22,7 @@ import {
 } from '../http.js'
 import { accountById } from './accounts.js'
 import type { Account } from './accounts.js'
-import { RESERVED_KEYS, bodyOf, fail, managedAccount } from './endpoint-support.js'
+import { RESERVED_KEYS, bodyOf, fail, managedAccount, privilegedRefusal } from './endpoint-support.js'
 import type { BillingEndpointInput } from './endpoint-support.js'
 import { APPEND_ATTEMPTS, busy } from './entries.js'
 import { gatewayEndpoints } from './gateway-endpoints.js'
@@ -30,7 +30,6 @@ import { startGatewayCheckout } from './gateways.js'
 import { purchaseOffer } from './offers.js'
 import { createPayment, paymentByReference, paymentOperations } from './payments.js'
 import type { PaymentRecord } from './payments.js'
-import { allows } from './ports.js'
 import { quoteIn } from './rates.js'
 import { isTransientConflict, retryTransient } from './write-conflicts.js'
 
@@ -210,8 +209,9 @@ async function buyOffer(input: BillingEndpointInput, request: PayloadRequest) {
 
 /** @description Staff record a payment taken outside the app; its credits are granted at once. */
 async function recordManualPayment(input: BillingEndpointInput, request: PayloadRequest) {
-	if (!(await allows(input.access.payments, request))) {
-		return fail(403, 'FORBIDDEN', 'Only staff record payments.')
+	const refused = await privilegedRefusal(input, request, input.access.payments, 'Only staff record payments.')
+	if (refused !== undefined) {
+		return refused
 	}
 	const body = manualPaymentSchema.safeParse(await bodyOf(request))
 	if (!body.success) {
@@ -268,8 +268,9 @@ async function recordManualPayment(input: BillingEndpointInput, request: Payload
  * at once.
  */
 async function refund(input: BillingEndpointInput, request: PayloadRequest) {
-	if (!(await allows(input.access.payments, request))) {
-		return fail(403, 'FORBIDDEN', 'Only staff refund payments.')
+	const refused = await privilegedRefusal(input, request, input.access.payments, 'Only staff refund payments.')
+	if (refused !== undefined) {
+		return refused
 	}
 	// No body asks to refund everything not yet refunded.
 	const body = refundRequestSchema.safeParse((await bodyOf(request)) ?? {})

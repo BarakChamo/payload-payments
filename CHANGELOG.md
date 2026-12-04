@@ -8,6 +8,11 @@
   same key answers the first payment with `replayed: true` instead of granting the pack again, so a
   double-click or a client retry no longer pays out twice; a key used for another account, pack or
   currency answers `409 KEY_CONFLICT`.
+- Staff and service routes (`/debit`, `/release`, `/payments`, `/payments/:reference/refund`)
+  refuse a request that carries cookies and no `Authorization` header unless its `Origin` is one of
+  the `hosts`, as the routes for signed-in buyers already did. A cross-site form or script can no
+  longer act on a signed-in staff member's session. Callers that authenticate by header are
+  unaffected.
 
 ### Fixed
 

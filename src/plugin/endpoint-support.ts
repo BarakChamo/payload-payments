@@ -10,7 +10,8 @@ import type { PayloadRequest } from 'payload'
 import type { PaymentGateway } from '../gateway/index.js'
 import type { BillingCatalog } from '../index.js'
 import { canManage, membershipsOf } from './accounts.js'
-import type { BillingAccess } from './ports.js'
+import { allows } from './ports.js'
+import type { BillingAccess, BillingRule } from './ports.js'
 import type { RateSource } from './rates.js'
 import type { SubscriptionProvider } from './subscription-provider.js'
 
@@ -77,6 +78,31 @@ export function allowedOrigin(origin: string | null, hosts: readonly string[]): 
 	const loopback = hostname === 'localhost' || hostname.endsWith('.localhost')
 	const secure = protocol === 'https:' || (protocol === 'http:' && loopback)
 	return allowed && secure ? `${protocol}//${host}` : undefined
+}
+
+/**
+ * @description Refuses a staff or service request its rule does not allow, or one a browser sent on
+ * its own: cookies and no `Authorization` header, from an origin outside the hosts. Only a session
+ * cookie rides along on a cross-site form or script; a caller that authenticates by header, or sends
+ * no cookies, is not a browser acting on someone's session.
+ *
+ * @returns The refusal to answer with, or `undefined` to go on.
+ */
+export async function privilegedRefusal(
+	input: BillingEndpointInput,
+	request: PayloadRequest,
+	rule: BillingRule,
+	forbidden: string,
+): Promise<Response | undefined> {
+	if (!(await allows(rule, request))) {
+		return fail(403, 'FORBIDDEN', forbidden)
+	}
+	const { headers } = request
+	const ambient = headers.has('cookie') && !headers.has('authorization')
+	if (ambient && allowedOrigin(headers.get('origin'), input.hosts) === undefined) {
+		return fail(400, 'INVALID_REQUEST', 'Send this request from the application.')
+	}
+	return undefined
 }
 
 /** @description The account a signed-in manager is acting for, or the response refusing them. */
