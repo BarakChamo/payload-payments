@@ -11,6 +11,10 @@
   `createAccountAccess(catalog).grant` with `req`) that lost a race committed on its own after
   Payload had rolled back the host's transaction, so a reservation could be captured while the
   work it paid for was discarded. It now fails, for the transaction's owner to retry.
+- A staff adjustment stored every field of the request, so a removal of one credit that also
+  carried `lots` issued those lots, and an adjustment could set `draws`, `payment`, `debt`,
+  `offer` or its own `sequence`. An adjustment now stores only the account, credits, credit type,
+  expiry, reason, note and key staff entered, with the lots or draws billing derives from them.
 
 ## 0.1.2 (2026-12-04)
 

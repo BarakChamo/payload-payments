@@ -3,6 +3,9 @@
  * chosen credit type (expiring as the type declares unless staff set a date); a negative one
  * removes credits from the account's lots in spend order and is refused when the account holds
  * fewer. Both take the account's next sequence, so they fold in order with the runtime's rows.
+ * The stored row holds only what staff may set and what this module derives: any other field in
+ * the request (lots, draws, a payment, a sequence) is dropped, so staff cannot write what the fold
+ * trusts.
  */
 
 import { APIError } from 'payload'
@@ -12,15 +15,19 @@ import { z } from 'zod'
 import { drawFrom, issueLots, roundCredits, spendableLots } from '../index.js'
 import type { BillingCatalog } from '../index.js'
 import { stateOf } from './entries.js'
+import { accountRef } from './ports.js'
 import { relationId } from './rows.js'
 
+/** @description The fields staff may set on an adjustment; the parse drops every other one. */
 const staffInput = z.object({
 	account: relationId,
+	key: z.string().optional(),
 	kind: z.literal('adjustment').default('adjustment'),
 	credits: z.number().refine((credits) => credits !== 0),
 	creditType: z.string().nullish(),
 	expiresAt: z.coerce.date().nullish(),
 	reason: z.string().nullish(),
+	note: z.string().nullish(),
 })
 
 /** @description Completes a staff adjustment before it is stored; throws a 400 the admin UI shows. */
@@ -44,8 +51,14 @@ export async function prepareStaffEntry(
 	const now = new Date()
 	const state = await stateOf(req.payload, catalog, account, req)
 	const sequence = state.sequence + 1
+	const { key, creditType, expiresAt, note } = input.data
 	const base = {
-		...data,
+		account: accountRef(req.payload, account),
+		credits,
+		...(key === undefined ? {} : { key }),
+		...(creditType == null ? {} : { creditType }),
+		...(expiresAt == null ? {} : { expiresAt }),
+		...(note == null ? {} : { note }),
 		kind: 'adjustment',
 		reason: input.data.reason ?? 'adjustment',
 		sequence,
@@ -54,8 +67,8 @@ export async function prepareStaffEntry(
 	}
 	if (credits > 0) {
 		const [lot] = issueLots(catalog, { [type]: credits }, now)
-		const expiresAt = input.data.expiresAt ?? lot?.expiresAt
-		return { ...base, lots: [{ type, credits, ...(expiresAt ? { expiresAt } : {}) }] }
+		const lotExpiry = expiresAt ?? lot?.expiresAt
+		return { ...base, lots: [{ type, credits, ...(lotExpiry ? { expiresAt: lotExpiry } : {}) }] }
 	}
 	const removal = drawFrom(catalog, spendableLots(catalog, state, now), -credits)
 	if (removal.short > 0) {
