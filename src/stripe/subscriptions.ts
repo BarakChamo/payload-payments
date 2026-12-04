@@ -15,6 +15,7 @@ import type { Account, SubscriptionProvider, SubscriptionStatus } from '../plugi
 import { meterEventName, overageLookupKey, planLookupKey } from './catalog.js'
 import { PROVIDER } from './customers.js'
 import { planOfProduct } from './invoices.js'
+import { checkoutTax } from './tax.js'
 
 /** @description The current price id for a lookup key the catalog sync created. */
 export type PriceOf = (lookupKey: string) => Promise<string>
@@ -125,13 +126,15 @@ export interface StripeSubscriptionInput {
 	readonly stripe: Stripe
 	readonly priceOf: PriceOf
 	readonly customerOf: (payload: Payload, account: Account) => Promise<string>
+	/** @description Whether Checkout has Stripe Tax add tax on top of the plan's price. */
+	readonly automaticTax?: boolean | undefined
 }
 
 /** @description Stripe's subscription provider, less plan changes and its webhook. */
 export function stripeSubscriptions(
 	input: StripeSubscriptionInput,
 ): Pick<SubscriptionProvider, 'name' | 'startCheckout' | 'openPortal' | 'reportUsage'> {
-	const { catalog, stripe, priceOf, customerOf } = input
+	const { catalog, stripe, priceOf, customerOf, automaticTax = false } = input
 	const overageMeters = Object.keys(catalog.meters).filter(
 		(meter) => catalog.meters[meter]?.overage !== undefined,
 	)
@@ -152,6 +155,7 @@ export function stripeSubscriptions(
 					billingPlan: plan,
 				}
 				const session = await stripe.checkout.sessions.create({
+					...checkoutTax(automaticTax),
 					mode: 'subscription',
 					customer: await customerOf(payload, account),
 					line_items: [{ price: planPrice, quantity: 1 }, ...overage],

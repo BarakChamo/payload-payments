@@ -82,6 +82,23 @@ describe('Stripe payments.startCheckout', () => {
 		})
 		expect(session['automatic_tax[enabled]']).toBeUndefined()
 	})
+
+	it('should have Stripe Tax add tax on top and keep the address it collects, when asked', async () => {
+		// Given: Stripe's Checkout, and a gateway built with automatic tax
+		serve({
+			'POST /v1/checkout/sessions': () => ({ id: 'cs_tax', url: 'https://checkout.stripe.com/c/pay/cs_tax' }),
+		})
+		const gateway = stripeBilling(catalog, { ...settings, automaticTax: true }, fake).payments
+		// When: billing opens a pack checkout
+		await gateway.startCheckout(packCheckout)
+		// Then: Checkout calculates tax on the tax-exclusive quote and saves the buyer's address to
+		// the customer
+		expect(lastPosted()).toMatchObject({
+			'line_items[0][price_data][tax_behavior]': 'exclusive',
+			'automatic_tax[enabled]': 'true',
+			'customer_update[address]': 'auto',
+		})
+	})
 })
 
 describe('Stripe payments.readNotice', () => {

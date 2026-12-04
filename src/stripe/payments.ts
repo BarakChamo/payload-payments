@@ -16,11 +16,14 @@ import { z } from 'zod'
 import { defineGateway, gatewayError } from '../gateway/index.js'
 import type { GatewayError, NoticeHint, PaymentGateway, PaymentOutcome } from '../gateway/index.js'
 import { PROVIDER } from './customers.js'
+import { checkoutTax } from './tax.js'
 
 /** @description What the Stripe gateway is built from. */
 export interface StripeGatewayInput {
 	readonly stripe: Stripe
 	readonly webhookSecret: string
+	/** @description Whether Checkout has Stripe Tax add tax on top of the quote. */
+	readonly automaticTax?: boolean | undefined
 }
 
 const paymentEvents = new Set([
@@ -209,6 +212,7 @@ export function stripePaymentGateway(input: StripeGatewayInput): PaymentGateway 
 			const customerRef =
 				request.customer.reference ?? (await newCustomer(stripe, request.customer))
 			const session = await stripe.checkout.sessions.create({
+				...checkoutTax(input.automaticTax ?? false),
 				cancel_url: request.returnUrl,
 				customer: customerRef,
 				...(request.expiresAt === undefined
