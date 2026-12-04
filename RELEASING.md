@@ -27,12 +27,12 @@
 
 ## One-time setup
 
-Done for `payload-payments`; kept for reference. Releases use
-[npm trusted publishing](https://docs.npmjs.com/trusted-publishers), so no npm token is kept.
-npm only lets a trusted
-publisher be added to a package that already exists, and refuses tokens that bypass two-factor
-authentication, so 0.1.0 was published by hand (`npm publish --access public --provenance=false`
-from the tag; `publishConfig` asks for provenance, which only CI can sign). Then:
+Done for `payload-payments`; kept for reference. Releases use [npm trusted
+publishing](https://docs.npmjs.com/trusted-publishers), so no npm token is kept. npm only lets a
+trusted publisher be added to a package that already exists, and refuses tokens that bypass
+two-factor authentication, so 0.1.0 was published by hand (`npm publish --access public
+--provenance=false` from the tag; `publishConfig` asks for provenance, which only CI can sign).
+Then:
 
 ```bash
 npm trust github payload-payments --file release.yml --repo BarakChamo/payload-payments --allow-publish --allow-stage-publish
