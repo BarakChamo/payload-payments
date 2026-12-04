@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- An offer purchase that lost its ledger position to a concurrent write (a debit, or another
+  purchase on the same account) granted the plan access without charging for it, on every
+  database. It now retries at the next position and charges once.
+- A billing write inside the host's transaction (`captureReservation`, or
+  `createAccountAccess(catalog).grant` with `req`) that lost a race committed on its own after
+  Payload had rolled back the host's transaction, so a reservation could be captured while the
+  work it paid for was discarded. It now fails, for the transaction's owner to retry.
+- A staff adjustment stored every field of the request, so a removal of one credit that also
+  carried `lots` issued those lots, and an adjustment could set `draws`, `payment`, `debt`,
+  `offer` or its own `sequence`. An adjustment now stores only the account, credits, credit type,
+  expiry, reason, note and key staff entered, with the lots or draws billing derives from them.
+- Stripe: a card-network inquiry that closed in the merchant's favour (`warning_closed`), or a
+  dispute that was `prevented`, left the payment's credits frozen for good, because only `won` and
+  `lost` counted as closed. Both now release the credits like a won dispute, and every Stripe
+  dispute status maps to a dispute state.
+- Stripe: a subscription event was recorded for the account named in the subscription's
+  `billingAccount` metadata before its customer was checked. Databases that share one Stripe
+  account receive each other's events, and account ids repeat across them, so one database could
+  record another's subscription, and its plan, for an unrelated account. Subscriptions are now
+  matched only through the customer billing created for the account; one for a customer this
+  database did not create is ignored, as documented.
+
 ## 0.1.2 (2026-12-04)
 
 ### Fixed

@@ -1,8 +1,8 @@
 /**
  * @description Stripe as billing's subscription provider, on the plugin's test host with a fake
  * Stripe transport (the emulator has no subscriptions): subscription Checkout parameters and the
- * account's new customer, subscription and schedule events recorded through the signed webhook, and
- * paid invoices recorded as paid periods once across failures and replays.
+ * account's new customer, subscription and schedule events recorded through the signed webhook for
+ * the account of the subscription's customer (never the account its metadata names), and paid invoices recorded as paid periods once across failures and replays.
  */
 
 import type { Payload } from 'payload'
@@ -146,6 +146,59 @@ describe('Stripe subscription events', () => {
 			status: 'active',
 			scheduledChange: { plan: 'pro', at: new Date(renewal * 1000) },
 		})
+	})
+
+	it("should ignore another database's subscription whose metadata names an account here", async () => {
+		// Given: an account here, and a subscription another database sharing the Stripe account
+		// created for its own customer, tagged with an account id that also exists here
+		const local = await newAccount(payload, 'Hopper')
+		const now = Math.floor(Date.now() / 1000)
+		const subscription = {
+			...subscriptionJson({
+				id: 'sub_elsewhere',
+				customer: 'cus_elsewhere',
+				plan: 'studio',
+				interval: 'month',
+				start: now,
+				end: now + 30 * DAY,
+			}),
+			metadata: { billingAccount: local.id, billingCatalog: catalog.id },
+		}
+		serve({ 'GET /v1/subscriptions/sub_elsewhere': () => subscription })
+		// When: Stripe reports it to this database's webhook
+		const status = await deliver(payload, 'customer.subscription.created', subscription)
+		// Then: it is acknowledged and not recorded, and the account here stays on the free plan
+		expect(status).toBe(200)
+		await expect(subscriptionByReference(payload, 'stripe', 'sub_elsewhere')).resolves.toBe(
+			undefined,
+		)
+		const balance = await balanceOf(payload, catalog, local.id)
+		expect(balance.plan.plan).toBe('free')
+	})
+
+	it("should record a subscription for its customer's account, whatever its metadata names", async () => {
+		// Given: a customer's subscription whose metadata names another account
+		const owner = await customerAccount(payload, 'Lovelace', 'cus_lovelace')
+		const other = await newAccount(payload, 'Babbage')
+		const now = Math.floor(Date.now() / 1000)
+		const subscription = {
+			...subscriptionJson({
+				id: 'sub_lovelace',
+				customer: 'cus_lovelace',
+				plan: 'pro',
+				interval: 'month',
+				start: now,
+				end: now + 30 * DAY,
+			}),
+			metadata: { billingAccount: other.id, billingCatalog: catalog.id },
+		}
+		serve({ 'GET /v1/subscriptions/sub_lovelace': () => subscription })
+		// When: Stripe reports it
+		await deliver(payload, 'customer.subscription.created', subscription)
+		// Then: billing records it for the customer's account
+		await expect(subscriptionByReference(payload, 'stripe', 'sub_lovelace')).resolves.toMatchObject(
+			{ account: owner.id, plan: 'pro' },
+		)
 	})
 })
 

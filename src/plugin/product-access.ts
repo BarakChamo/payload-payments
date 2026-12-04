@@ -11,6 +11,7 @@ import { z } from 'zod'
 import type { BillingCatalog } from '../index.js'
 import { accountEntitlements } from './access-grants.js'
 import { accountById, resolvePayer } from './accounts.js'
+import { transactionOf } from './entries.js'
 import { debit } from './ledger.js'
 import { accountRef, accountsOf, slugsOf } from './ports.js'
 import { productCommerce } from './product-commerce.js'
@@ -143,6 +144,7 @@ export function createAccountAccess<
 			if (prior) {
 				return replay(prior)
 			}
+			const enclosed = transactionOf(req)
 			try {
 				await writesOf(payload).create({
 					collection: slugsOf(payload).accessGrants,
@@ -157,7 +159,7 @@ export function createAccountAccess<
 				return ok('issued' as const)
 			} catch (error) {
 				// An enclosing transaction owns its retry on a uniqueness conflict.
-				if (req?.transactionID !== undefined) {
+				if (enclosed) {
 					throw error
 				}
 				const concurrent = await existing()

@@ -1,7 +1,10 @@
 /**
  * @description Stripe's credit-pack gateway meets the payment gateway contract, against a fake
- * Stripe transport standing in for recorded answers.
+ * Stripe transport standing in for recorded answers, and reads every Stripe dispute status as the
+ * dispute state billing applies.
  */
+
+import { describe, expect, it } from 'vitest'
 
 import { describeGatewayContract } from '../gateway/testing/index.js'
 import { stripeBilling } from './index.js'
@@ -57,4 +60,36 @@ describeGatewayContract('Stripe', () => {
 			unrelated: () => signedEvent('customer.created', { id: 'cus_other', object: 'customer' }),
 		},
 	}
+})
+
+describe('Stripe payments.readNotice', () => {
+	const gateway = stripeBilling(catalog, settings, fake).payments
+	const dispute = (status: string) => ({
+		id: 'dp_status',
+		object: 'dispute',
+		payment_intent: 'pi_disputed',
+		amount: 500,
+		status,
+	})
+
+	it.each([
+		['charge.dispute.created', 'needs_response', 'opened'],
+		['charge.dispute.created', 'warning_needs_response', 'opened'],
+		['charge.dispute.closed', 'won', 'won'],
+		['charge.dispute.closed', 'warning_closed', 'won'],
+		['charge.dispute.closed', 'prevented', 'won'],
+		['charge.dispute.closed', 'lost', 'lost'],
+		['charge.dispute.closed', 'a_future_status', null],
+	])('should read a %s event with status %s as %s', async (type, status, state) => {
+		// Given: a signed dispute event in the status Stripe reports
+		const notice = signedEvent(type, dispute(status))
+		// When: the gateway reads it
+		const read = await gateway.readNotice(notice)
+		// Then: billing applies the matching dispute state; an inquiry closed in the merchant's
+		// favour releases the payment like a won dispute, and an unknown status changes nothing
+		expect(read).toStrictEqual({
+			ok: true,
+			value: { kind: 'dispute', providerRef: 'pi_disputed', disputeRef: 'dp_status', state },
+		})
+	})
 })

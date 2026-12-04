@@ -2,7 +2,7 @@
  * @description Stripe as a credit-pack gateway on the plugin's test host, with signed events
  * delivered to billing's notice route and a fake Stripe transport answering lookups: a refund is
  * keyed by the refund (its created and updated events apply once), a lost dispute charges back into
- * debt, a completed Checkout session confirms its payment through a lookup in the quoted currency
+ * debt, an inquiry closed in the merchant's favour releases the credits it froze, a completed Checkout session confirms its payment through a lookup in the quoted currency
  * (also when Adaptive Pricing showed the shopper another one), an expired one fails it, and an
  * unsigned event is refused. The Stripe emulator has no refunds or disputes, so events are built
  * here and signed with the webhook secret.
@@ -155,6 +155,26 @@ describe('Stripe reversal webhooks', () => {
 		await expect(paymentByReference(payload, reference)).resolves.toMatchObject({
 			dispute: 'lost',
 			refunded: 1000,
+		})
+	})
+
+	it('should release credits an inquiry froze when it closes in the merchant\'s favour', async () => {
+		// Given: a Stripe-paid pack with 60 credits spent, and a card-network inquiry against it
+		const { account, reference } = await paidPack('inquiry', 'pi_inquiry')
+		await spend(account, 60)
+		const inquiry = { id: 'dp_2', object: 'dispute', payment_intent: 'pi_inquiry', amount: 1000 }
+		await deliver('charge.dispute.created', { ...inquiry, status: 'warning_needs_response' })
+		const frozen = await balanceOf(payload, catalog, account.id)
+		expect(frozen.purchased).toBe(0)
+		// When: the inquiry closes without becoming a chargeback
+		const status = await deliver('charge.dispute.closed', { ...inquiry, status: 'warning_closed' })
+		// Then: the 40 credits left can be spent again and nothing was charged back
+		expect(status).toBe(200)
+		const balance = await balanceOf(payload, catalog, account.id)
+		expect([balance.purchased, balance.debt]).toStrictEqual([40, 0])
+		await expect(paymentByReference(payload, reference)).resolves.toMatchObject({
+			dispute: 'won',
+			refunded: 0,
 		})
 	})
 })

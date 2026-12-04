@@ -80,7 +80,8 @@ work runs, and the response carries a `reservation` id (`hold:...`). Then:
 
 - **capture** it when the work's result is saved, with `captureReservation(req, operation, key)`
   inside the same Payload request, so the result and the capture commit together on a
-  transactional database;
+  transactional database. If a concurrent write takes the account's next position first, the
+  capture throws and the request's transaction rolls back with it: retry the whole write;
 - **release** it when the work fails (`POST <basePath>/release` or `client.release`), which returns
   what it drew to the lots it drew from.
 

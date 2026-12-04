@@ -1,22 +1,28 @@
 /**
  * @description Proves on the transactional databases (`TEST_DB=postgres` or `mongodb`; skipped on
- * SQLite) that an offer
- * purchase writes its credit debit and its access grant in one transaction, and that concurrent
- * spends serialize on the account's sequence without overspending. The file boots one database:
+ * SQLite) that an offer purchase writes its credit debit and its access grant in one transaction,
+ * that concurrent spends serialize on the account's sequence without overspending, and that a
+ * billing write inside a host's transaction which loses a race fails that transaction rather than
+ * committing on its own. The file boots one database:
  * `getPayload` caches its instance, so a second boot in the same file would reuse a destroyed one.
  */
 
-import type { Payload } from 'payload'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { initTransaction, killTransaction } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { defineBilling } from '../index.js'
 import { membershipsOf } from './accounts.js'
 import { balanceOf } from './balance.js'
-import { closeTestPayload, testPayload } from './credits-test-support.js'
+import { closeTestPayload, raceWrite, testPayload } from './credits-test-support.js'
+import { ledgerEntry } from './entries.js'
 import { debit } from './ledger.js'
 import { purchaseOffer } from './offers.js'
-import { testDB } from './test-db.js'
+import { createAccountAccess } from './product-access.js'
 import { issueCredits } from './purchases.js'
+import { captureReservation, outcomeKey } from './reservations.js'
+import { DEFAULT_SLUGS } from './slugs.js'
+import { testDB } from './test-db.js'
 
 const catalog = defineBilling({
 	accounts: ['personal'],
@@ -25,7 +31,7 @@ const catalog = defineBilling({
 	integerCredits: true,
 	offers: { day: { label: 'Day pass', plan: 'vip', durationDays: 1, credits: 50 } },
 	features: { vip: 'Everything' },
-	meters: {},
+	meters: { render: { label: 'Renders', unit: 'video', credits: 1 } },
 	plans: {
 		free: { label: 'Free', grants: { credits: 0 }, limits: {} },
 		vip: { label: 'VIP', enrollment: 'invite', features: ['vip'], grants: {}, limits: {} },
@@ -40,6 +46,10 @@ beforeAll(async () => {
 		payload = await testPayload(catalog)
 	}
 }, 180_000)
+
+afterEach(() => {
+	vi.restoreAllMocks()
+})
 
 afterAll(async () => {
 	if (transactional) {
@@ -124,5 +134,102 @@ describe.skipIf(!transactional)('concurrent spends', () => {
 		expect(results.filter((result) => !result.ok)).toHaveLength(2)
 		const balance = await balanceOf(payload, catalog, account.id)
 		expect(balance.purchased).toBe(10)
+	}, 60_000)
+})
+
+/** @description A host request with its own open transaction, as a product hook would hold. */
+async function hostTransaction(): Promise<PayloadRequest> {
+	const req = { payload, context: {} } as PayloadRequest
+	await initTransaction(req)
+	expect(req.transactionID).toBeDefined()
+	return req
+}
+
+/** @description The host's own write inside its transaction: a user standing in for its result. */
+async function hostWrite(req: PayloadRequest, name: string) {
+	const user = await payload.create({
+		collection: 'users',
+		data: { name, email: `${name}@example.com` },
+		overrideAccess: true,
+		req,
+	})
+	return String(user.id)
+}
+
+async function userExists(id: string) {
+	const found = await payload.count({
+		collection: 'users',
+		overrideAccess: true,
+		where: { id: { equals: id } },
+	})
+	return found.totalDocs === 1
+}
+
+describe.skipIf(!transactional)('billing writes inside a host transaction', () => {
+	it('should fail the capture, not commit it alone, when a concurrent spend takes its position', async () => {
+		// Given: an account with a 10-render reservation, and a host transaction holding its result
+		const account = await fundedAccount('capturer', 100)
+		const reserved = await debit(payload, catalog, {
+			account,
+			key: 'render-1',
+			meter: 'render',
+			quantity: 10,
+			reserve: true,
+			overageBilling: false,
+		})
+		const reservation = reserved.ok ? reserved.value.reservation : undefined
+		if (reservation === undefined) {
+			throw new Error('A reserved debit names its reservation.')
+		}
+		const req = await hostTransaction()
+		const result = await hostWrite(req, 'capture-result')
+		// And: a 5-credit spend that lands just before the capture's row
+		raceWrite(
+			payload,
+			DEFAULT_SLUGS.ledger,
+			(data) => data['key'] === outcomeKey(reservation),
+			async () =>
+				debit(payload, catalog, {
+					account,
+					key: 'competitor',
+					credits: 5,
+					label: 'Item',
+					overageBilling: false,
+				}),
+		)
+		// When: the host captures the reservation in its transaction
+		const capture = captureReservation(req, 'render-1', reservation)
+		// Then: the capture fails, and neither it nor the host's result was committed
+		await expect(capture).rejects.toThrow()
+		await killTransaction(req)
+		expect(await ledgerEntry(payload, outcomeKey(reservation))).toBeUndefined()
+		expect(await userExists(result)).toBe(false)
+	}, 60_000)
+
+	it('should fail a grant, not replay it, when a concurrent grant takes its key', async () => {
+		// Given: a host transaction holding its result, and the same grant written concurrently
+		const account = await fundedAccount('granted', 0)
+		const access = createAccountAccess(catalog)
+		const grant = {
+			account: account.id,
+			plan: 'vip' as const,
+			key: 'promo:granted',
+			reason: 'Promotion',
+			expiresAt: new Date(Date.now() + 86_400_000),
+		}
+		const req = await hostTransaction()
+		const result = await hostWrite(req, 'grant-result')
+		raceWrite(
+			payload,
+			DEFAULT_SLUGS.accessGrants,
+			(data) => data['key'] === grant.key,
+			async () => access.grant(payload, grant),
+		)
+		// When: the host issues the grant in its transaction
+		const issued = access.grant(payload, grant, req)
+		// Then: the grant fails so the host's transaction owner retries, and the host write is gone
+		await expect(issued).rejects.toThrow()
+		await killTransaction(req)
+		expect(await userExists(result)).toBe(false)
 	}, 60_000)
 })
