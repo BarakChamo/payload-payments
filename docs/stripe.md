@@ -73,7 +73,12 @@ either provider alone.
      `customer.subscription.deleted`;
    - `subscription_schedule.updated`, `subscription_schedule.released`,
      `subscription_schedule.canceled`;
-   - `invoice.paid`.
+   - `invoice.paid`;
+   - optionally `radar.early_fraud_warning.created`, which billing logs as a warning naming the
+     charge, for an operator to review and refund before it becomes a dispute.
+
+   Disputes and refunds of subscription invoices reverse no credits (billing did not sell that
+   charge) and are logged; respond to disputes in the Stripe Dashboard.
 
    Set the signing secret as `webhookSecret`. Billing reads every subscription, invoice and payment
    again from Stripe before acting on it, so the endpoint's API version does not change what is

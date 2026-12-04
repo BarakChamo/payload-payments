@@ -3,8 +3,9 @@
  * the payment gateway finds they are not about a credit pack. A subscription, schedule or
  * subscription Checkout event records the subscription again from Stripe; a paid invoice is read
  * again from Stripe and its plan lines recorded as paid periods. Nothing is decided from the
- * event's own copy, whose shape follows the webhook endpoint's API version. Every handler is
- * idempotent, so Stripe may redeliver.
+ * event's own copy, whose shape follows the webhook endpoint's API version. An early fraud
+ * warning is logged for an operator to review. Every handler is idempotent, so Stripe may
+ * redeliver.
  */
 
 import { ok } from '@tenets/result'
@@ -48,6 +49,17 @@ async function applySubscriptionEvent(
 	input: SubscriptionNoticeInput,
 	event: Stripe.Event,
 ): Promise<void> {
+	if (event.type === 'radar.early_fraud_warning.created') {
+		const warning = event.data.object
+		payload.logger.warn({
+			warning: warning.id,
+			charge: idOf(warning.charge),
+			paymentIntent: idOf(warning.payment_intent ?? null),
+			fraudType: warning.fraud_type,
+			msg: 'Stripe raised an early fraud warning; review the charge and consider refunding it.',
+		})
+		return
+	}
 	if (event.type === 'invoice.paid') {
 		const invoice = event.data.object.id
 		if (invoice !== undefined) {

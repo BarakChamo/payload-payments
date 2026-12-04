@@ -52,6 +52,14 @@
   delivered after the dispute had closed reopened it and froze the credits again. Disputes are now
   decided by their current state, read from Stripe; a failed lookup answers the event with a 400,
   so Stripe delivers it again.
+
+### Added
+
+- A refund or dispute notice for money billing did not take, such as a Stripe subscription
+  invoice, was acknowledged without a trace. Billing now logs it, a dispute as a warning since it
+  still needs a response at the provider.
+- Stripe: `radar.early_fraud_warning.created` is logged as a warning naming the charge and fraud
+  type, so an operator can review and refund it before it becomes a dispute.
 - Collection overrides:
   - Laying billing's fields out in rows, collapsibles or unnamed tabs no longer fails as "dropped
     billing fields".
