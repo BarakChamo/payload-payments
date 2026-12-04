@@ -95,9 +95,9 @@ describe('spending credits on meters', () => {
 		expect(released).toStrictEqual({ ok: true, value: { released: true } })
 		await expect(accountOf(user.client)).resolves.toMatchObject({ heldCredits: 0 })
 		// And: the user's app can see the reservation was released, as it polls after a failure
-		await expect(user.client.reservation(reserved.value.reservation)).resolves.toStrictEqual({
+		await expect(user.client.reservation(reserved.value.reservation)).resolves.toMatchObject({
 			ok: true,
-			value: { released: true },
+			value: { status: 'released', released: true },
 		})
 	})
 

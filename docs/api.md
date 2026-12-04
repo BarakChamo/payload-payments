@@ -49,9 +49,15 @@ Types include `BillingCatalog`, `CatalogInput`, `MeterInput`, `PlanInput`, `Cred
 
 ## `payload-payments/client`
 
-`createBillingClient(catalog, fetch?, { base? })` and the storefront helpers `sellingCurrencies`,
+`createBillingClient(catalog, fetch?, { base? })` (`PageRequest`, `CallFailure`);
+`serviceBillingClient({ baseUrl, apiKey, header?, base?, fetch? })` (`ServiceBillingClient`,
+`ServiceClientOptions`, `ServiceCharge`, `ServiceReservation`, `ServiceError`, `PAYER_CODES`);
+`forwardingFetch(headers, fetch?)`; `gate(snapshot, check, accountId?, now?)` (`GateCheck`,
+`GateResult`, `GateReason`, `GateSnapshot`); the storefront helpers `sellingCurrencies`,
 `packPrice`, `formatMoney` and `packContents` (types `PackPrice`, `StorefrontPack`,
-`StorefrontGrant`, `StorefrontSnapshot`). See [Client and React](client.md).
+`StorefrontGrant`, `StorefrontSnapshot`); and the labels `planPriceLabel`, `packLotsLabel`,
+`priceLabel` and `creditsPerPeriodLabel` (`LabelWords`, `PricedPlan`, `Interval`). See [Client and
+React](client.md).
 
 ## `payload-payments/react`
 
