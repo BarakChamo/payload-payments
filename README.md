@@ -1,59 +1,49 @@
+<div align="center">
+
 # payload-payments
 
-Credits, subscriptions and payments for [Payload](https://payloadcms.com). A sequenced credit
-ledger with expiring credit lots, metered usage, credit packs and offers, subscription plans with
-plan changes and overage, and a provider-neutral payment gateway contract, with Stripe built in.
+**Credits, subscriptions and payments for Payload CMS.**
 
-- **Credits and meters.** Declare meters (a unit and a credit cost), plans (per-period grants,
-  limits, features) and credit types (priority and expiry) in one typed catalog. Debits are
-  idempotent per key, can reserve credits until work completes, and are spent in a fixed order.
-- **A ledger you can audit.** Every balance change is an append-only row with the account's next
-  sequence number. Balances are a cache folded from the ledger, rebuilt when missing or stale.
-- **Credit packs and offers.** Packs owned by code or managed by admins, priced in several
-  currencies (explicit price points or converted at checkout), and time-limited plan access bought
-  with credits.
-- **Subscriptions.** Hosted checkout, a billing portal, signed plan-change quotes (upgrade,
-  downgrade, cancel, undo), trials, paid periods and billed overage, behind a
-  `SubscriptionProvider` interface.
-- **Payment gateways.** A small `PaymentGateway` contract with no Payload code in it. The plugin
-  runs the whole flow for every gateway: checkout, signed notices, decisions by lookup, refunds,
-  disputes and a reconcile run for notices that never came. A contract test suite and a
-  deterministic test gateway come with it.
-- **Stripe.** A payment gateway (Checkout, Adaptive Pricing, refunds, disputes) and a subscription
-  provider (subscriptions, the customer portal, plan changes, invoices, meter-based overage), plus
-  a catalog sync that creates Stripe products, prices and meters. Optional Stripe Tax adds tax on
-  top of your prices at checkout.
-- **Bring your own accounts and roles.** The plugin reads accounts and permissions through two
-  small interfaces the host implements. It imports no auth library.
+A typed credit ledger, metered usage, credit packs and plans, with Stripe built in and a small
+contract for any other payment provider.
 
-## Install
+[![npm](https://img.shields.io/npm/v/payload-payments)](https://www.npmjs.com/package/payload-payments)
+[![CI](https://github.com/BarakChamo/payload-payments/actions/workflows/ci.yml/badge.svg)](https://github.com/BarakChamo/payload-payments/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Payload 3 and 4](https://img.shields.io/badge/payload-3.94%2B%20%7C%204-black)
+
+[Quick start](#quick-start) · [Docs](docs/README.md) · [Examples](examples/README.md) ·
+[API reference](docs/api.md) · [Changelog](CHANGELOG.md)
+
+</div>
+
+---
+
+Your product charges credits for work, sells credit packs, and bills plans by subscription.
+payload-payments gives you all three inside your Payload app. It keeps every balance change in an
+append-only ledger you can audit. It works with your own users, accounts and roles. And it decides
+payments by asking the provider what happened, not by trusting a webhook.
+
+## Quick start
 
 ```bash
 npm install payload-payments
 ```
 
-Payload 3.94 or later, or Payload 4. Optional peers, needed only for the entry points that use
-them:
+You need Node.js 22.23+, 24.22+ or 26.13+, and Payload 3.94+ or Payload 4. The package is ESM
+only. `stripe` (v23) and `react` (v19) are optional peers, needed only by the
+[entry points](docs/entry-points.md) that use them.
 
-| Peer      | Needed for                                            |
-| --------- | ----------------------------------------------------- |
-| `payload` | `./plugin`, `./plugin/testing`, `./stripe`            |
-| `stripe`  | `./stripe` (v23)                                      |
-| `react`   | `./react` (v19)                                       |
-| `vitest`  | `./gateway/testing` (the gateway contract test suite) |
+### 1. Declare what you sell
 
-Node.js 22.23+, 24.22+ or 26.13+. The package is ESM only.
-
-## Quick start
-
-### 1. Declare a catalog
+One typed catalog holds your meters, plans and credit packs:
 
 ```ts
 // billing.ts
 import { defineBilling } from 'payload-payments'
 
 export const catalog = defineBilling({
-	id: 'acme', // prefixes every Stripe name, so several apps can share one Stripe account
+	id: 'acme', // prefixes Stripe names, so several apps can share one Stripe account
 	currency: 'usd',
 	accounts: ['personal', 'team'],
 	meters: {
@@ -75,7 +65,7 @@ export const catalog = defineBilling({
 })
 ```
 
-### 2. Install the plugin
+### 2. Add the plugin
 
 ```ts
 // payload.config.ts
@@ -92,7 +82,7 @@ const stripe = stripeBilling(catalog, {
 })
 
 export default buildConfig({
-	// ...your collections, db, secret
+	// ...your collections, db and secret
 	plugins: [
 		billingPlugin({
 			catalog,
@@ -111,13 +101,17 @@ export default buildConfig({
 })
 ```
 
-Point Stripe's webhook at `https://<your-host>/api/billing/providers/stripe/webhook`, run your
-database migrations, and schedule `GET /api/billing/payments/reconcile` (see
-[Scheduling reconcile](docs/scheduling.md)).
+`accounts` tells billing where your accounts live and who belongs to them. The
+[accounts and access example](examples/accounts-and-access) shows a full implementation.
 
-### 3. Charge for work
+### 3. Finish the setup
 
-On the server, with the plugin's Local API:
+1. Run your database migrations.
+2. Point Stripe's webhook at `https://<your-host>/api/billing/providers/stripe/webhook`.
+3. Schedule `GET /api/billing/payments/reconcile` to catch payments whose webhook never arrived
+   ([cron recipes](docs/scheduling.md)).
+
+### 4. Charge for work
 
 ```ts
 import { createAccountAccess } from 'payload-payments/plugin'
@@ -130,131 +124,184 @@ const spent = await billing.spend(payload, {
 	credits: 2,
 	label: 'Export',
 })
+
 if (!spent.ok) {
 	// spent.error.code: 'INSUFFICIENT_CREDITS' | 'NO_BILLING_ACCOUNT' | ...
 }
 ```
 
-Or over HTTP, from a service that holds the service account's credentials:
+That's a working billing setup. The sections below explain each part.
 
-```ts
-import { createBillingClient } from 'payload-payments/client'
+## Features
 
-const service = createBillingClient(catalog, serviceFetch, { base: 'https://cms.example.com/api/billing' })
-const charged = await service.debit({ userId, key: `export:${exportId}`, meter: 'export', quantity: 1 })
-```
+- **[Catalog](#the-catalog)**: meters, plans, credit types, packs and offers in one typed definition
+- **[Credits and the ledger](#credits-and-the-ledger)**: idempotent debits, reservations, expiring
+  lots and a fixed spending order
+- **[Credit packs and offers](#credit-packs-and-offers)**: packs in any currency, owned by code or
+  managed by admins, and plan access bought with credits
+- **[Subscriptions](#subscriptions)**: checkout, a billing portal, signed plan changes, trials and
+  billed overage
+- **[Payment gateways](#payment-gateways)**: a provider-neutral contract with checkout, refunds,
+  disputes and reconcile
+- **[Stripe](#stripe)**: a gateway, a subscription provider and a catalog sync
+- **[Your accounts, your roles](#accounts-and-access)**: no auth library, just two small interfaces
+- **[Client and React](#client-and-react)**: a typed HTTP client and hooks for the browser
 
-### 4. Show billing in the browser
+## The catalog
+
+`defineBilling` checks your catalog when it loads and types everything by its own keys. A misspelled
+meter, plan or feature fails at compile time in the client, the hooks and the server API.
+
+| Part             | What it declares                                                         |
+| ---------------- | ------------------------------------------------------------------------ |
+| **Meters**       | A metered action, its unit and its credit cost per unit                  |
+| **Plans**        | Credits granted each period, limits, features, daily caps, price, trial  |
+| **Credit types** | Kinds of credits, each with a spending priority and an optional expiry   |
+| **Credit packs** | Credits sold for money                                                   |
+| **Offers**       | Access to a plan for a number of days, sold for credits                  |
+
+→ [Concepts: the catalog](docs/concepts.md#the-catalog) ·
+[Configuration](docs/configuration.md#the-catalog)
+
+## Credits and the ledger
+
+Every change to a balance is a ledger row. Each row is written once and takes the account's next
+sequence number, so two concurrent spends can never draw the same credits. Balances are a cached
+fold of the ledger, and are rebuilt whenever the cache is missing or stale.
+
+A debit is paid in a fixed order:
+
+1. the meter's own allowance for the period
+2. the plan's period credits
+3. credit lots, by priority, then soonest expiry, then oldest
+4. billed overage, when the meter and subscription allow it
+
+Every write takes an **idempotency key**, so a retry replays the first result. Long-running work can
+**reserve** credits and capture them when it succeeds. If the work fails, release them. Unused
+reservations return on their own after ten minutes.
+
+→ [Concepts: the ledger, lots and reservations](docs/concepts.md#the-ledger)
+
+## Credit packs and offers
+
+**Credit packs** sell credits for money. Packs defined in your catalog change only in code. Admins
+can create, reprice and archive their own packs in the `billing-credit-packs` collection. A pack can
+have an explicit price in each currency, or be converted from its primary price through a rate
+source at checkout.
+
+**Offers** sell time-limited access to a plan for credits. Buying an offer again extends the access.
+Product code can also issue **access grants** directly, for trials, promotions or support.
+
+→ [Concepts: packs](docs/concepts.md#credit-packs) ·
+[offers and grants](docs/concepts.md#offers-and-access-grants) ·
+[currencies](docs/concepts.md#currencies)
+
+## Subscriptions
+
+Plans are billed by a `SubscriptionProvider`. With one configured, you get hosted checkout, a
+billing portal, signed plan-change quotes (upgrade, downgrade, cancel, undo), trials, paid periods
+and metered overage. Without one, every account is on the free plan.
+
+→ [Subscriptions](docs/subscriptions.md)
+
+## Payment gateways
+
+A payment gateway takes money for credit packs. The `PaymentGateway` contract is small and contains
+no Payload code. The plugin runs the rest of the flow for every gateway:
+
+- **Checkout.** A pending payment is created with a quote, and the gateway opens a hosted checkout.
+- **Decision.** Notices only trigger a lookup, and the lookup decides the payment. A forged or
+  replayed webhook can't grant credits.
+- **Reconcile.** A scheduled run looks up payments whose notice never came.
+- **Refunds and disputes.** Both reverse the credits the payment granted, according to your policy.
+
+A contract test suite and a deterministic test gateway come with it, so a new provider can be
+written and proven without a sandbox account.
+
+→ [Payment gateways](docs/gateways.md) · [Custom gateway example](examples/custom-gateway)
+
+## Stripe
+
+`stripeBilling(catalog, options)` returns both a payment gateway (Checkout, Adaptive Pricing,
+refunds and disputes) and a subscription provider (subscriptions, the customer portal, plan changes,
+invoices and meter-based overage). One webhook serves both. A catalog sync creates the matching
+Stripe products, prices and meters. Optional Stripe Tax (`automaticTax: true`) adds tax on top of
+your prices at checkout, for packs and subscriptions.
+
+→ [Stripe](docs/stripe.md) · [Stripe subscriptions example](examples/stripe-subscriptions)
+
+## Accounts and access
+
+A balance belongs to an **account**, either `personal` (one per user) or `team`. Accounts and
+memberships stay in your own collections. Billing reads them through two interfaces you implement:
+
+- `BillingAccounts`: where accounts live and who belongs to them
+- `BillingAccess`: who may act as staff, admin or service (`roleAccess` covers the common case)
+
+→ [Configuration: accounts and access](docs/configuration.md#accounts) ·
+[Accounts and access example](examples/accounts-and-access)
+
+## Client and React
+
+`createBillingClient` is a typed client for every billing route, for the browser or for a service
+calling with its own credentials. `createBillingHooks` wraps it in a React provider and hooks:
 
 ```tsx
 import { createBillingClient } from 'payload-payments/client'
 import { createBillingHooks } from 'payload-payments/react'
 
 const client = createBillingClient(catalog)
+
 export const { BillingProvider, useBillingAccount, useBillingAction } = createBillingHooks(
 	client.getAccounts,
 	['export'] as const,
 )
 ```
 
-## Concepts
-
-| Term                     | Meaning                                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| **Catalog**              | The typed definition of meters, plans, features, credit types, packs and offers (`defineBilling`).         |
-| **Account**              | Who holds a balance: `personal` (one per user) or `team`. Accounts live in your collections.               |
-| **Ledger**               | Append-only rows per account, each with the account's next sequence number.                                |
-| **Lot**                  | Credits issued together, of one credit type, with an optional expiry. Spending draws from lots.            |
-| **Reservation**          | A debit held until the work it paid for is captured or released (returned after ten minutes).             |
-| **Credit pack**          | Credits sold for money, owned by code (`creditPacks`) or managed by admins.                                |
-| **Offer**                | Access to a plan for a number of days, bought with credits.                                                |
-| **Payment gateway**      | A provider that takes money for packs, implementing `PaymentGateway` with no Payload code.                 |
-| **Subscription provider** | A provider that bills plans, implementing `SubscriptionProvider`.                                         |
-| **Notice**               | A signed message a provider posts to `<basePath>/providers/<name>/webhook`.                                |
-| **Lookup**               | Billing asking a gateway what happened to a payment. Payments are decided by lookups, never by notices.   |
-| **Reconcile**            | A scheduled run that looks up pending payments whose notice never came.                                    |
-
-Read [Concepts](docs/concepts.md) for the spending order, reversals, currencies and references.
-
-## Entry points
-
-| Import                              | Contents                                                                                           | Needs Payload |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------- | ------------- |
-| `payload-payments`                  | The billing model: `defineBilling`, allocation, the ledger fold, lots, pack parsing, money quotes | No            |
-| `payload-payments/changes`          | Wire schemas for plan-change previews and confirmations                                            | No            |
-| `payload-payments/http`             | Wire schemas for every billing route, typed by your catalog (`billingSchemas`)                     | No            |
-| `payload-payments/client`           | `createBillingClient` and storefront helpers (`formatMoney`, `packPrice`, ...)                    | No            |
-| `payload-payments/react`            | `createBillingHooks`: a provider and hooks over one billing snapshot                              | No            |
-| `payload-payments/gateway`          | The `PaymentGateway` contract and helpers for writing a gateway                                    | No            |
-| `payload-payments/gateway/testing`  | `describeGatewayContract` and `testGateway`                                                        | No            |
-| `payload-payments/plugin`           | `billingPlugin`, the account and access interfaces, `createAccountAccess`, provider APIs          | Yes           |
-| `payload-payments/plugin/testing`   | A minimal test host and a deterministic subscription provider                                      | Yes           |
-| `payload-payments/stripe`           | `stripeBilling` and the Stripe catalog sync                                                        | Yes           |
-
-The full list of exports is in [API reference](docs/api.md).
+→ [Client and React](docs/client.md) · [HTTP API](docs/http-api.md)
 
 ## What the plugin adds
 
-- **Collections**, in the admin group `Billing`: `billing-ledger`, `billing-balances`,
-  `billing-payments`, `billing-credit-packs`, `billing-paid-periods`, `billing-access-grants`,
-  `billing-customers` and `billing-subscriptions`. Each can be renamed and overridden.
-- **Endpoints** under `<api>/billing` (the base path is configurable): the catalog and account
-  snapshot, debits and reservations, pack checkout, offers, manual payments and refunds,
-  subscription checkout and portal, plan changes, a notice route per provider, and reconcile. See
-  [HTTP API](docs/http-api.md).
-- **A boot step** that seeds admin-managed starter packs, after your own `onInit`.
+| Adds            | Details                                                                                          |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| **Collections** | Ledger, balances, payments, credit packs, paid periods, access grants, customers, subscriptions |
+| **Endpoints**   | Catalog, accounts, debits, reservations, checkout, offers, refunds, plan changes, webhooks, reconcile, under `/api/billing` |
+| **A boot step** | Seeds admin-managed starter packs after your own `onInit`                                       |
 
-It keeps your collections, endpoints, `onInit` and `custom` settings.
+Every collection can be renamed and overridden, and the base path and admin group are configurable.
+Your own collections, endpoints, `onInit` and `custom` settings are kept.
 
-## Configuration highlights
+→ [Configuration](docs/configuration.md)
 
-```ts
-billingPlugin({
-	catalog,
-	accounts, // BillingAccounts
-	access, // BillingAccess, or roleAccess({ staff, admin, service })
-	hosts: ['app.example.com', '*.preview.example.com'],
-	payments: [stripe.payments, myGateway], // credit-pack gateways, in order of preference
-	subscriptions: stripe.subscriptions, // optional; without it every account is on the free plan
-	reconcile: { secret, batch: 25 }, // optional; mounts the reconcile route
-	rates: fixedRates('ops', { eur: 0.92 }), // optional; converts pack prices into other currencies
-	seedPacks: [{ key: 'boost', label: '250 credits', credits: 250, price: 1000 }],
-	collections: { ledger: { slug: 'wallet-ledger' }, payments: { overrides: (c) => c } },
-	endpoints: { basePath: '/billing' },
-	admin: { group: 'Billing' },
-	disabled: false,
-})
-```
+## Compatibility
 
-Every option is described in [Configuration](docs/configuration.md).
+| Payload            | Databases                 | Node.js                   |
+| ------------------ | ------------------------- | ------------------------- |
+| 3.94+ and 4 (beta) | Postgres, SQLite, MongoDB | 22.23+, 24.22+ or 26.13+  |
+
+Offers and concurrent spends are atomic on databases with transactions (Postgres, or a MongoDB
+replica set). On SQLite, replaying the same key completes a step that failed partway. CI runs every
+suite on Payload 3 and 4 against all three databases.
 
 ## Documentation
 
-- [Configuration](docs/configuration.md): every plugin option, collections, accounts and access
-- [Concepts](docs/concepts.md): the ledger, lots, reservations, reversals, currencies, references
-- [HTTP API](docs/http-api.md): every route, with authentication, requests and responses
-- [Client and React](docs/client.md): `createBillingClient` and `createBillingHooks`
-- [Payment gateways](docs/gateways.md): writing and testing a gateway
-- [Stripe](docs/stripe.md): setup, webhooks, Adaptive Pricing, subscriptions, catalog sync
-- [Subscriptions](docs/subscriptions.md): the provider contract, plan changes, usage
-- [Scheduling reconcile](docs/scheduling.md): cron setups
-- [Testing your integration](docs/testing-your-integration.md): the test host and test gateway
-- [API reference](docs/api.md): every export by entry point
+| Guide                                                        | Covers                                                     |
+| ------------------------------------------------------------ | ---------------------------------------------------------- |
+| [Concepts](docs/concepts.md)                                 | The ledger, lots, reservations, reversals, currencies      |
+| [Configuration](docs/configuration.md)                       | Every plugin option, collections, accounts and access      |
+| [Entry points](docs/entry-points.md)                         | What each subpackage is for and what it needs              |
+| [HTTP API](docs/http-api.md)                                 | Every route, with auth, requests and responses             |
+| [Client and React](docs/client.md)                           | `createBillingClient` and `createBillingHooks`             |
+| [Subscriptions](docs/subscriptions.md)                       | The provider contract, plan changes, overage               |
+| [Payment gateways](docs/gateways.md)                         | Writing and testing a gateway                              |
+| [Stripe](docs/stripe.md)                                     | Setup, webhooks, Adaptive Pricing, catalog sync, tax       |
+| [Scheduling reconcile](docs/scheduling.md)                   | Cron setups for Vercel, GitHub Actions, Kubernetes, Payload jobs |
+| [Testing your integration](docs/testing-your-integration.md) | The test host, test gateway and test subscription provider |
+| [API reference](docs/api.md)                                 | Every export, by entry point                               |
 
-## Examples
+Self-contained, tested examples are in [examples/](examples/README.md).
 
-Self-contained examples, each with a README and tests that run in this repository's suite:
-
-- [Credits and meters](examples/credits-and-meters): a catalog, metered debits, reservations and
-  credit grants.
-- [Custom gateway](examples/custom-gateway): a payment gateway for a fictional provider, Acme Pay,
-  passing the contract suite.
-- [Stripe subscriptions](examples/stripe-subscriptions): Stripe as gateway and subscription
-  provider.
-- [Accounts and access](examples/accounts-and-access): implementing `BillingAccounts` and
-  `BillingAccess` over your own collections.
-
-## Local development
+## Contributing
 
 ```bash
 bun install
@@ -263,22 +310,11 @@ npm test           # unit and integration tests (SQLite)
 npm run test:e2e   # Playwright against the dev app
 ```
 
-See [TESTING.md](TESTING.md) for the database matrix, Payload 3, the Stripe emulator and the live
-Stripe suite, and [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+No Stripe account, Docker or database server needed. Read [CONTRIBUTING.md](CONTRIBUTING.md)
+before opening a pull request, and [TESTING.md](TESTING.md) for the database matrix, Payload 3 and
+the Stripe suites.
 
-## Compatibility
-
-| Payload                | Databases                                        |
-| ---------------------- | ------------------------------------------------ |
-| 3.94+ and 4 (beta)     | Postgres, SQLite, MongoDB                        |
-
-Offers and concurrent spends are atomic on databases with transactions (Postgres, a MongoDB
-replica set). On SQLite, a failed step is completed by replaying the same key. CI runs every suite
-on Payload 3 and 4 against all three databases.
-
-## Security
-
-Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
+Report security issues privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
