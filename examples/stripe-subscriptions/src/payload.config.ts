@@ -45,6 +45,8 @@ export default buildConfig({
 			// Payments whose notice never came are settled by a scheduler calling
 			// `/api/billing/payments/reconcile` with this bearer secret.
 			reconcile: { secret: required('CRON_SECRET') },
+			// An early fraud warning freezes the pack it names until staff release or refund it.
+			fraudWarnings: 'hold',
 		}),
 	],
 	secret: required('PAYLOAD_SECRET'),
