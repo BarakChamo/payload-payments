@@ -10,6 +10,9 @@ import type { z } from 'zod'
 
 import { billingErrorResponseSchema } from './http-commands.js'
 
+/** @description How long a client waits for billing to answer by default: 15 seconds. */
+export const DEFAULT_TIMEOUT_MS = 15_000
+
 /** @description Why a billing call failed; `status` is absent when no response came. */
 export interface CallFailure {
 	readonly code: string
@@ -26,7 +29,13 @@ export interface CallInput<T> {
 	readonly body?: unknown
 	readonly headers?: Readonly<Record<string, string>>
 	readonly init?: RequestInit
+	/** @description Gives up after this many milliseconds; no timeout when absent. */
+	readonly timeoutMs?: number | undefined
 }
+
+/** @description Whether a thrown value is the abort reason `AbortSignal.timeout` produces. */
+const isTimeout = (error: unknown): boolean =>
+	error instanceof Error && error.name === 'TimeoutError'
 
 /** @description Calls a billing route over `fetcher`, parsing its answer with `schema`. */
 export async function callBilling<T>(
@@ -36,9 +45,14 @@ export async function callBilling<T>(
 	const outcome = await tryAsync(
 		async (): Promise<Result<T, CallFailure>> => {
 			const posting = input.body !== undefined
+			const signals = [
+				...(input.init?.signal ? [input.init.signal] : []),
+				...(input.timeoutMs === undefined ? [] : [AbortSignal.timeout(input.timeoutMs)]),
+			]
 			const response = await fetcher(input.url, {
 				cache: 'no-store',
 				...input.init,
+				...(signals.length === 0 ? {} : { signal: AbortSignal.any(signals) }),
 				method: posting ? 'POST' : 'GET',
 				headers: { ...(posting ? { 'content-type': 'application/json' } : {}), ...input.headers },
 				...(posting ? { body: JSON.stringify(input.body) } : {}),
@@ -64,7 +78,12 @@ export async function callBilling<T>(
 						status: response.status,
 					})
 		},
-		(): CallFailure => ({ code: 'UNAVAILABLE', message: 'The billing service is unreachable.' }),
+		(error): CallFailure => ({
+			code: 'UNAVAILABLE',
+			message: isTimeout(error)
+				? 'Billing did not answer in time.'
+				: 'The billing service is unreachable.',
+		}),
 	)
 	return outcome.ok ? outcome.value : err(outcome.error)
 }

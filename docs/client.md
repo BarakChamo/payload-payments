@@ -11,16 +11,17 @@ import { createBillingClient } from 'payload-payments/client'
 const client = createBillingClient(catalog) // same-origin, under /api/billing
 ```
 
-| Argument  | Default                    | Description                                                                                            |
-| --------- | -------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `catalog` | (required)                 | Your catalog, which types plan, meter, limit and feature keys and validates responses against them.    |
-| `fetch`   | the global `fetch`         | The transport. Supply your own to add credentials, set a base URL, or route through a service binding. |
-| `options` | `{ base: '/api/billing' }` | `base` is the billing routes' path or URL: Payload's API route plus the plugin's `basePath`.           |
+| Argument  | Default                    | Description                                                                                                                                   |
+| --------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalog` | (required)                 | Your catalog, which types plan, meter, limit and feature keys and validates responses against them.                                           |
+| `fetch`   | the global `fetch`         | The transport. Supply your own to add credentials, set a base URL, or route through a service binding.                                        |
+| `options` | `{ base: '/api/billing' }` | `base` is the billing routes' path or URL: Payload's API route plus the plugin's `basePath`. `timeoutMs` is how long each call waits (15000). |
 
 Requests are sent with `cache: 'no-store'` and `credentials: 'same-origin'`. Every method resolves
 to a `Result`, never throws: `{ ok: true, value }`, or `{ ok: false, error: { code, message,
 status? } }` with the route's error and HTTP status, `UNAVAILABLE` when billing could not be
-reached, or `INVALID_RESPONSE` when the response does not match your catalog.
+reached or did not answer within `timeoutMs` (`Billing did not answer in time.`), or
+`INVALID_RESPONSE` when the response does not match your catalog.
 
 ### Signed-in calls (browser)
 
@@ -84,6 +85,7 @@ const billing = serviceBillingClient({
 	apiKey: process.env.BILLING_SERVICE_KEY,
 	header: 'x-api-key', // the default; the header your Payload auth reads the key from
 	base: '/api/billing', // the default
+	timeoutMs: 15_000, // the default; a call that takes longer fails as kind 'unavailable'
 })
 
 const reserved = await billing.reserve({
@@ -151,6 +153,30 @@ limit, the plan's allowance and the credits. Possible reasons: `FEATURE_LOCKED`,
 `QUOTA_EXHAUSTED`, `INSUFFICIENT_CREDITS`, `UNKNOWN_METER` and `NO_ACCOUNT`. An active access grant
 counts toward a plan gate. The server still decides; the gate is for display. To enforce the same
 checks on the server, use the [gates](api.md#gates) in `payload-payments/plugin`.
+
+## Plan choices
+
+`planOptions(account, catalog)` lists the catalog's plans for the account's type, in catalog order,
+each as `{ plan, state, choosable }`. `state` is `current`, `scheduled` (a switch is queued),
+`invite` (by invitation only), `available`, or `blocked` (the server would refuse the move).
+`choosable` is `available` and the viewer can manage the account. Blocked and available come from
+the account's `eligiblePlans`, which the server computes; an older server sends none, and then every
+plan that is not current, scheduled or invite-only is `available`.
+
+```ts
+import { canUndoChange, pendingChange, planOptions } from 'payload-payments/client'
+
+for (const { plan, state, choosable } of planOptions(account, catalog)) {
+	// render the plan; enable its button only when choosable
+}
+const pending = pendingChange(account) // { kind: 'switch', plan, at } | { kind: 'cancel', at } | null
+const showUndo = canUndoChange(account) // a manager, with a scheduled change or a cancellation
+```
+
+`pendingChange` reports a scheduled plan change as `switch`, otherwise a `cancelsAt` date as
+`cancel`; when both exist the switch wins. `canUndoChange` is true for a manager when either
+exists. The inputs are the few fields each function reads, and optional fields accept `null`, so an
+account parsed from GraphQL (nulls, only the selected fields) works as well as the REST snapshot.
 
 ## Storefront helpers
 
