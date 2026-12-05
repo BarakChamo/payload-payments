@@ -49,11 +49,14 @@ Types include `BillingCatalog`, `CatalogInput`, `MeterInput`, `PlanInput`, `Cred
 
 ## `payload-payments/client`
 
-`createBillingClient(catalog, fetch?, { base? })` (`PageRequest`, `CallFailure`);
-`serviceBillingClient({ baseUrl, apiKey, header?, base?, fetch? })` (`ServiceBillingClient`,
+`createBillingClient(catalog, fetch?, { base?, timeoutMs? })` (`PageRequest`, `CallFailure`);
+`serviceBillingClient({ baseUrl, apiKey, header?, base?, timeoutMs?, fetch? })` (`ServiceBillingClient`,
 `ServiceClientOptions`, `ServiceCharge`, `ServiceReservation`, `ServiceError`, `PAYER_CODES`);
 `forwardingFetch(headers, fetch?)`; `gate(snapshot, check, accountId?, now?)` (`GateCheck`,
-`GateResult`, `GateReason`, `GateSnapshot`); the storefront helpers `sellingCurrencies`,
+`GateResult`, `GateReason`, `GateSnapshot`); the plan-choice helpers `planOptions(account, catalog)`
+(`PlanOption`, `PlanOptionPlan`, `PlanOptionsAccount`, `PlanOptionState`), `canUndoChange(account)`
+(`UndoAccount`) and `pendingChange(account)` (`PendingAccount`, `PendingChange`); the storefront
+helpers `sellingCurrencies`,
 `packPrice`, `formatMoney` and `packContents` (types `PackPrice`, `StorefrontPack`,
 `StorefrontGrant`, `StorefrontSnapshot`); and the labels `planPriceLabel`, `packLotsLabel`,
 `priceLabel` and `creditsPerPeriodLabel` (`LabelWords`, `PricedPlan`, `Interval`). See [Client and
