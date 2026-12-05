@@ -6,6 +6,8 @@ New here? Start with the [Quick start](../README.md#quick-start), then read [Con
 
 - [Concepts](concepts.md): accounts, the catalog, the ledger, lots and spending order,
   reservations, packs, offers, payments, reversals
+- [Async work](async-work.md): reservations for work that finishes later: external workers,
+  charged collections and billed Payload jobs
 - [Configuration](configuration.md): every `billingPlugin` option, collections, accounts, access,
   rates, seed packs and migrations
 - [Subscriptions](subscriptions.md): the `SubscriptionProvider` contract, plan changes,

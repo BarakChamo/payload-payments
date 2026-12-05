@@ -91,6 +91,7 @@ See [Payment gateways](gateways.md).
 | `DEFAULT_SLUGS`, `BillingCollection`, `BillingSlugs`                                                                                                                                           | Collection names and slugs.                                                 |
 | `createAccountAccess(catalog)`                                                                                                                                                                 | Server-side operations: `read`, `forSession`, `grant`, `credit`, `spend`, `balance`, `buyOffer` and `payments` (`create`, `confirm`, `fail`, `reverse`, `dispute`, `byProviderRef`). |
 | `captureReservation(req, operation, key)`                                                                                                                                                      | Captures a reservation in the request's transaction.                       |
+| `billedTask(catalog, task, options?)`, `billedWorkflow(catalog, workflow, options?)`, `RESERVATION_INPUT` (`BilledJob`, `BilledOptions`, `QueuedJob`, `QueueError`, `TaskShapes`) | Payload jobs paid by a reservation queued with `billing.queue`. See [Async work](async-work.md). |
 | `requireFeature(catalog, feature)`, `requirePlan(catalog, plans)`, `requireMeter(catalog, meter, quantity?)`, `withBilling(catalog, gates, handler)` (`BillingGate`, `BillingCall`, `AccountRead`, `GateRefusal`, `GateRefusalCode`) | Gate collections and endpoints on the session payer. See [Gates](#gates). |
 | `accountRenamed(payload, accountId)`                                                                                                                                                           | Tell the subscription provider an account was renamed.                     |
 | `planOf(payload, catalog, accountId, now?)` (`PlanState`), `accountEntitlements`                                                                                                              | Read an account's plan and access.                                          |
@@ -115,6 +116,7 @@ await billing.credit(payload, { account, key, grants: { credits: 50 }, reason: '
 await billing.spend(payload, { account, key, credits: 5, label: 'Level 3' })
 await billing.buyOffer(payload, { account, offer: 'day_pass', key })
 await billing.grant(payload, { account, plan: 'pro', key, reason: 'Evaluation', expiresAt })
+await billing.queue(payload, { task: 'render', account, meter: 'render', input: { job } }) // reserve, then queue
 await billing.payments.create(payload, { account, pack: 'starter', currency: 'eur', provider: 'app_store' })
 await billing.payments.confirm(payload, { reference, provider: 'app_store', providerRef })
 ```

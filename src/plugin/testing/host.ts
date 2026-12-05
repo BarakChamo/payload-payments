@@ -98,7 +98,7 @@ export type TestHostOptions = Omit<BillingPluginOptions, 'accounts' | 'access' |
 	/** @description The account collection's id type; serial by default. */
 	readonly accountIds?: 'number' | 'text'
 	/** @description The host's own boot step and endpoints, which the plugin must keep. */
-	readonly host?: Pick<Config, 'onInit' | 'endpoints' | 'collections'> | undefined
+	readonly host?: Pick<Config, 'onInit' | 'endpoints' | 'collections' | 'jobs'> | undefined
 }
 
 /** @description A Payload config with the billing plugin over the test ports. */

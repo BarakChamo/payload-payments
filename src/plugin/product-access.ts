@@ -16,6 +16,8 @@ import { transactionOf } from './entries.js'
 import { debit } from './ledger.js'
 import { accountRef, accountsOf, slugsOf } from './ports.js'
 import { productCommerce } from './product-commerce.js'
+import { queueBilled } from './jobs.js'
+import type { BilledJob } from './jobs.js'
 import { issueCredits } from './purchases.js'
 import { endReservation, extendReservation, reservationOf } from './reservations.js'
 import { planOf } from './subscription.js'
@@ -197,6 +199,13 @@ export function createAccountAccess<
 		/** @description Moves a held reservation's expiry to `ttlMinutes` from now. */
 		async extend(payload: Payload, input: ReservationTarget & { readonly ttlMinutes: number }) {
 			return extendReservation(payload, catalog, input)
+		},
+		/**
+		 * @description Reserves a Payload job's cost, then queues it with the reservation in its input;
+		 * refuses an account that cannot pay. Run it as a `billedTask` or `billedWorkflow`.
+		 */
+		async queue(payload: Payload, job: BilledJob & { readonly meter: M }) {
+			return queueBilled(payload, catalog, job)
 		},
 		/** @description A reservation now; one that lapsed by `now` is failed under its policy first. */
 		async reservation(payload: Payload, id: string, now?: Date) {
