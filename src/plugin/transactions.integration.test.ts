@@ -44,6 +44,12 @@ const catalog = defineBilling({
 	},
 })
 
+/**
+ * @description How the database refuses the losing write: Postgres reports the unique position or key
+ * as an invalid field, MongoDB a write conflict to retry.
+ */
+const REFUSED = /following field is invalid|retry your operation/u
+
 let payload: Payload
 const transactional = testDB() !== 'sqlite'
 
@@ -203,7 +209,7 @@ describe.skipIf(!transactional)('billing writes inside a host transaction', () =
 		// When: the host captures the reservation in its transaction
 		const capture = captureReservation(req, 'render-1', reservation)
 		// Then: the capture fails, and neither it nor the host's result was committed
-		await expect(capture).rejects.toThrow(/following field is invalid/u)
+		await expect(capture).rejects.toThrow(REFUSED)
 		await killTransaction(req)
 		await expect(ledgerEntry(payload, outcomeKey(reservation))).resolves.toBeUndefined()
 		await expect(userExists(result)).resolves.toBe(false)
@@ -231,7 +237,7 @@ describe.skipIf(!transactional)('billing writes inside a host transaction', () =
 		// When: the host issues the grant in its transaction
 		const issued = access.grant(payload, grant, req)
 		// Then: the grant fails so the host's transaction owner retries, and the host write is gone
-		await expect(issued).rejects.toThrow(/following field is invalid/u)
+		await expect(issued).rejects.toThrow(REFUSED)
 		await killTransaction(req)
 		await expect(userExists(result)).resolves.toBe(false)
 	}, 60_000)
