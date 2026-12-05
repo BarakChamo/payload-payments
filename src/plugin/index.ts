@@ -45,6 +45,8 @@ export type {
 } from './product-access.js'
 export { captureReservation } from './reservations.js'
 export { requireFeature, requireMeter, requirePlan, withBilling } from './gates.js'
+export { RESERVATION_INPUT, billedTask, billedWorkflow } from './jobs.js'
+export type { BilledJob, BilledOptions, QueueError, QueuedJob, TaskShapes } from './jobs.js'
 export type { AccountRead, BillingCall, BillingGate, GateRefusal, GateRefusalCode } from './gates.js'
 export { planOf } from './subscription.js'
 export type { PlanState } from './subscription.js'
