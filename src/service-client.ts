@@ -66,6 +66,9 @@ export type ServiceCharge = OmitEach<DebitRequest, 'reserve' | 'ttlMinutes' | 'o
 /** @description What the service reserves, with the reservation's own terms. */
 export type ServiceReservation = OmitEach<DebitRequest, 'reserve'>
 
+const route = (id: string, action?: string) =>
+	`reservations/${encodeURIComponent(id)}${action === undefined ? '' : `/${action}`}`
+
 /** @description A billing client for the service account at `options.baseUrl`. */
 export function serviceBillingClient(options: ServiceClientOptions) {
 	const root = `${options.baseUrl.replace(/\/$/u, '')}${(options.base ?? '/api/billing').replace(/\/$/u, '')}`
@@ -84,8 +87,6 @@ export function serviceBillingClient(options: ServiceClientOptions) {
 		})
 		return result.ok ? ok(result.value) : err(classify(result.error))
 	}
-	const route = (id: string, action?: string) =>
-		`reservations/${encodeURIComponent(id)}${action === undefined ? '' : `/${action}`}`
 	return {
 		/** @description Charges for work at once; the key makes it happen once. */
 		charge: async (charge: ServiceCharge): Promise<Result<DebitResponse, ServiceError>> =>

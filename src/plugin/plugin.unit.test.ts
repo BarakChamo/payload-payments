@@ -57,6 +57,62 @@ function withoutField(collection: CollectionConfig, name: string): CollectionCon
 	return { ...collection, fields }
 }
 
+/** @description The collection with `slug` in an installed config. */
+function collectionIn(config: Config, slug: string): CollectionConfig {
+	const found = config.collections?.find((collection) => collection.slug === slug)
+	if (found === undefined) {
+		throw new Error(`The config has no ${slug} collection.`)
+	}
+	return found
+}
+
+const isNamed = (field: Field, name: string) => 'name' in field && field.name === name
+
+/** @description The `beforeChange` hooks a collection runs. */
+const beforeChangeOf = (collection: CollectionConfig) => collection.hooks?.beforeChange ?? []
+
+/** @description A host's own hook, as an override would add it. */
+const hostHook = ({ data }: { data: Record<string, unknown> }) => data
+
+/**
+ * @description Fields laid out as a row holding the first, then a collapsible in an unnamed tab
+ * holding the rest.
+ */
+function laidOut(fields: readonly Field[]): Field[] {
+	const [first, ...rest] = fields
+	if (first === undefined) {
+		throw new Error('The ledger has fields.')
+	}
+	return [
+		{ type: 'row', fields: [first] },
+		{
+			type: 'tabs',
+			tabs: [{ label: 'Entry', fields: [{ type: 'collapsible', label: 'All', fields: rest }] }],
+		},
+	]
+}
+
+/** @description The ledger with its key nested under a `meta` group, which changes its data path. */
+function keyInGroup(defaults: CollectionConfig): CollectionConfig {
+	const key = defaults.fields.find((field) => isNamed(field, 'key'))
+	if (key === undefined) {
+		throw new Error('The ledger has a key.')
+	}
+	const remaining = withoutField(defaults, 'key')
+	return {
+		...remaining,
+		fields: [...remaining.fields, { name: 'meta', type: 'group', fields: [key] }],
+	}
+}
+
+/** @description The payments collection with its reference no longer unique. */
+const referenceNotUnique = (defaults: CollectionConfig): CollectionConfig => ({
+	...defaults,
+	fields: defaults.fields.map((field) =>
+		isNamed(field, 'reference') ? { ...field, unique: false } : field,
+	),
+})
+
 describe('billingPlugin', () => {
 	it('should add the billing collections and endpoints and keep the host’s own', async () => {
 		// Given: a host with a posts collection, a health endpoint and custom settings
@@ -127,26 +183,13 @@ describe('billingPlugin', () => {
 	it('should accept an override that only lays billing fields out in tabs, rows and collapsibles', async () => {
 		// Given: an override that moves every ledger field into a collapsible inside an unnamed tab,
 		// with the account in a row of its own
-		const [first, ...rest] =
-			(await billingPlugin(options)(hostConfig())).collections?.find(
-				(collection) => collection.slug === 'billing-ledger',
-			)?.fields ?? []
-		if (first === undefined) {
-			throw new Error('The ledger has fields.')
-		}
+		const installed = await billingPlugin(options)(hostConfig())
+		const { fields } = collectionIn(installed, 'billing-ledger')
 		const collections = {
 			ledger: {
 				overrides: (defaults: CollectionConfig): CollectionConfig => ({
 					...defaults,
-					fields: [
-						{ type: 'row', fields: [first] },
-						{
-							type: 'tabs',
-							tabs: [
-								{ label: 'Entry', fields: [{ type: 'collapsible', label: 'All', fields: rest }] },
-							],
-						},
-					],
+					fields: laidOut(fields),
 				}),
 			},
 		}
@@ -158,23 +201,7 @@ describe('billingPlugin', () => {
 
 	it('should refuse an override that moves a billing field into a named group', () => {
 		// Given: an override that nests the ledger key under a `meta` group, changing its data path
-		const collections = {
-			ledger: {
-				overrides: (defaults: CollectionConfig): CollectionConfig => {
-					const key = defaults.fields.find((field) => 'name' in field && field.name === 'key')
-					if (key === undefined) {
-						throw new Error('The ledger has a key.')
-					}
-					return {
-						...withoutField(defaults, 'key'),
-						fields: [
-							...withoutField(defaults, 'key').fields,
-							{ name: 'meta', type: 'group', fields: [key] },
-						],
-					}
-				},
-			},
-		}
+		const collections = { ledger: { overrides: keyInGroup } }
 		// When / Then: the plugin refuses, naming the field
 		expect(() => billingPlugin({ ...options, collections })).toThrow(
 			'The ledger override dropped billing fields: key.',
@@ -183,16 +210,7 @@ describe('billingPlugin', () => {
 
 	it('should refuse an override that drops a unique constraint billing relies on', () => {
 		// Given: an override that makes payment references non-unique
-		const collections = {
-			payments: {
-				overrides: (defaults: CollectionConfig): CollectionConfig => ({
-					...defaults,
-					fields: defaults.fields.map((field) =>
-						'name' in field && field.name === 'reference' ? { ...field, unique: false } : field,
-					),
-				}),
-			},
-		}
+		const collections = { payments: { overrides: referenceNotUnique } }
 		// When / Then: the plugin refuses, naming the collection and the field
 		expect(() => billingPlugin({ ...options, collections })).toThrow(
 			'The payments override removed the unique constraint on: reference.',
@@ -201,20 +219,19 @@ describe('billingPlugin', () => {
 
 	it('should run billing’s hooks after the host’s, even when an override replaces them', async () => {
 		// Given: one override that replaces the ledger's hooks, and one that appends to the packs'
-		const hostHook = ({ data }: { data: Record<string, unknown> }) => data
 		let ledgerHooks: readonly unknown[] = []
 		let packHooks: readonly unknown[] = []
 		const collections = {
 			ledger: {
 				overrides: (defaults: CollectionConfig): CollectionConfig => {
-					ledgerHooks = defaults.hooks?.beforeChange ?? []
+					ledgerHooks = beforeChangeOf(defaults)
 					return { ...defaults, hooks: { beforeChange: [hostHook] } }
 				},
 			},
 			creditPacks: {
 				overrides: (defaults: CollectionConfig): CollectionConfig => {
-					packHooks = defaults.hooks?.beforeChange ?? []
-					const beforeChange = [...(defaults.hooks?.beforeChange ?? []), hostHook]
+					packHooks = beforeChangeOf(defaults)
+					const beforeChange = [...beforeChangeOf(defaults), hostHook]
 					return { ...defaults, hooks: { ...defaults.hooks, beforeChange } }
 				},
 			},
@@ -222,8 +239,7 @@ describe('billingPlugin', () => {
 		// When: the plugin is applied
 		const config = await billingPlugin({ ...options, collections })(hostConfig())
 		// Then: each collection runs the host's hook first and billing's own last, once
-		const hooksOf = (slug: string) =>
-			config.collections?.find((collection) => collection.slug === slug)?.hooks?.beforeChange
+		const hooksOf = (slug: string) => beforeChangeOf(collectionIn(config, slug))
 		expect(ledgerHooks).toHaveLength(1)
 		expect(hooksOf('billing-ledger')).toStrictEqual([hostHook, ...ledgerHooks])
 		expect(hooksOf('billing-credit-packs')).toStrictEqual([hostHook, ...packHooks])

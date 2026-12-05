@@ -128,6 +128,12 @@ export async function queueBilled(
 	}
 }
 
+/**
+ * @description How many times a job has been tried; Payload 3 types the count as optional, Payload
+ * 4 does not.
+ */
+const triedOf = (job: { readonly totalTried?: number | undefined }) => job.totalTried ?? 0
+
 /** @description How many times a retries setting lets a job retry. */
 function retriesOf(retries: TaskConfig['retries']): number | undefined {
 	if (retries === undefined) {
@@ -216,7 +222,7 @@ export function billedTask<IO extends TaskShapes>(
 		inputSchema: [...(config.inputSchema ?? []), reservationField],
 		handler: async (args) => {
 			const { [RESERVATION_INPUT]: reservation } = reservationInput.parse(args.input)
-			const final = (args.job.totalTried ?? 0) >= retries
+			const final = triedOf(args.job) >= retries
 			return attempt(catalog, { req: args.req, reservation, final }, options, async () =>
 				handler(args),
 			)
@@ -249,7 +255,7 @@ export function billedWorkflow<I extends object>(
 		inputSchema: [...(config.inputSchema ?? []), reservationField],
 		handler: async (args) => {
 			const { [RESERVATION_INPUT]: reservation } = reservationInput.parse(args.job.input)
-			const final = retries !== undefined && (args.job.totalTried ?? 0) >= retries
+			const final = retries !== undefined && triedOf(args.job) >= retries
 			await attempt(catalog, { req: args.req, reservation, final }, options, async () => {
 				await handler(args)
 			})

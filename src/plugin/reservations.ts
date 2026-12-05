@@ -249,6 +249,23 @@ function keptFor(hold: Hold, ending: Ending): Result<number, InvalidReservation>
 	return ok(quantity)
 }
 
+/** @description Whether a reservation that already ended ended the way this ending asks. */
+function sameEnding(current: Reservation, ending: Ending): boolean {
+	if (current.status === 'expired') {
+		return false
+	}
+	if (ending.kind === 'release') {
+		return current.status === 'released'
+	}
+	if (ending.kind === 'fail') {
+		return current.capturedQuantity === keptOnFailure(current, current.onFailure)
+	}
+	return (
+		current.status === 'captured' &&
+		current.capturedQuantity === (ending.quantity ?? current.quantity)
+	)
+}
+
 /**
  * @description Ends a reservation once: a capture keeps all or `quantity` of it, a release refunds
  * it, and a failure keeps what its policy says. Repeating the same ending replays it; a different
@@ -294,23 +311,6 @@ export async function endReservation(
 	return result.capturedQuantity === kept.value && result.status !== 'expired'
 		? ok(result)
 		: err(ended)
-}
-
-/** @description Whether a reservation that already ended ended the way this ending asks. */
-function sameEnding(current: Reservation, ending: Ending): boolean {
-	if (current.status === 'expired') {
-		return false
-	}
-	if (ending.kind === 'release') {
-		return current.status === 'released'
-	}
-	if (ending.kind === 'fail') {
-		return current.capturedQuantity === keptOnFailure(current, current.onFailure)
-	}
-	return (
-		current.status === 'captured' &&
-		current.capturedQuantity === (ending.quantity ?? current.quantity)
-	)
 }
 
 /**

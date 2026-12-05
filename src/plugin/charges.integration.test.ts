@@ -19,6 +19,12 @@ const renders: CollectionConfig = {
 	access: open,
 	fields: [{ name: 'job', type: 'text', required: true }],
 }
+const refusedMessage = z.object({ message: z.string() })
+const refusalSchema = z.object({ errors: z.array(refusedMessage) })
+const jobSchema = z.object({ job: z.string() })
+const accountRow = z.object({ purchased: z.number(), heldCredits: z.number() })
+const accountsSchema = z.object({ accounts: z.array(accountRow) })
+
 const exports: CollectionConfig = {
 	slug: 'exports',
 	access: open,
@@ -30,10 +36,11 @@ const exports: CollectionConfig = {
 	hooks: {
 		afterChange: [
 			({ doc }) => {
-				if (doc.job === 'boom') {
+				const saved: unknown = doc
+				if (jobSchema.parse(saved).job === 'boom') {
 					throw new Error('The export could not be filed.')
 				}
-				return doc
+				return saved
 			},
 		],
 	},
@@ -89,8 +96,7 @@ async function standing(reservation: string) {
 }
 
 /** @description The message of a refused REST write. */
-const refusal = (body: Record<string, unknown>) =>
-	z.object({ errors: z.array(z.object({ message: z.string() })) }).parse(body).errors[0]?.message
+const refusal = (body: Record<string, unknown>) => refusalSchema.parse(body).errors[0]?.message
 
 // Payload 3's MongoDB adapter breaks the session on these writes (TESTING.md, known issue).
 describe.skipIf(payload3OnMongo())('a reservation-mode collection', () => {
@@ -104,8 +110,8 @@ describe.skipIf(payload3OnMongo())('a reservation-mode collection', () => {
 		})
 		// Then: the render is stored and the reservation captured
 		expect(saved.status).toBe(201)
-		expect(await standing(reservation)).toStrictEqual(['captured', 3])
-		expect((await buyer.current()).purchased).toBe(117)
+		await expect(standing(reservation)).resolves.toStrictEqual(['captured', 3])
+		await expect(buyer.current()).resolves.toMatchObject({ purchased: 117 })
 	})
 
 	it('should capture when a member of the reservation’s account saves it', async () => {
@@ -183,7 +189,7 @@ describe.skipIf(payload3OnMongo())('a debit-mode collection', () => {
 		})
 		// Then: both are stored and four coins are charged once
 		expect([first.status, again.status]).toStrictEqual([201, 201])
-		expect((await buyer.current()).purchased).toBe(116)
+		await expect(buyer.current()).resolves.toMatchObject({ purchased: 116 })
 	})
 
 	it('should refuse a write the payer cannot pay for, storing nothing', async () => {
@@ -200,9 +206,8 @@ describe.skipIf(payload3OnMongo())('a debit-mode collection', () => {
 			collection: 'exports',
 			where: { job: { equals: 'h1' } },
 		})
-		expect([saved.status, stored.totalDocs, (await buyer.current()).purchased]).toStrictEqual([
-			402, 0, 120,
-		])
+		expect([saved.status, stored.totalDocs]).toStrictEqual([402, 0])
+		await expect(buyer.current()).resolves.toMatchObject({ purchased: 120 })
 	})
 
 	it('should charge the account the collection names when the service writes', async () => {
@@ -220,7 +225,7 @@ describe.skipIf(payload3OnMongo())('a debit-mode collection', () => {
 		})
 		// Then: their account pays for the first, and the second is refused
 		expect([named.status, unnamed.status]).toStrictEqual([201, 400])
-		expect((await buyer.current()).purchased).toBe(118)
+		await expect(buyer.current()).resolves.toMatchObject({ purchased: 118 })
 	})
 
 	it('should refund the reserve when the write fails after it', async () => {
@@ -234,10 +239,8 @@ describe.skipIf(payload3OnMongo())('a debit-mode collection', () => {
 		})
 		// Then: the write fails and the five coins come back
 		const snapshot = await harness.call('/billing/accounts', { headers: buyer.headers })
-		const account = z
-			.object({ accounts: z.array(z.object({ purchased: z.number(), heldCredits: z.number() })) })
-			.parse(snapshot.body).accounts[0]
+		const { accounts } = accountsSchema.parse(snapshot.body)
 		expect(saved.status).toBeGreaterThanOrEqual(400)
-		expect(account).toStrictEqual({ purchased: 120, heldCredits: 0 })
+		expect(accounts[0]).toStrictEqual({ purchased: 120, heldCredits: 0 })
 	})
 })

@@ -51,14 +51,17 @@ export async function prepareStaffEntry(
 	const now = new Date()
 	const state = await stateOf(req.payload, catalog, account, req)
 	const sequence = state.sequence + 1
-	const { key, creditType, expiresAt, note } = input.data
+	const { key } = input.data
+	const creditType = input.data.creditType ?? undefined
+	const expiresAt = input.data.expiresAt ?? undefined
+	const note = input.data.note ?? undefined
 	const base = {
 		account: accountRef(req.payload, account),
 		credits,
 		...(key === undefined ? {} : { key }),
-		...(creditType == null ? {} : { creditType }),
-		...(expiresAt == null ? {} : { expiresAt }),
-		...(note == null ? {} : { note }),
+		...(creditType === undefined ? {} : { creditType }),
+		...(expiresAt === undefined ? {} : { expiresAt }),
+		...(note === undefined ? {} : { note }),
 		kind: 'adjustment',
 		reason: input.data.reason ?? 'adjustment',
 		sequence,

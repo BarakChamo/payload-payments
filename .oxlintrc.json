@@ -1,0 +1,110 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	// The boilerplate's shared policy, kept verbatim in .config so the two repositories can be diffed.
+	"extends": ["./.config/oxlint.json"],
+	// Ignore paths are rooted at this file; a config in .config cannot ignore its siblings.
+	"ignorePatterns": [
+		".agents/**",
+		".claude/**",
+		".openhands/**",
+		".trail/**",
+		"graft/**",
+		".tmp/**",
+		"dist/**",
+		"dev/payload-types.ts",
+		"dev/app/(payload)/**",
+		"dev/next-env.d.ts"
+	],
+	"options": { "typeAware": true, "typeCheck": true, "reportUnusedDisableDirectives": "error" },
+	"rules": {
+		// The shared policy bans importing another workspace's src; this is one package, whose dev
+		// app and examples import it through its package paths.
+		"eslint/no-restricted-imports": "off",
+		// Counts code only (blank and comment lines skipped) and allows 350 instead of 300: the largest
+		// modules (reservations, commerce endpoints) are one cohesive flow each, and splitting them to
+		// satisfy a count would scatter it.
+		"eslint/max-lines": ["error", { "max": 350, "skipBlankLines": true, "skipComments": true }],
+		// Comments here wrap across consecutive // lines; only the first line of a block starts a sentence.
+		"eslint/capitalized-comments": ["error", "always", { "ignoreConsecutiveComments": true }],
+		// The gateway contract suite is this repo’s own describe wrapper, not setup code.
+		"vitest/require-hook": ["error", { "allowedFunctionCalls": ["describeGatewayContract"] }]
+	},
+	"overrides": [
+		{
+			// Payment gateways are written with no Payload or provider SDK code, so a gateway package
+			// depends only on the gateway contract and the billing model (docs/gateways.md).
+			"files": ["src/gateway/**"],
+			"rules": {
+				"eslint/no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"group": ["payload", "payload/*", "@payloadcms/*", "stripe"],
+								"message": "Gateways are Payload-free."
+							},
+							{
+								"group": ["../plugin/*", "../stripe/*", "../../plugin/*", "../../stripe/*"],
+								"message": "Gateways depend only on the gateway contract and the billing model."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			// Tooling, the dev app and test harnesses are not library code: they pick the environment
+			// (database, ports, secrets) and run synchronous setup before anything async exists.
+			"files": [
+				"scripts/**",
+				"dev/**",
+				"playwright.config.ts",
+				"vitest.config.ts",
+				"test/e2e/**",
+				"examples/*/src/sync.ts",
+				"src/**/test-*.ts",
+				"src/**/*-test-support.ts",
+				"src/**/*-harness.ts"
+			],
+			"rules": { "node/no-process-env": "off", "node/no-sync": "off" }
+		},
+		{
+			// Config files and Playwrights globalTeardown are loaded by their tool, which requires a default export.
+			"files": [
+				"*.config.ts",
+				"*.config.js",
+				"dev/next.config.mjs",
+				"dev/payload.config.ts",
+				"test/e2e/teardown.ts"
+			],
+			"rules": { "import/no-default-export": "off" }
+		},
+		{
+			// The vitest plugin reads top-level calls as test setup; these files are not tests.
+			"files": ["dev/**", "examples/*/src/sync.ts"],
+			"rules": { "vitest/require-hook": "off" }
+		},
+		{
+			// Next bundles the dev app config with webpack, which does not define import.meta.dirname; keep fileURLToPath.
+			"files": ["dev/**"],
+			"rules": { "unicorn/prefer-import-meta-properties": "off" }
+		},
+		{
+			// A one-shot Node script awaits at its top level; nothing imports it.
+			"files": ["examples/*/src/sync.ts"],
+			"rules": { "node/no-top-level-await": "off" }
+		},
+		{
+			// Integration suites are long Given/When/Then sequences over one harness; a split would repeat it.
+			"files": ["**/*.test.ts"],
+			"rules": {
+				"eslint/max-lines": ["error", { "max": 500, "skipBlankLines": true, "skipComments": true }]
+			}
+		},
+		{
+			// The admin view is a React element tree built with hyperscript, so its calls nest as the tree does.
+			"files": ["src/admin/index.ts"],
+			"rules": { "unicorn/max-nested-calls": "off" }
+		}
+	]
+}

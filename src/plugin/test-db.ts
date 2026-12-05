@@ -9,8 +9,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import type { DatabaseAdapterObj } from 'payload'
+import { z } from 'zod'
 
 /** @description A database the suites run on. */
 export type TestDB = 'mongodb' | 'postgres' | 'sqlite'
@@ -48,6 +50,54 @@ async function freePort(): Promise<number> {
 	})
 }
 
+/** @description How long a destroyed boot's pool may take to close its connections. */
+const DRAIN_STEPS = 50
+const DRAIN_STEP_MS = 100
+
+const openRows = z.array(z.object({ open: z.number().optional() }))
+
+/** @description The part of `embedded-postgres` that opens an admin connection. */
+interface AdminConnector {
+	readonly getPgClient: () => {
+		connect: () => Promise<unknown>
+		query: (sql: string) => Promise<{ rows: unknown[] }>
+		end: () => Promise<void>
+	}
+}
+
+/**
+ * @description Waits until the server has no other client connections, so stopping it terminates
+ * nothing. A connection its pool has ended can still be closing; stopping under it raises an
+ * unhandled admin-shutdown error (57P01) from that connection.
+ */
+async function untilDisconnected(server: AdminConnector): Promise<void> {
+	const admin = server.getPgClient()
+	await admin.connect()
+	try {
+		for (let step = 0; step < DRAIN_STEPS; step += 1) {
+			const { rows } = await admin.query(
+				"select count(*)::int as open from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid()",
+			)
+			const [row] = openRows.parse(rows)
+			if ((row?.open ?? 0) === 0) {
+				return
+			}
+			await sleep(DRAIN_STEP_MS)
+		}
+	} finally {
+		await admin.end()
+	}
+}
+
+/** @description A Postgres adapter's connection pool, when the adapter has one. */
+interface PooledAdapter {
+	readonly pool?: {
+		readonly ended?: boolean
+		readonly totalCount?: number
+		readonly end: () => Promise<void>
+	}
+}
+
 /** @description A database adapter for the selected database, and how to remove it afterwards. */
 export interface TestDatabase {
 	readonly adapter: DatabaseAdapterObj
@@ -80,8 +130,12 @@ export async function createTestDatabase(kind: TestDB = testDB()): Promise<TestD
 		const port = await freePort()
 		const pg = new EmbeddedPostgres({
 			databaseDir: path.join(dir, 'data'),
-			onError: () => undefined,
-			onLog: () => undefined,
+			onError: () => {
+				// Silenced: the suites read no server logs
+			},
+			onLog: () => {
+				// Silenced: the suites read no server logs
+			},
 			password: 'postgres',
 			persistent: false,
 			port,
@@ -115,51 +169,8 @@ export async function createTestDatabase(kind: TestDB = testDB()): Promise<TestD
 	}
 }
 
-/** @description The part of `embedded-postgres` that opens an admin connection. */
-interface AdminConnector {
-	readonly getPgClient: () => {
-		connect: () => Promise<unknown>
-		query: (sql: string) => Promise<{ rows: unknown[] }>
-		end: () => Promise<void>
-	}
-}
-
-/**
- * @description Waits until the server has no other client connections, so stopping it terminates
- * nothing. A connection its pool has ended can still be closing; stopping under it raises an
- * unhandled admin-shutdown error (57P01) from that connection.
- */
-async function untilDisconnected(server: AdminConnector): Promise<void> {
-	const admin = server.getPgClient()
-	await admin.connect()
-	try {
-		for (let step = 0; step < DRAIN_STEPS; step += 1) {
-			const { rows } = await admin.query(
-				"select count(*)::int as open from pg_stat_activity where backend_type = 'client backend' and pid <> pg_backend_pid()",
-			)
-			const [row] = rows as { open?: number }[]
-			if ((row?.open ?? 0) === 0) {
-				return
-			}
-			await new Promise((resolve) => setTimeout(resolve, DRAIN_STEP_MS))
-		}
-	} finally {
-		await admin.end()
-	}
-}
-
-/** @description A Postgres adapter's connection pool, when the adapter has one. */
-interface PooledAdapter {
-	readonly pool?: {
-		readonly ended?: boolean
-		readonly totalCount?: number
-		readonly end: () => Promise<void>
-	}
-}
-
-/** @description How long a destroyed boot's pool may take to close its connections. */
-const DRAIN_STEPS = 50
-const DRAIN_STEP_MS = 100
+/** @description Whether `db` is an object, which may carry a connection pool. */
+const isPooled = (db: unknown): db is PooledAdapter => typeof db === 'object' && db !== null
 
 /**
  * @description Closes a destroyed boot's Postgres connections before its server stops. Payload 3's
@@ -167,15 +178,15 @@ const DRAIN_STEP_MS = 100
  * under a live connection raises an unhandled admin-shutdown error (57P01) from that connection.
  */
 export async function releaseConnections(db: unknown): Promise<void> {
-	const { pool } = db as PooledAdapter
-	if (pool === undefined) {
+	if (!isPooled(db) || db.pool === undefined) {
 		return
 	}
+	const { pool } = db
 	if (pool.ended !== true) {
 		await pool.end()
 		return
 	}
 	for (let step = 0; step < DRAIN_STEPS && (pool.totalCount ?? 0) > 0; step += 1) {
-		await new Promise((resolve) => setTimeout(resolve, DRAIN_STEP_MS))
+		await sleep(DRAIN_STEP_MS)
 	}
 }

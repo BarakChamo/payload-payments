@@ -7,6 +7,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import type { FailurePolicy } from '../index.js'
 import { balanceOf } from './balance.js'
@@ -17,6 +18,7 @@ import { createAccountAccess } from './product-access.js'
 let harness: CreditsHarness
 const billing = createAccountAccess(catalog)
 const MINUTE = 60_000
+const extendedSchema = z.object({ ok: z.literal(true), value: z.object({ expiresAt: z.date() }) })
 
 beforeAll(async () => {
 	harness = await bootCredits()
@@ -30,8 +32,10 @@ afterAll(async () => {
 async function funded(name: string) {
 	const buyer = await harness.person(name)
 	await harness.recordPack(buyer.account)
-	const purchased = async (now?: Date) =>
-		(await balanceOf(harness.payload, catalog, buyer.account, now)).purchased
+	const purchased = async (now?: Date) => {
+		const balance = await balanceOf(harness.payload, catalog, buyer.account, now)
+		return balance.purchased
+	}
 	return { account: buyer.account, purchased }
 }
 
@@ -73,7 +77,8 @@ describe('charging and reserving', () => {
 			quantity: 3,
 		})
 		// Then: three coins are spent once
-		expect([first.ok, again.ok && again.value.replayed]).toStrictEqual([true, true])
+		expect(first.ok).toBe(true)
+		expect(again).toMatchObject({ ok: true, value: { replayed: true } })
 		await expect(buyer.purchased()).resolves.toBe(117)
 	})
 
@@ -127,9 +132,9 @@ describe('ending a reservation', () => {
 		const first = await billing.capture(harness.payload, { reservation: hold.id })
 		const again = await billing.capture(harness.payload, { reservation: hold.id })
 		// Then: four coins stay spent and both answers say captured
-		expect([first, again].map((result) => result.ok && result.value.status)).toStrictEqual([
-			'captured',
-			'captured',
+		expect([first, again]).toMatchObject([
+			{ ok: true, value: { status: 'captured' } },
+			{ ok: true, value: { status: 'captured' } },
 		])
 		await expect(buyer.purchased()).resolves.toBe(116)
 	})
@@ -167,11 +172,9 @@ describe('ending a reservation', () => {
 			await billing.fail(harness.payload, { reservation: keeps.id }),
 		]
 		// Then: the first refunds all four, the second keeps one
-		expect(
-			failed.map((result) => result.ok && [result.value.status, result.value.capturedQuantity]),
-		).toStrictEqual([
-			['released', 0],
-			['captured', 1],
+		expect(failed).toMatchObject([
+			{ ok: true, value: { status: 'released', capturedQuantity: 0 } },
+			{ ok: true, value: { status: 'captured', capturedQuantity: 1 } },
 		])
 		await expect(buyer.purchased()).resolves.toBe(119)
 	})
@@ -256,9 +259,8 @@ describe('expiry', () => {
 			new Date(Date.now() + 2 * MINUTE),
 		)
 		// Then: it is still held, with its new expiry
-		expect(extended.ok && extended.value.expiresAt.getTime()).toBeGreaterThan(
-			Date.now() + 29 * MINUTE,
-		)
+		const { value: held } = extendedSchema.parse(extended)
+		expect(held.expiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * MINUTE)
 		expect(later?.status).toBe('held')
 	})
 })

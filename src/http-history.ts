@@ -91,23 +91,28 @@ export type PaymentsPage = z.infer<typeof paymentsPageSchema>
 
 const isoDate = z.iso.datetime().nullable()
 
+const subscriptionStatus = z.enum([
+	'incomplete',
+	'trialing',
+	'active',
+	'past_due',
+	'unpaid',
+	'canceled',
+])
+const subscriptionSchema = z.object({
+	provider: z.string(),
+	plan: z.string(),
+	status: subscriptionStatus,
+	annual: z.boolean(),
+	periodStart: isoDate,
+	periodEnd: isoDate,
+	trialEnd: isoDate,
+	cancelAt: isoDate,
+	scheduledChange: z.object({ plan: z.string(), at: z.iso.datetime() }).nullable(),
+})
 /**
  * @description `GET <base>/accounts/:id/subscription`: the account's live subscription, else its
  * latest, else `null`.
  */
-export const subscriptionResponseSchema = z.object({
-	subscription: z
-		.object({
-			provider: z.string(),
-			plan: z.string(),
-			status: z.enum(['incomplete', 'trialing', 'active', 'past_due', 'unpaid', 'canceled']),
-			annual: z.boolean(),
-			periodStart: isoDate,
-			periodEnd: isoDate,
-			trialEnd: isoDate,
-			cancelAt: isoDate,
-			scheduledChange: z.object({ plan: z.string(), at: z.iso.datetime() }).nullable(),
-		})
-		.nullable(),
-})
+export const subscriptionResponseSchema = z.object({ subscription: subscriptionSchema.nullable() })
 export type SubscriptionResponse = z.infer<typeof subscriptionResponseSchema>

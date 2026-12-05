@@ -92,15 +92,17 @@ describe('spending credits on meters', () => {
 			quantity: 2,
 			reserve: true,
 		})
-		invariant(reserved.ok && reserved.value.reservation !== undefined, 'The export is reserved.')
+		invariant(reserved.ok, 'The export is reserved.')
+		const { reservation } = reserved.value
+		invariant(reservation !== undefined, 'A reserved export names its reservation.')
 		const held = await accountOf(user.client)
-		const released = await service.client.release(reserved.value.reservation)
+		const released = await service.client.release(reservation)
 		// Then: the ten credits were held, and are back once released
 		expect(held.heldCredits).toBe(10)
 		expect(released).toStrictEqual({ ok: true, value: { released: true } })
 		await expect(accountOf(user.client)).resolves.toMatchObject({ heldCredits: 0 })
 		// And: the user's app can see the reservation was released, as it polls after a failure
-		await expect(user.client.reservation(reserved.value.reservation)).resolves.toMatchObject({
+		await expect(user.client.reservation(reservation)).resolves.toMatchObject({
 			ok: true,
 			value: { status: 'released', released: true },
 		})

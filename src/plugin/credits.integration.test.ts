@@ -4,12 +4,17 @@
  * staff adjustments, and the balance snapshot matching a full fold of the ledger.
  */
 
-import type { PayloadRequest } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { EMPTY_BALANCE, project } from '../index.js'
 import { balanceOf } from './balance.js'
-import { accountOf, bootCredits, catalog } from './credits-test-support.js'
+import {
+	accountOf,
+	bootCredits,
+	catalog,
+	hostRequest,
+	reservationOfDebit,
+} from './credits-test-support.js'
 import type { CreditsHarness } from './credits-test-support.js'
 import { stateOf } from './entries.js'
 import { debit } from './ledger.js'
@@ -110,19 +115,19 @@ describe('expiry', () => {
 	})
 })
 
-describe('staff adjustments', () => {
-	/** @description Creates ledger rows for the account as the staff user, through access control. */
-	async function staffAdjuster(account: string) {
-		const user = await harness.staffUser()
-		return async (data: Record<string, unknown>) =>
-			harness.payload.create({
-				collection: DEFAULT_SLUGS.ledger,
-				data: { account: relationIdFor(harness.payload, 'accounts', account), ...data },
-				overrideAccess: false,
-				user,
-			})
-	}
+/** @description Creates ledger rows for the account as the staff user, through access control. */
+async function staffAdjuster(account: string) {
+	const user = await harness.staffUser()
+	return async (data: Record<string, unknown>) =>
+		harness.payload.create({
+			collection: DEFAULT_SLUGS.ledger,
+			data: { account: relationIdFor(harness.payload, 'accounts', account), ...data },
+			overrideAccess: false,
+			user,
+		})
+}
 
+describe('staff adjustments', () => {
 	// Payload 3 on MongoDB: a known adapter issue with this sequence; see TESTING.md.
 	it.skipIf(payload3OnMongo())(
 		'should issue a typed lot and refuse removing more than the account holds',
@@ -161,7 +166,8 @@ describe('staff adjustments', () => {
 			// Then: the account lost one coin and the stored row carries none of the extra fields
 			const balance = await balanceOf(harness.payload, catalog, buyer.account)
 			expect([balance.purchased, balance.access.features['vip']]).toStrictEqual([119, false])
-			const [row] = (await harness.rowsOf(buyer.account)).filter((entry) => entry.credits === -1)
+			const rows = await harness.rowsOf(buyer.account)
+			const row = rows.find((entry) => entry.credits === -1)
 			expect(row).toMatchObject({ kind: 'adjustment', debt: 0 })
 			expect([row?.lots, row?.payment, row?.offer]).toStrictEqual([undefined, undefined, undefined])
 		},
@@ -211,13 +217,10 @@ describe('a host request billing wrote with', () => {
 				reserve: true,
 				overageBilling: false,
 			})
-			const reservation = reserved.ok ? reserved.value.reservation : undefined
-			if (reservation === undefined) {
-				throw new Error('A reserved debit names its reservation.')
-			}
+			const reservation = reservationOfDebit(reserved)
 			// And: a staff member's request that captures the reservation
 			const user = await harness.staffUser()
-			const req = { payload: harness.payload, context: {}, user } as PayloadRequest
+			const req = hostRequest(harness.payload, user)
 			await captureReservation(req, 'render-kay', reservation)
 			// When: the same request adds a 5-coin adjustment through access control
 			await harness.payload.create({
@@ -256,8 +259,8 @@ describe('ledger rows', () => {
 			overrideAccess: true,
 		})
 		// Then: the ledger refuses it, naming both fields
-		await expect(written).rejects.toThrow(/Sequence.*Revision|Revision.*Sequence/)
-		expect(await harness.rowsOf(buyer.account)).toStrictEqual([])
+		await expect(written).rejects.toThrow(/Sequence.*Revision|Revision.*Sequence/u)
+		await expect(harness.rowsOf(buyer.account)).resolves.toStrictEqual([])
 	})
 })
 

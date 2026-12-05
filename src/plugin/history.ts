@@ -38,10 +38,13 @@ const paymentRow = z.object({
 	confirmedAt: z.coerce.date().nullish(),
 })
 
+const optional = (name: string, value: string | undefined) =>
+	value === undefined ? {} : { [name]: value }
+
+const iso = (date: Date | undefined) => date?.toISOString() ?? null
+
 /** @description A ledger row as members see it, labelled as the account's activity reads it. */
 function historyEntry(catalog: BillingCatalog, state: BalanceState, row: LedgerRow): HistoryEntry {
-	const optional = (name: string, value: string | undefined) =>
-		value === undefined ? {} : { [name]: value }
 	return {
 		id: row.key,
 		sequence: row.sequence,
@@ -71,7 +74,6 @@ function historyEntry(catalog: BillingCatalog, state: BalanceState, row: LedgerR
 function subscriptionView(
 	record: SubscriptionRecord,
 ): NonNullable<SubscriptionResponse['subscription']> {
-	const iso = (date: Date | undefined) => date?.toISOString() ?? null
 	return {
 		provider: record.provider,
 		plan: record.plan,

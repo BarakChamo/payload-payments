@@ -16,6 +16,19 @@ interface Sent {
 	readonly body: unknown
 }
 
+/** @description The URL a fetch was asked for. */
+function urlOf(input: Parameters<typeof fetch>[0]): string {
+	if (typeof input === 'string') {
+		return input
+	}
+	return input instanceof URL ? input.href : input.url
+}
+
+/** @description The kind and code of a refused charge, or nothing for one that went through. */
+const failureOf = (
+	result: Awaited<ReturnType<ReturnType<typeof serviceBillingClient>['charge']>>,
+) => (result.ok ? undefined : [result.error.kind, result.error.code])
+
 /** @description A fetch that answers each call with the next response and records what was sent. */
 function fakeFetch(responses: readonly { status: number; body: unknown }[]) {
 	const sent: Sent[] = []
@@ -24,7 +37,7 @@ function fakeFetch(responses: readonly { status: number; body: unknown }[]) {
 		const answer = responses[next] ?? { status: 500, body: {} }
 		next += 1
 		sent.push({
-			url: String(input),
+			url: urlOf(input),
 			method: init?.method ?? 'GET',
 			headers: new Headers(init?.headers),
 			body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
@@ -118,9 +131,7 @@ describe('serviceBillingClient', () => {
 		// When: the service charges twice
 		const results = [await client.charge(charge), await client.charge(charge)]
 		// Then: both are the payer's to fix, not billing being unavailable
-		expect(
-			results.map((result) => (result.ok ? undefined : [result.error.kind, result.error.code])),
-		).toStrictEqual([
+		expect(results.map((result) => failureOf(result))).toStrictEqual([
 			['payer', 'NOT_A_MEMBER'],
 			['payer', 'NO_BILLING_ACCOUNT'],
 		])
@@ -143,7 +154,9 @@ describe('serviceBillingClient', () => {
 		const unreachable = serviceBillingClient({
 			baseUrl: 'https://cms.example.com',
 			apiKey: 'secret',
-			fetch: async () => Promise.reject(new Error('down')),
+			fetch: async () => {
+				throw new Error('down')
+			},
 		})
 		// When: the service charges four times
 		const results = [
@@ -153,9 +166,7 @@ describe('serviceBillingClient', () => {
 			await unreachable.charge(charge),
 		]
 		// Then: only the credits refusal is the payer's; the rest are billing being unavailable
-		expect(
-			results.map((result) => (result.ok ? undefined : [result.error.kind, result.error.code])),
-		).toStrictEqual([
+		expect(results.map((result) => failureOf(result))).toStrictEqual([
 			['payer', 'INSUFFICIENT_CREDITS'],
 			['unavailable', 'UNKNOWN_METER'],
 			['unavailable', 'BILLING_BUSY'],

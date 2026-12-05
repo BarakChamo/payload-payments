@@ -8,12 +8,19 @@
 
 import { expect, request as http, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
+import { z } from 'zod'
 
 import { devCustomer } from '../../dev/helpers/credentials.js'
 
 const CRON_SECRET = process.env['CRON_SECRET'] ?? 'dev-cron-secret'
 
-type Account = { id: string; name: string; purchased: number; spendableCredits: number }
+const accountSchema = z.object({
+	id: z.string(),
+	name: z.string(),
+	purchased: z.number(),
+	spendableCredits: z.number(),
+})
+type Account = z.infer<typeof accountSchema>
 
 const baseURL = (): string => {
 	const url = process.env['E2E_BASE_URL']
@@ -39,10 +46,10 @@ async function customer(): Promise<APIRequestContext> {
 async function personalAccount(context: APIRequestContext): Promise<Account> {
 	const response = await context.get('/api/billing/accounts')
 	expect(response.status()).toBe(200)
-	const { accounts } = (await response.json()) as { accounts: Account[] }
-	const [account] = accounts
-	expect(account).toBeDefined()
-	return account as Account
+	const { accounts } = z
+		.object({ accounts: z.tuple([accountSchema], accountSchema) })
+		.parse(await response.json())
+	return accounts[0]
 }
 
 async function signInAsStaff(page: Page) {
@@ -72,7 +79,7 @@ test('a customer buys a pack and the gateway’s notice confirms it', async ({ p
 		data: { accountId: before.id, pack: 'starter' },
 	})
 	expect(started.status()).toBe(200)
-	const { url } = (await started.json()) as { url: string }
+	const { url } = z.object({ url: z.string() }).parse(await started.json())
 	const reference = url.split('/').at(-1) ?? ''
 	expect(reference).toMatch(/^[0-9a-f]{32}$/u)
 

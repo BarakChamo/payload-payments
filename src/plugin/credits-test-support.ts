@@ -5,7 +5,7 @@
  */
 
 import { handleEndpoints } from 'payload'
-import type { CollectionSlug, Payload } from 'payload'
+import type { CollectionSlug, Payload, PayloadRequest } from 'payload'
 import { vi } from 'vitest'
 import { z } from 'zod'
 
@@ -114,6 +114,38 @@ export function referenceOf(response: { readonly body: unknown }): string {
 /** @description When the access an offer purchase bought ends, in epoch milliseconds. */
 export function grantEnd(response: { readonly body: Record<string, unknown> }): number {
 	return Date.parse(grantBody.parse(response.body['grant']).expiresAt)
+}
+
+const reservedDebit = z.object({
+	ok: z.literal(true),
+	value: z.object({ reservation: z.string() }),
+})
+
+/** @description The reservation a reserving debit names; fails the test when the debit was refused. */
+export function reservationOfDebit(result: unknown): string {
+	return reservedDebit.parse(result).value.reservation
+}
+
+/**
+ * @description Whether a stand-in request has the payload and context billing reads of a host
+ * request.
+ */
+const isHostRequest = (req: {
+	readonly payload: Payload
+	readonly context: object
+}): req is typeof req & PayloadRequest =>
+	typeof req.payload === 'object' && typeof req.context === 'object'
+
+/**
+ * @description A host request that carries what billing reads of one: the payload, a context and
+ * the signed-in user. Payload builds the full request only from an incoming HTTP request.
+ */
+export function hostRequest(payload: Payload, user?: PayloadRequest['user']): PayloadRequest {
+	const req = { payload, context: {}, user }
+	if (!isHostRequest(req)) {
+		throw new Error('A host request needs a payload and a context.')
+	}
+	return req
 }
 
 /** @description An account as billing reads it, from an id alone. */

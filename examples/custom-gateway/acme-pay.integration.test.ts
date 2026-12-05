@@ -58,7 +58,13 @@ async function pendingCheckout(name: string) {
 	invariant(started.ok, 'Acme sells the coins pack in naira.')
 	// Acme's checkout page ends with `acme_<reference>`.
 	const reference = z.string().parse(started.value.url.split('/acme_').at(-1))
-	return { reference, purchased: async () => (await purchased())?.purchased }
+	return {
+		reference,
+		purchased: async () => {
+			const latest = await purchased()
+			return latest?.purchased
+		},
+	}
 }
 
 describe('Acme Pay in billing', () => {

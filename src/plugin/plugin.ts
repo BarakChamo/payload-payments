@@ -127,7 +127,7 @@ function dataFields(fields: readonly Field[]): ReadonlyMap<string, Field> {
 }
 
 const isUnique = (field: Field | undefined) =>
-	field !== undefined && 'unique' in field && field.unique === true
+	field !== undefined && 'unique' in field && field.unique
 
 /** @description Hook kinds billing's collections use; each is re-applied after an override. */
 const BILLING_HOOKS = ['beforeValidate', 'beforeChange'] as const
@@ -252,6 +252,8 @@ function withBillingTab(collection: CollectionConfig): CollectionConfig {
 	const views = components.views ?? {}
 	const edit = views.edit ?? {}
 	invariant(
+		// `root?: never` on the other union member makes the check look redundant, but it is what narrows `edit`.
+		// oxlint-disable-next-line typescript/no-unnecessary-condition
 		!('root' in edit && edit.root !== undefined),
 		'The accounts collection replaces its document view; add the billing tab yourself.',
 	)

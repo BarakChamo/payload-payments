@@ -90,7 +90,7 @@ describe('queueBilled', () => {
 			['held', 0],
 			['captured', 3],
 		])
-		expect((await buyer.current()).purchased).toBe(117)
+		await expect(buyer.current()).resolves.toMatchObject({ purchased: 117 })
 	})
 
 	it('should refuse to queue work the account cannot pay for', async () => {
@@ -109,10 +109,8 @@ describe('queueBilled', () => {
 			overrideAccess: true,
 			where: { 'input.job': { equals: 'b1' } },
 		})
-		expect([refused.ok ? null : refused.error.code, waiting.totalDocs]).toStrictEqual([
-			'INSUFFICIENT_CREDITS',
-			0,
-		])
+		expect(refused).toMatchObject({ ok: false, error: { code: 'INSUFFICIENT_CREDITS' } })
+		expect(waiting.totalDocs).toBe(0)
 	})
 
 	it('should replay a job queued twice with the same input', async () => {
@@ -154,7 +152,7 @@ describe('billedTask', () => {
 			['held', 0],
 			['released', 0],
 		])
-		expect((await buyer.current()).purchased).toBe(120)
+		await expect(buyer.current()).resolves.toMatchObject({ purchased: 120 })
 	})
 })
 
@@ -173,6 +171,6 @@ describe('billedWorkflow', () => {
 		)
 		await harness.payload.jobs.run({ overrideAccess: true })
 		// Then: it is captured
-		expect(await standing(job.reservation)).toStrictEqual(['captured', 1])
+		await expect(standing(job.reservation)).resolves.toStrictEqual(['captured', 1])
 	})
 })

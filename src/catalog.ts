@@ -56,25 +56,27 @@ const offerSchema = z.object({
 })
 const policy = z.enum(['absorb', 'debt'])
 const overageSchema = z.object({ unitAmount: amount.positive() })
+const onFailure = z.union([
+	z.enum(['release', 'capture']),
+	z.object({ capture: z.int().nonnegative() }),
+])
+const reservationTermsSchema = z
+	.object({
+		ttlMinutes: z.int().positive().optional(),
+		maxTtlMinutes: z.int().positive().optional(),
+		onFailure: onFailure.optional(),
+	})
+	.refine(
+		(terms) => (terms.ttlMinutes ?? 0) <= (terms.maxTtlMinutes ?? Number.POSITIVE_INFINITY),
+		'A meter reservation’s ttlMinutes cannot exceed its maxTtlMinutes.',
+	)
 const meterSchema = z.object({
 	requiresFeature: keyName.optional(),
 	gated: z.boolean().optional(),
 	credits: amount,
 	label,
 	overage: overageSchema.optional(),
-	reservation: z
-		.object({
-			ttlMinutes: z.int().positive().optional(),
-			maxTtlMinutes: z.int().positive().optional(),
-			onFailure: z
-				.union([z.enum(['release', 'capture']), z.object({ capture: z.int().nonnegative() })])
-				.optional(),
-		})
-		.refine(
-			(terms) => (terms.ttlMinutes ?? 0) <= (terms.maxTtlMinutes ?? Number.POSITIVE_INFINITY),
-			'A meter reservation’s ttlMinutes cannot exceed its maxTtlMinutes.',
-		)
-		.optional(),
+	reservation: reservationTermsSchema.optional(),
 	unit: label,
 })
 const priceSchema = z.object({ annual: z.int().positive().optional(), monthly: z.int().positive() })

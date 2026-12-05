@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest'
 import { defineBilling } from './catalog.js'
 import { balanceStateSchema } from './ledger-schema.js'
 import { lotId } from './ledger-types.js'
-import type { Hold } from './ledger-types.js'
 import { day, entry, packEntry, plain } from './ledger.fixtures.js'
 import { project } from './ledger.js'
 import {
@@ -23,6 +22,9 @@ import {
 
 const pack = packEntry(1, 'pack')
 const paid = lotId('pack', 0)
+
+/** @description `minutes` after the first day. */
+const at = (minutes: number) => new Date(day(1).getTime() + minutes * 60_000)
 
 /** @description An account with the 120-credit pack and a hold of `quantity` one-credit renders. */
 function heldState(quantity: number, extra: Partial<Parameters<typeof entry>[0]> = {}) {
@@ -140,10 +142,8 @@ describe('extensionEntry', () => {
 		// When: it is extended to the 5th
 		const after = project(plain, [extensionEntry(held, day(5), 3, day(1))], state)
 		// Then: it expires on the 5th and still holds its credit
-		expect([holdExpiresAt(after.holds['hold:a'] as Hold), remaining(after)]).toStrictEqual([
-			day(5),
-			99,
-		])
+		const expiries = Object.values(after.holds).map((hold) => holdExpiresAt(hold))
+		expect([expiries, remaining(after)]).toStrictEqual([[day(5)], 99])
 	})
 })
 
@@ -176,6 +176,8 @@ describe('a stored balance', () => {
 		// Given: a state holding a reservation that expires on the 2nd and keeps one render on failure
 		const { state } = heldState(4, { reservedUntil: day(2), onFailure: { capture: 1 } })
 		// When: it is stored as JSON and parsed back, as the balance snapshot is
+		// JSON, not structuredClone: the snapshot is stored as JSON text, where dates become strings.
+		// oxlint-disable-next-line unicorn/prefer-structured-clone
 		const parsed = balanceStateSchema.parse(JSON.parse(JSON.stringify(state)))
 		// Then: the hold still expires on the 2nd and keeps one render
 		expect(parsed.holds['hold:a']).toMatchObject({ expiresAt: day(2), onFailure: { capture: 1 } })
@@ -209,7 +211,6 @@ describe('reservationTerms', () => {
 		const meter = reservationTerms(timed, { meter: 'render' }, day(1))
 		const defaults = reservationTerms(timed, { meter: 'token' }, day(1))
 		// Then: each expires and fails as the first of those that says
-		const at = (minutes: number) => new Date(day(1).getTime() + minutes * 60_000)
 		expect([own, meter, defaults]).toStrictEqual([
 			{ ok: true, value: { expiresAt: at(30), onFailure: 'release' } },
 			{ ok: true, value: { expiresAt: at(20), onFailure: 'capture' } },

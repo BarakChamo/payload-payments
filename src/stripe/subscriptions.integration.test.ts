@@ -200,9 +200,9 @@ describe('Stripe subscription events', () => {
 		const status = await deliver(payload, 'customer.subscription.created', subscription)
 		// Then: it is acknowledged and not recorded, and the account here stays on the free plan
 		expect(status).toBe(200)
-		await expect(subscriptionByReference(payload, 'stripe', 'sub_elsewhere')).resolves.toBe(
-			undefined,
-		)
+		await expect(
+			subscriptionByReference(payload, 'stripe', 'sub_elsewhere'),
+		).resolves.toBeUndefined()
 		const balance = await balanceOf(payload, catalog, local.id)
 		expect(balance.plan.plan).toBe('free')
 	})
@@ -337,7 +337,7 @@ describe('Stripe customers', () => {
 		// Then: Stripe creates a new customer rather than replaying one keyed by the account id (the
 		// SDK's own retry key is random)
 		expect(idempotencyKeysFor('/v1/customers')).toStrictEqual([
-			expect.stringMatching(/^stripe-node-retry-/),
+			expect.stringMatching(/^stripe-node-retry-/u),
 		])
 	})
 })

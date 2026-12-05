@@ -167,7 +167,7 @@ describe('syncStripeCatalog', () => {
 			}),
 			'GET /v1/prices': (call) => ({
 				object: 'list',
-				data: [...call.body.values()].includes(monthly.lookup_key) ? [monthly] : [],
+				data: [monthly].filter((price) => [...call.body.values()].includes(price.lookup_key)),
 				has_more: false,
 			}),
 			'POST /v1/prices': () => ({ id: 'price_new' }),

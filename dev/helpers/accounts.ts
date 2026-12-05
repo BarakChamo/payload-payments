@@ -61,14 +61,13 @@ export const devAccounts: BillingAccounts = {
 	...testAccounts,
 	session: async (payload, headers) => {
 		const { user } = await payload.auth({ headers })
-		if (user === null) {
-			return undefined
-		}
-		const parsed = userDoc.parse(user)
-		return {
-			user: { id: parsed.id, name: parsed.name ?? '' },
-			activeAccountId: headers.get('x-billing-account'),
-		}
+		const parsed = user === null ? undefined : userDoc.parse(user)
+		return parsed === undefined
+			? undefined
+			: {
+					user: { id: parsed.id, name: parsed.name ?? '' },
+					activeAccountId: headers.get('x-billing-account'),
+				}
 	},
 }
 
