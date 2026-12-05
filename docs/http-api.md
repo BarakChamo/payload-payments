@@ -94,7 +94,9 @@ Each `BillingAccount` has:
 - **Credits:**
   - `spendableCredits`, `purchased`, `heldCredits`, `includedGrant` and `debt`;
   - `balances`: per credit type, with its next expiry;
-  - `remaining`: period `credits`, and meter allowances under `meters`.
+  - `remaining`: period `credits`, and meter allowances under `meters`. Only meters the plan
+    includes units of appear in `meters`: a free plan with none sends `{}`, so treat each meter as
+    possibly absent (no allowance; every use costs credits).
 - **Access:** `features`, `limits`, `accessGrants`, and `actions`: per meter, `code`
   (`AVAILABLE`, `FEATURE_LOCKED`, `QUOTA_EXHAUSTED` or `INSUFFICIENT_CREDITS`), `message`,
   `dailyRemaining` and `resetsAt`.
