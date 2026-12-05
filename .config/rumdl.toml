@@ -1,0 +1,29 @@
+# Markdown lint policy, matching the boilerplate's shared settings.
+line-length = 100
+cache-dir = ".cache/rumdl"
+exclude = [
+	".agents",
+	".claude",
+	".openhands",
+	".trail",
+	"graft",
+	".tmp",
+	"dist",
+	"node_modules",
+	"test-results",
+	"playwright-report",
+	# Written and re-added by `next dev`.
+	"dev/AGENTS.md",
+]
+
+[MD013]
+code-blocks = false
+tables = false
+
+# The README's centered header and named anchors for headings that changed are the HTML used.
+[MD033]
+allowed-elements = ["div", "a", "img", "br", "picture", "source", "details", "summary"]
+
+[per-file-ignores]
+# The README opens with its centered header, not a bare heading.
+"README.md" = ["MD041"]
