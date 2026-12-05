@@ -30,6 +30,7 @@ const noticeBody = z.discriminatedUnion('type', [
 		disputeRef: z.string(),
 		state: z.enum(['opened', 'won', 'lost']),
 	}),
+	z.object({ type: z.literal('fraudWarning'), providerRef: z.string(), warningRef: z.string() }),
 ])
 
 /** @description A checkout as the test provider holds it. */
@@ -153,6 +154,10 @@ export function testGateway(options: TestGatewayOptions = {}): TestGateway {
 			if (body.type === 'refund') {
 				const { type: _type, ...refund } = body
 				return ok({ kind: 'refund' as const, ...refund })
+			}
+			if (body.type === 'fraudWarning') {
+				const { type: _type, ...warning } = body
+				return ok({ kind: 'fraudWarning' as const, ...warning })
 			}
 			const { type: _type, ...dispute } = body
 			return ok({ kind: 'dispute' as const, ...dispute })

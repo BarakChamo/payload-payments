@@ -148,8 +148,9 @@ a reservation is activity.
 ### `GET <base>/accounts/:id/payments?cursor&limit`
 
 The account's payments, newest first, paged the same way: `{ payments, nextCursor }`, each
-`{ reference, provider, status, pack, label, currency, amount, refunded, dispute, credits,
-createdAt, confirmedAt }` with amounts in minor units. Parse it with `paymentsPageSchema`.
+`{ reference, provider, status, pack, label, currency, amount, refunded, dispute, review,
+credits, createdAt, confirmedAt }` with amounts in minor units. `review` is `none`, `flagged`,
+`held` or `released`; see `fraudWarnings`. Parse it with `paymentsPageSchema`.
 
 ### `GET <base>/accounts/:id/subscription`
 
@@ -314,6 +315,14 @@ default, and what an empty body asks for, is everything not yet refunded.
 
 `400 INVALID_REQUEST` (an amount that isn't a positive whole number), `404 UNKNOWN_PAYMENT`,
 `409 NOT_REFUNDABLE` (not confirmed, or nothing left to refund), `502` when the gateway refuses.
+A payment held for review can be refunded without releasing it first.
+
+### `POST <base>/payments/:reference/release-review`
+
+Staff end a payment's review, such as one a fraud warning opened (the `fraudWarnings` option).
+Requires `access.payments`. A held payment's credits are spendable again; a flagged one is marked
+released. Answers `200` with the payment as `paymentSummarySchema` parses it (`review: 'released'`).
+`404 UNKNOWN_PAYMENT`, `409 NOT_UNDER_REVIEW` when the payment is neither flagged nor held.
 
 ## Subscriptions
 

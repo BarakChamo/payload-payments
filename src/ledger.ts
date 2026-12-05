@@ -185,6 +185,13 @@ function applyDispute(state: BalanceState, entry: LedgerEntry): BalanceState {
 	return { ...state, disputed: entry.dispute === 'opened' ? [...others, payment] : others }
 }
 
+function applyReview(state: BalanceState, entry: LedgerEntry): BalanceState {
+	const { payment } = entry
+	invariant(payment !== undefined, 'A review entry names its payment.')
+	const others = state.reviewing.filter((reference) => reference !== payment)
+	return { ...state, reviewing: entry.review === 'held' ? [...others, payment] : others }
+}
+
 /**
  * @description The draws an expiry or reversal recorded.
  *
@@ -217,6 +224,9 @@ function applyKind(catalog: FoldCatalog, state: BalanceState, entry: LedgerEntry
 		}
 		case 'dispute': {
 			return applyDispute(state, entry)
+		}
+		case 'review': {
+			return applyReview(state, entry)
 		}
 		default: {
 			throw new InvariantError(`Unknown ledger entry kind ${String(entry.kind)}.`)

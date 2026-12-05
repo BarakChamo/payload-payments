@@ -69,6 +69,14 @@ export function paymentsCollection(ports: CollectionPorts): CollectionConfig {
 				defaultValue: 'none',
 				required: true,
 			},
+			// Staff review of the payment, such as after a fraud warning; `held` freezes its credits.
+			{
+				name: 'review',
+				type: 'select',
+				options: ['none', 'flagged', 'held', 'released'],
+				defaultValue: 'none',
+				required: true,
+			},
 			{ name: 'pack', type: 'text', required: true },
 			{ name: 'label', type: 'text', required: true },
 			{ name: 'currency', type: 'text', required: true },
@@ -108,6 +116,11 @@ const paymentDocument = z.object({
 		.nullish()
 		.transform((value) => value ?? 0),
 	dispute: z.enum(['none', 'open', 'won', 'lost']),
+	// Rows written before reviews existed have none.
+	review: z
+		.enum(['none', 'flagged', 'held', 'released'])
+		.nullish()
+		.transform((value) => value ?? 'none'),
 	pack: z.string(),
 	label: z.string(),
 	currency: z.string(),
@@ -132,7 +145,12 @@ export type PaymentError =
 	| BillingBusy
 	| IssueError
 	| {
-			readonly code: 'UNKNOWN_PAYMENT' | 'PAYMENT_MISMATCH' | 'PAYMENT_LATE' | 'NOT_REFUNDABLE'
+			readonly code:
+				| 'UNKNOWN_PAYMENT'
+				| 'PAYMENT_MISMATCH'
+				| 'PAYMENT_LATE'
+				| 'NOT_REFUNDABLE'
+				| 'NOT_UNDER_REVIEW'
 			readonly message: string
 	  }
 
@@ -208,6 +226,7 @@ export async function createPayment(
 			provider: input.provider,
 			status: 'pending',
 			dispute: 'none',
+			review: 'none',
 			refunded: 0,
 			pack: quote.pack,
 			label: quote.label,
@@ -234,6 +253,7 @@ export interface PaymentUpdate {
 	readonly lastCheckedAt?: string
 	readonly refunded?: number
 	readonly dispute?: PaymentRecord['dispute']
+	readonly review?: PaymentRecord['review']
 }
 
 /**

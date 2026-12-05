@@ -35,6 +35,8 @@ export async function testPayload(
 		readonly host?: TestHostOptions['host']
 		/** @description Collections whose writes billing charges for. */
 		readonly charges?: TestHostOptions['charges']
+		/** @description What an early fraud warning does to its payment. */
+		readonly fraudWarnings?: TestHostOptions['fraudWarnings']
 	} = {},
 ): Promise<Payload> {
 	const database = await createTestDatabase()
@@ -49,6 +51,7 @@ export async function testPayload(
 			subscriptions: options.subscriptions,
 			host: options.host,
 			charges: options.charges,
+			fraudWarnings: options.fraudWarnings,
 		}),
 	})
 	cleanups.set(payload, database.cleanup)

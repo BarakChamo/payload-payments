@@ -41,6 +41,11 @@ A checkout uses the gateway it names (`provider`), or the first one that charges
    and a dispute once per decided state (`null` is ignored). A refund or dispute naming money billing
    did not take, such as a provider's own subscription invoice, reverses nothing and is logged
    (a dispute as a warning, since it still needs a response at the provider).
+   A `fraudWarning` hint is applied the same way, by the `providerRef` it names: with the
+   `fraudWarnings` option `log` (the default) it is logged; `flag` marks the payment's `review` as
+   `flagged`; `hold` also freezes its unspent credits until staff release it. It applies once per
+   `warningRef`, and a payment staff already released is left alone. One naming money billing did
+   not take is logged.
 5. **Unrelated.** An `unrelated` hint is handed to the subscription provider with the same name,
    when there is one and it has `receiveNotice`, so one provider keeps one webhook URL. Otherwise
    it is acknowledged and dropped.
@@ -108,6 +113,7 @@ Verify the signature, then say what the notice is about:
 { kind: 'payment', reference?, checkoutRef? } // at least one of the two
 { kind: 'refund', providerRef, refundRef, amount, succeeded }
 { kind: 'dispute', providerRef, disputeRef, state: 'opened' | 'won' | 'lost' | null }
+{ kind: 'fraudWarning', providerRef, warningRef } // optional: an early fraud warning
 { kind: 'unrelated' }
 ```
 

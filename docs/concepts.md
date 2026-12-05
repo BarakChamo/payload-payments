@@ -33,8 +33,8 @@ writers cannot both spend the same credits: the second fails its insert, rereads
 tries again (or answers `BILLING_BUSY` when contention persists, which the caller retries with the
 same key).
 
-Row kinds: `usage` (a debit), `purchase`, `adjustment`, `spend`, `expiry`, `reversal` and
-`dispute`.
+Row kinds: `usage` (a debit), `purchase`, `adjustment`, `spend`, `expiry`, `reversal`,
+`dispute` and `review`.
 
 The **balance** is a fold of the ledger. `billing-balances` caches the fold per account with the
 sequence it reached; a read folds the snapshot plus any later rows, and rebuilds the snapshot when
@@ -44,8 +44,8 @@ reaches the same state.
 Every key is an **idempotency key**. Debits, grants, spends and offer purchases replay the first
 result when called again with the same key, and answer `KEY_CONFLICT` (or `GRANT_KEY_CONFLICT`)
 when the key was used for a different request. Key prefixes the runtime writes (`hold:`,
-`outcome:`, `stripe:`, `offer:`, `payment:`, `reverse:`, `dispute:`, `expire:`) are refused in
-caller keys.
+`outcome:`, `stripe:`, `offer:`, `payment:`, `reverse:`, `dispute:`, `review:`, `expire:`) are
+refused in caller keys.
 
 ## Lots and spending order
 
@@ -171,6 +171,12 @@ With `revokeAccess` (the default), access bought with reversed credits is revoke
 A **dispute** freezes the payment's lots while it is open: they cannot be spent. A won dispute
 releases them; a lost one charges back. Each refund and each dispute state is applied once, keyed
 by the provider's refund or dispute id.
+
+A **review** is staff's look at a payment, usually after the provider's early fraud warning (the
+`fraudWarnings` option). The payment's `review` is `none`, `flagged`, `held` or `released`. A
+flagged payment is only marked; a held one also has its lots frozen by a `review` ledger row, like
+an open dispute, until staff release it (a `released` row) or refund it, which reverses the frozen
+lots without a release first. A warning applies once, and a released payment is not reviewed again.
 
 ## Subscriptions
 

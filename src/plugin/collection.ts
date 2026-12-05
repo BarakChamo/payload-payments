@@ -118,6 +118,7 @@ export function ledgerCollection(
 			{ name: 'payment', type: 'text', index: true },
 			{ name: 'debt', type: 'number', defaultValue: 0 },
 			{ name: 'dispute', type: 'select', options: ['opened', 'won', 'lost'] },
+			{ name: 'review', type: 'select', options: ['held', 'released'] },
 			{ name: 'offer', type: 'text' },
 			{ name: 'label', type: 'text' },
 			{ name: 'issuedBy', type: 'text', admin: { readOnly: true } },

@@ -161,7 +161,10 @@ export const accountOf = (id: string) => ({
  */
 export async function bootCredits(
 	billing: BillingCatalog = catalog,
-	extra: Pick<Parameters<typeof testPayload>[1] & object, 'host' | 'charges'> = {},
+	extra: Pick<
+		Parameters<typeof testPayload>[1] & object,
+		'host' | 'charges' | 'fraudWarnings'
+	> = {},
 ) {
 	const wallet = testGateway(walletOptions)
 	const payload = await testPayload(billing, {

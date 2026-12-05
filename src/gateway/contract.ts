@@ -94,6 +94,13 @@ export type NoticeHint =
 			/** @description Null while a closed dispute is undecided. */
 			readonly state: 'opened' | 'won' | 'lost' | null
 	  }
+	| {
+			readonly kind: 'fraudWarning'
+			/** @description The payment's `providerRef`. */
+			readonly providerRef: string
+			/** @description The provider's id for the warning; replays of it apply once. */
+			readonly warningRef: string
+	  }
 	| { readonly kind: 'unrelated' }
 
 /** @description A notice as it arrived. */
