@@ -82,6 +82,12 @@ See [Payment gateways](gateways.md).
 `describeGatewayContract(name, setup)` (`GatewayFixture`), `testGateway(options?)` (`TestGateway`,
 `TestGatewayOptions`) and `TEST_SIGNATURE_HEADER`. Needs `vitest`.
 
+## `payload-payments/admin`
+
+| Export                                                    | Description                                                                 |
+| --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `AccountBillingView` (`AccountBillingViewProps`)          | The account billing tab, a React server component for Payload 4's admin. See [Configuration](configuration.md#account-billing-tab). |
+
 ## `payload-payments/plugin`
 
 | Export                                                                                                                                                                                         | Description                                                                 |

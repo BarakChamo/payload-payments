@@ -142,3 +142,14 @@ test('reconcile answers only to the scheduler’s secret', async () => {
 	expect(await run.json()).toMatchObject({ checked: expect.any(Number), errors: 0 })
 	await context.dispose()
 })
+
+test('staff see an account’s billing tab', async ({ page }) => {
+	const context = await customer()
+	const account = await personalAccount(context)
+	await signInAsStaff(page)
+	const response = await page.goto(`/admin/collections/accounts/${account.id}/billing`)
+	expect(response?.status()).toBe(200)
+	await expect(page.getByRole('heading', { name: 'Balances' })).toBeVisible({ timeout: 60_000 })
+	await expect(page.getByRole('heading', { name: 'Held reservations' })).toBeVisible()
+	await expect(page.getByRole('link', { name: 'Full ledger' })).toBeVisible()
+})

@@ -58,6 +58,7 @@ export default buildConfig({
 		billingPlugin({
 			access: devAccess,
 			accounts: devAccounts,
+			admin: { accountView: true },
 			catalog,
 			hosts: ['localhost', 'localhost:*', '*.localhost', '*.localhost:*'],
 			payments: [devPay.gateway],

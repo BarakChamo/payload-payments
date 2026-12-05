@@ -40,6 +40,9 @@
 			"payload-payments/react": [
 				"./src/react.ts"
 			],
+			"payload-payments/admin": [
+				"./src/admin/index.ts"
+			],
 			"payload-payments/gateway": [
 				"./src/gateway/index.ts"
 			],

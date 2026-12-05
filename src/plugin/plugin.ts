@@ -77,7 +77,16 @@ export interface BillingPluginOptions {
 	/** @description Where the endpoints are mounted; `/billing` by default. */
 	readonly endpoints?: { readonly basePath?: string | undefined } | undefined
 	/** @description The admin navigation group; `Billing` by default. */
-	readonly admin?: { readonly group?: string | undefined } | undefined
+	readonly admin?:
+		| {
+				readonly group?: string | undefined
+				/**
+				 * @description Adds a Billing tab to the accounts collection's documents: the account
+				 * overview from `payload-payments/admin`. Payload 4 only; off by default.
+				 */
+				readonly accountView?: boolean | undefined
+		  }
+		| undefined
 	/**
 	 * @description Host collections whose creates pay for their work, by slug. See
 	 * `CollectionCharge`.
@@ -229,6 +238,42 @@ function hostCollections(
 	})
 }
 
+/** @description Where the account overview component is, for Payload's import map. */
+const ACCOUNT_VIEW = 'payload-payments/admin#AccountBillingView'
+
+/**
+ * @description The accounts collection with a Billing tab on its documents.
+ *
+ * @throws { InvariantError } When the collection replaces its whole document view with `root`.
+ */
+function withBillingTab(collection: CollectionConfig): CollectionConfig {
+	const admin = collection.admin ?? {}
+	const components = admin.components ?? {}
+	const views = components.views ?? {}
+	const edit = views.edit ?? {}
+	invariant(!('root' in edit && edit.root !== undefined), 'The accounts collection replaces its document view; add the billing tab yourself.')
+	return {
+		...collection,
+		admin: {
+			...admin,
+			components: {
+				...components,
+				views: {
+					...views,
+					edit: {
+						...edit,
+						billing: {
+							Component: ACCOUNT_VIEW,
+							path: '/billing',
+							tab: { label: 'Billing', href: '/billing' },
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
 /**
  * @description Installs billing into a Payload config.
  *
@@ -259,9 +304,17 @@ export function billingPlugin(options: BillingPluginOptions): Plugin {
 	const collections = billingCollections(options, ports)
 	const disabled = options.disabled === true
 	const charges = Object.entries(options.charges ?? {})
+	const basePath = options.endpoints?.basePath ?? '/billing'
 	return (config: Config): Config => ({
 		...config,
-		collections: [...hostCollections(catalog, config.collections ?? [], charges), ...collections],
+		collections: [
+			...hostCollections(catalog, config.collections ?? [], charges).map((collection) =>
+				options.admin?.accountView === true && collection.slug === accounts.slug
+					? withBillingTab(collection)
+					: collection,
+			),
+			...collections,
+		],
 		endpoints: [
 			...(config.endpoints ?? []),
 			...(disabled
@@ -269,7 +322,7 @@ export function billingPlugin(options: BillingPluginOptions): Plugin {
 				: billingEndpoints({
 						catalog,
 						access,
-						basePath: options.endpoints?.basePath ?? '/billing',
+						basePath,
 						hosts: options.hosts,
 						subscriptions: options.subscriptions,
 						gateways,
@@ -279,7 +332,14 @@ export function billingPlugin(options: BillingPluginOptions): Plugin {
 		],
 		custom: {
 			...config.custom,
-			[CONTEXT_KEY]: new BillingContext(accounts, access, slugs, options.subscriptions, options.catalog),
+			[CONTEXT_KEY]: new BillingContext(
+				accounts,
+				access,
+				slugs,
+				options.subscriptions,
+				options.catalog,
+				basePath,
+			),
 		},
 		onInit: async (payload) => {
 			await config.onInit?.(payload)
