@@ -124,6 +124,8 @@ The account's ledger rows, newest first, `limit` at a time (50 by default, at mo
 		credits, // what purchases and adjustments added (negative to remove)
 		debt, reason?, label?, offer?, payment?, note?,
 		counted, // false for backfilled rows that never counted toward the balance
+		activity, // false for a capture's bookkeeping row
+		display: { label, credits }, // as the balance's `history` shows the row
 	}],
 	nextCursor: string | null,
 }
@@ -134,6 +136,12 @@ Members see only the rows that count toward the balance. Rows a backfill placed 
 
 A reservation, its outcome and any extension are rows here like any other: the hold carries the
 debit's key as `operation`, and its outcome is keyed `outcome:<reservation>`.
+
+`display` is the row as the account's activity reads it: the same label and rounded credit change
+the balance's `history` shows, so a paged history and the snapshot agree without copying their
+rules. `activity` is `false` for a capture's row, which keeps what the reservation already took;
+the balance's `history` leaves those out, and an activity view filters on it. The released part of
+a reservation is activity.
 
 ### `GET <base>/accounts/:id/payments?cursor&limit`
 

@@ -51,6 +51,19 @@ const client = createBillingClient(catalog, forwardingFetch(await headers()), {
 })
 ```
 
+A server component can read the snapshot this way and hand it to `BillingProvider` as `initial`, so
+billing shows on the first render instead of after hydration and a round trip:
+
+```tsx
+// app/layout.tsx (a server component)
+export default async function Layout({ children }: { children: ReactNode }) {
+	const client = createBillingClient(catalog, forwardingFetch(await headers()), {
+		base: 'https://cms.example.com/api/billing',
+	})
+	return <BillingProvider initial={await client.getAccounts()}>{children}</BillingProvider>
+}
+```
+
 ```ts
 const bought = await client.buyPack(accountId, 'starter', { currency: 'eur' })
 if (bought.ok) {
@@ -186,7 +199,8 @@ export const { BillingProvider, useBillingAccount, useBillingAction, useBillingF
 
 Mount one `BillingProvider` per signed-in session. It loads the snapshot, reloads it when the
 window regains focus, and reloads it when the next date in it passes (a period end, a trial end, a
-grant expiry, a daily limit reset).
+grant expiry, a daily limit reset). Given `initial`, a snapshot read on the server, it renders that
+first and skips the load on mount; focus and dates still reload it.
 
 | Hook                       | Returns                                                                                              |
 | -------------------------- | ---------------------------------------------------------------------------------------------------- |

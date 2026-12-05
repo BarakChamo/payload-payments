@@ -3,15 +3,16 @@
 
 import { invariant } from '@tenets/invariant'
 import type { Result } from '@tenets/result'
-import { createContext, createElement, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, createElement, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import type { AccountsResponse } from './http.js'
 import { snapshotReader } from './snapshot.js'
 
-type Snapshot<T extends AccountsResponse> = Result<T, { readonly message: string }>
+/** @description An account read as the provider holds it: the accounts, or why they could not be read. */
+export type BillingSnapshot<T extends AccountsResponse> = Result<T, { readonly message: string }>
 interface BillingState<T extends AccountsResponse> {
-	readonly snapshot: Snapshot<T> | undefined
+	readonly snapshot: BillingSnapshot<T> | undefined
 	readonly refresh: () => Promise<void>
 }
 
@@ -32,17 +33,33 @@ function nextChange(billing: AccountsResponse) {
 	return Math.min(...upcoming, 86_400_000)
 }
 
+/** @description What a `BillingProvider` takes. */
+export interface BillingProviderProps<T extends AccountsResponse> {
+	readonly children?: ReactNode
+	/**
+	 * @description A snapshot the server already read for this request, such as `getAccounts` through
+	 * `forwardingFetch`: the first render shows it, and the provider skips its mount-time load.
+	 */
+	readonly initial?: BillingSnapshot<T> | undefined
+}
+
 /** @description Bind once to the product's read operation and action keys. Mount per signed-in user. */
 export function createBillingHooks<
 	T extends AccountsResponse,
 	Meter extends T['catalog']['meters'][number]['key'],
->(load: () => Promise<Snapshot<T>>, keys: readonly Meter[]) {
+>(load: () => Promise<BillingSnapshot<T>>, keys: readonly Meter[]) {
 	const Context = createContext<BillingState<T> | null>(null)
-	function BillingProvider({ children }: { readonly children: ReactNode }) {
-		const [snapshot, setSnapshot] = useState<Snapshot<T>>()
+	function BillingProvider({ children, initial }: BillingProviderProps<T>) {
+		const [snapshot, setSnapshot] = useState<BillingSnapshot<T> | undefined>(initial)
 		const refresh = useMemo(() => snapshotReader(load, setSnapshot), [])
+		// A seeded snapshot is fresh: the first mount uses it rather than loading again.
+		const seeded = useRef(initial !== undefined)
 		useEffect(() => {
-			void refresh()
+			if (seeded.current) {
+				seeded.current = false
+			} else {
+				void refresh()
+			}
 			const focused = () => {
 				void refresh()
 			}

@@ -63,7 +63,7 @@ export async function accountOverview(
 	const balance = await balanceOf(payload, catalog, account.id, now, false)
 	const [subscription, ledger, payments] = await Promise.all([
 		latestSubscription(payload, account.id),
-		ledgerPage(payload, account.id, { limit: OVERVIEW_ROWS, staff: true }),
+		ledgerPage(payload, catalog, account.id, { limit: OVERVIEW_ROWS, staff: true }, balance.state),
 		paymentsPage(payload, account.id, { page: 1, limit: OVERVIEW_ROWS }),
 	])
 	const reservations = Object.values(balance.state.holds)

@@ -258,6 +258,9 @@ export const { BillingProvider, useBillingAccount, useBillingAction } = createBi
 )
 ```
 
+A server component that already read `getAccounts` through `forwardingFetch` passes it as
+`<BillingProvider initial={snapshot}>`, so billing shows on the first render.
+
 → [Client and React](docs/client.md) · [HTTP API](docs/http-api.md)
 
 ## What the plugin adds
