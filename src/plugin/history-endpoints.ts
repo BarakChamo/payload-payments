@@ -58,7 +58,10 @@ export function historyEndpoints(input: BillingEndpointInput): Endpoint[] {
 					return 'refusal' in access ? access.refusal : invalidPage()
 				}
 				return Response.json(
-					await ledgerPage(request.payload, access.account, { ...page, staff: access.staff }),
+					await ledgerPage(request.payload, input.catalog, access.account, {
+						...page,
+						staff: access.staff,
+					}),
 				)
 			},
 		},

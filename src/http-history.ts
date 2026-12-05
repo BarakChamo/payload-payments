@@ -41,6 +41,13 @@ export const historyEntrySchema = z.object({
 	 * position never did; only staff see them.
 	 */
 	counted: z.boolean(),
+	/**
+	 * @description Whether the row is activity the account sees, as the balance's `history` shows it.
+	 * A capture's row is bookkeeping (`false`): its reservation's row already took the credits.
+	 */
+	activity: z.boolean(),
+	/** @description The row's label and the credits it moved, rounded, as the balance's `history` shows them. */
+	display: z.object({ label: z.string(), credits: z.number() }),
 })
 export type HistoryEntry = z.infer<typeof historyEntrySchema>
 

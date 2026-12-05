@@ -61,8 +61,9 @@ React](client.md).
 
 ## `payload-payments/react`
 
-`createBillingHooks(load, meters)` returns `BillingProvider`, `useBillingAccount`,
-`useBillingAction`, `useBillingFeature` and `useBillingLimit`. See
+`createBillingHooks(load, meters)` returns `BillingProvider` (`{ children, initial? }`,
+`BillingProviderProps`), `useBillingAccount`, `useBillingAction`, `useBillingFeature` and
+`useBillingLimit`. `BillingSnapshot<T>` is the `Result` the provider holds. See
 [Client and React](client.md#react-hooks).
 
 ## `payload-payments/gateway`

@@ -7,7 +7,10 @@
 import type { Payload, Where } from 'payload'
 import { z } from 'zod'
 
+import type { BalanceState, BillingCatalog } from '../index.js'
 import type { HistoryEntry, HistoryPage, PaymentSummary, PaymentsPage, SubscriptionResponse } from '../http-history.js'
+import { activityOf, isActivity } from './balance.js'
+import { stateOf } from './entries.js'
 import { slugsOf } from './ports.js'
 import { ledgerRow } from './rows.js'
 import type { LedgerRow } from './rows.js'
@@ -29,8 +32,8 @@ const paymentRow = z.object({
 	confirmedAt: z.coerce.date().nullish(),
 })
 
-/** @description A ledger row as members see it. */
-function historyEntry(row: LedgerRow): HistoryEntry {
+/** @description A ledger row as members see it, labelled as the account's activity reads it. */
+function historyEntry(catalog: BillingCatalog, state: BalanceState, row: LedgerRow): HistoryEntry {
 	const optional = (name: string, value: string | undefined) => (value === undefined ? {} : { [name]: value })
 	return {
 		id: row.key,
@@ -45,6 +48,8 @@ function historyEntry(row: LedgerRow): HistoryEntry {
 		credits: row.credits,
 		debt: row.debt,
 		counted: row.sequence > 0,
+		activity: isActivity(row),
+		display: activityOf(catalog, row, state),
 		...optional('operation', row.operation),
 		...optional('meter', row.meter),
 		...optional('reason', row.reason),
@@ -76,12 +81,15 @@ function subscriptionView(record: SubscriptionRecord): NonNullable<SubscriptionR
 
 /**
  * @description A page of the account's ledger, newest first, before `cursor` (a sequence). Backfilled
- * rows sit at non-positive positions and never counted: only `staff` see them.
+ * rows sit at non-positive positions and never counted: only `staff` see them. Rows are labelled
+ * against `state`, the account's balance state, read when the caller has none.
  */
 export async function ledgerPage(
 	payload: Payload,
+	catalog: BillingCatalog,
 	account: string,
 	page: { readonly cursor?: number | undefined; readonly limit: number; readonly staff: boolean },
+	state?: BalanceState,
 ): Promise<HistoryPage> {
 	const position: Where[] = [
 		page.cursor === undefined ? { sequence: { exists: true } } : { sequence: { less_than: page.cursor } },
@@ -100,7 +108,8 @@ export async function ledgerPage(
 	const rows = found.docs.slice(0, page.limit).map((document) => ledgerRow.parse(document))
 	const last = rows.at(-1)
 	const more = found.docs.length > page.limit && last !== undefined
-	return { entries: rows.map(historyEntry), nextCursor: more ? String(last.sequence) : null }
+	const labelled = state ?? (await stateOf(payload, catalog, account))
+	return { entries: rows.map((row) => historyEntry(catalog, labelled, row)), nextCursor: more ? String(last.sequence) : null }
 }
 
 /** @description A page of the account's payments, newest first; pages count from 1. */

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.2 (2026-12-05)
+
+### Added
+
+- Each `GET <base>/accounts/:id/ledger` row carries `display: { label, credits }`, the label and
+  rounded credit change the balance's `history` shows, and `activity`, `false` for a capture's
+  bookkeeping row. A paged history now matches the snapshot without copying its rules.
+- `BillingProvider` takes `initial`, a snapshot read on the server (such as `getAccounts` through
+  `forwardingFetch`). The first render shows it and the mount-time load is skipped; focus and
+  date-driven reloads are unchanged. `BillingProviderProps` and `BillingSnapshot` are exported, and
+  `children` is optional.
+
 ## 0.3.1 (2026-12-05)
 
 ### Fixed

@@ -54,6 +54,28 @@ describe('GET /accounts/:id/ledger', () => {
 		expect([first.nextCursor === null, second.nextCursor]).toStrictEqual([false, null])
 	})
 
+	it('should label each row and give its credit change as the snapshot’s activity does', async () => {
+		// Given: a person who bought a pack, spent a coin, and had two renders reserved then captured
+		const buyer = await spender('amy', 1)
+		const held = await harness.call('/billing/debit', {
+			headers: harness.service.headers,
+			body: { userId: buyer.userId, key: 'amy:render', meter: 'render', quantity: 2, reserve: true },
+		})
+		const reservation = String(held.body['reservation'])
+		await harness.call(`/billing/reservations/${reservation}/capture`, { headers: harness.service.headers, body: {} })
+		// When: they read their ledger
+		const page = historyPageSchema.parse(
+			(await harness.call(`/billing/accounts/${buyer.account}/ledger`, { headers: buyer.headers })).body,
+		)
+		// Then: each row carries its label and net credits, and the capture is bookkeeping, not activity
+		expect(page.entries.map((entry) => [entry.display.label, entry.display.credits, entry.activity])).toStrictEqual([
+			['Adjustment', 0, false],
+			['Renders', -2, true],
+			['Episode', -1, true],
+			['100 coins', 120, true],
+		])
+	})
+
 	it('should hide backfilled rows that never counted from members, and flag them for staff', async () => {
 		// Given: a person who bought a pack and spent once, with two rows backfilled at −1 and −2
 		const buyer = await spender('ava', 1)

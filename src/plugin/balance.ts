@@ -88,6 +88,18 @@ const HISTORY_CREDITS: Readonly<Record<LedgerRow['kind'], (row: LedgerRow) => nu
 	dispute: () => 0,
 }
 
+/**
+ * @description Whether a row is activity the account sees, rather than bookkeeping: a capture keeps
+ * what its reservation already took, so only the unused part it returns counts.
+ */
+export const isActivity = (row: LedgerRow) => !row.key.startsWith('outcome:') || row.quantity < 0
+
+/** @description How a row reads in the account's activity: its label and the credits it moved. */
+export const activityOf = (catalog: BillingCatalog, row: LedgerRow, state: BalanceState) => ({
+	label: HISTORY_LABELS[row.kind](catalog, row, state),
+	credits: roundCredits(catalog, HISTORY_CREDITS[row.kind](row)),
+})
+
 /** @description The account's latest activity, newest first; captures are bookkeeping, not activity. */
 async function recentActivity(
 	payload: Payload,
@@ -107,14 +119,9 @@ async function recentActivity(
 	})
 	return found.docs
 		.map((document) => ledgerRow.parse(document))
-		.filter((row) => !row.key.startsWith('outcome:') || row.quantity < 0)
+		.filter(isActivity)
 		.slice(0, HISTORY)
-		.map((row) => ({
-			id: row.key,
-			date: row.createdAt.toISOString(),
-			label: HISTORY_LABELS[row.kind](catalog, row, state),
-			credits: roundCredits(catalog, HISTORY_CREDITS[row.kind](row)),
-		}))
+		.map((row) => ({ id: row.key, date: row.createdAt.toISOString(), ...activityOf(catalog, row, state) }))
 }
 
 /**
