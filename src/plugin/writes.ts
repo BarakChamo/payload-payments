@@ -28,8 +28,8 @@ interface BillingUpdate extends BillingCreate {
  * without a cast.
  */
 export interface BillingWrites {
-	create(options: BillingCreate): Promise<unknown>
-	update(options: BillingUpdate): Promise<{ readonly docs: readonly unknown[] }>
+	create: (options: BillingCreate) => Promise<unknown>
+	update: (options: BillingUpdate) => Promise<{ readonly docs: readonly unknown[] }>
 }
 
 /** @description The Local API's writes for billing's own collections. */

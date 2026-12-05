@@ -93,7 +93,7 @@ describe('reserving over HTTP', () => {
 			400,
 			{ code: 'INVALID_RESERVATION' },
 		])
-		expect((await buyer.current()).purchased).toBe(120)
+		await expect(buyer.current()).resolves.toMatchObject({ purchased: 120 })
 	})
 })
 
@@ -142,7 +142,7 @@ describe('ending a reservation over HTTP', () => {
 			'released',
 			true,
 		])
-		expect((await buyer.current()).purchased).toBe(120)
+		await expect(buyer.current()).resolves.toMatchObject({ purchased: 120 })
 	})
 
 	it('should fail a reservation under its policy', async () => {
@@ -205,7 +205,7 @@ describe('ending a reservation over HTTP', () => {
 		})
 		// Then: it is released and the account is whole
 		expect([released.status, released.body['status']]).toStrictEqual([200, 'released'])
-		expect((await buyer.current()).purchased).toBe(120)
+		await expect(buyer.current()).resolves.toMatchObject({ purchased: 120 })
 	})
 
 	it('should keep the old release route', async () => {

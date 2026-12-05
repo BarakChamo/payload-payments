@@ -98,12 +98,12 @@ describe('payments through another provider', () => {
 	})
 })
 
-describe('payments staff record by hand', () => {
-	/** @description Staff record a payment of a pack for the account. */
-	async function record(body: Record<string, unknown>) {
-		return harness.call('/billing/payments', { headers: harness.staff.headers, body })
-	}
+/** @description Staff record a payment of a pack for the account. */
+async function record(body: Record<string, unknown>) {
+	return harness.call('/billing/payments', { headers: harness.staff.headers, body })
+}
 
+describe('payments staff record by hand', () => {
 	it('should grant a pack once when staff send the same payment twice', async () => {
 		// Given: a person, and a bank transfer staff record with a key
 		const buyer = await harness.person('wire')

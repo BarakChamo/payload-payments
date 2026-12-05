@@ -84,11 +84,10 @@ export const accounts: BillingAccounts = {
 	},
 	session: async (payload, headers) => {
 		const { user } = await payload.auth({ headers })
-		if (user === null) {
-			return undefined
-		}
-		const signedIn = userDoc.parse(user)
-		return { user: { id: signedIn.id, name: signedIn.email }, activeAccountId: null }
+		const signedIn = user === null ? undefined : userDoc.parse(user)
+		return signedIn === undefined
+			? undefined
+			: { user: { id: signedIn.id, name: signedIn.email }, activeAccountId: null }
 	},
 }
 

@@ -60,6 +60,11 @@ export interface PageRequest {
 	readonly limit?: number | undefined
 }
 
+const reservationRoute = (id: string, action?: string) =>
+	`reservations/${encodeURIComponent(id)}${action === undefined ? '' : `/${action}`}`
+const accountRoute = (accountId: string, record: string) =>
+	`accounts/${encodeURIComponent(accountId)}/${record}`
+
 export function createBillingClient<
 	M extends string,
 	P extends string,
@@ -80,10 +85,6 @@ export function createBillingClient<
 			...(body === undefined ? {} : { body }),
 		})
 	}
-	const reservationRoute = (id: string, action?: string) =>
-		`reservations/${encodeURIComponent(id)}${action === undefined ? '' : `/${action}`}`
-	const accountRoute = (accountId: string, record: string) =>
-		`accounts/${encodeURIComponent(accountId)}/${record}`
 	return {
 		/**
 		 * @description The subscription provider's checkout for a paid plan; `returnUrl` is on this

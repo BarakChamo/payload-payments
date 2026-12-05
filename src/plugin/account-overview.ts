@@ -8,7 +8,7 @@ import type { Payload } from 'payload'
 
 import type { HistoryEntry, PaymentSummary, SubscriptionResponse } from '../http-history.js'
 import { holdExpired, holdExpiresAt } from '../index.js'
-import type { BillingCatalog, FailurePolicy } from '../index.js'
+import type { BillingCatalog, FailurePolicy, Hold } from '../index.js'
 import { accountById } from './accounts.js'
 import type { Account } from './accounts.js'
 import { latestSubscription, ledgerPage, paymentsPage } from './history.js'
@@ -26,6 +26,19 @@ interface HeldReservation {
 	readonly credits: number
 	readonly expiresAt: string
 	readonly onFailure: FailurePolicy
+}
+
+/** @description A hold as the overview lists it. */
+function heldReservation(hold: Hold): HeldReservation {
+	return {
+		id: hold.key,
+		operation: hold.operation,
+		quantity: hold.quantity,
+		credits: hold.credits,
+		expiresAt: holdExpiresAt(hold).toISOString(),
+		onFailure: hold.onFailure ?? 'release',
+		...(hold.meter === undefined ? {} : { meter: hold.meter }),
+	}
 }
 
 /** @description One account's billing at a glance. */
@@ -68,15 +81,7 @@ export async function accountOverview(
 	])
 	const reservations = Object.values(balance.state.holds)
 		.filter((hold) => !holdExpired(hold, now))
-		.map((hold) => ({
-			id: hold.key,
-			operation: hold.operation,
-			quantity: hold.quantity,
-			credits: hold.credits,
-			expiresAt: holdExpiresAt(hold).toISOString(),
-			onFailure: hold.onFailure ?? 'release',
-			...(hold.meter === undefined ? {} : { meter: hold.meter }),
-		}))
+		.map((hold) => heldReservation(hold))
 	return {
 		account,
 		plan: balance.plan.plan,

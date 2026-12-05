@@ -23,6 +23,34 @@ afterAll(async () => {
 	await harness.payload.destroy()
 })
 
+/** @description The body of a GET sent with `headers`. */
+async function getBody(path: string, headers: Record<string, string>) {
+	const response = await harness.call(path, { headers })
+	return response.body
+}
+
+/**
+ * @description Every entry of a ledger read `limit` rows at a time, following cursors for at most
+ * `maxPages`.
+ */
+async function readThrough(
+	path: string,
+	headers: Record<string, string>,
+	limit: number,
+	maxPages: number,
+) {
+	const entries = []
+	let cursor: string | null = ''
+	// Bounded by maxPages.
+	for (let page = 0; page < maxPages && cursor !== null; page += 1) {
+		const query = cursor === '' ? `?limit=${limit}` : `?limit=${limit}&cursor=${cursor}`
+		const next = historyPageSchema.parse(await getBody(`${path}${query}`, headers))
+		entries.push(...next.entries)
+		cursor = next.nextCursor
+	}
+	return entries
+}
+
 /** @description A person who bought the coin pack and spent `spends` single coins. */
 async function spender(name: string, spends: number) {
 	const buyer = await harness.person(name)
@@ -39,21 +67,12 @@ describe('GET /accounts/:id/ledger', () => {
 		const buyer = await spender('ada', 3)
 		const path = `/billing/accounts/${buyer.account}/ledger`
 		// When: they read it two rows at a time
-		const first = historyPageSchema.parse(
-			(await harness.call(`${path}?limit=2`, { headers: buyer.headers })).body,
-		)
+		const first = historyPageSchema.parse(await getBody(`${path}?limit=2`, buyer.headers))
 		const second = historyPageSchema.parse(
-			(
-				await harness.call(`${path}?limit=2&cursor=${String(first.nextCursor)}`, {
-					headers: buyer.headers,
-				})
-			).body,
+			await getBody(`${path}?limit=2&cursor=${String(first.nextCursor)}`, buyer.headers),
 		)
 		// Then: the spends come newest first, then the purchase, and the last page has no cursor
-		const kinds = [...first.entries, ...second.entries].map((entry) => [
-			entry.kind,
-			entry.label ?? null,
-		])
+		const kinds = [...first.entries, ...second.entries].map((entry) => [entry.kind, entry.label])
 		expect(kinds).toStrictEqual([
 			['spend', 'Episode'],
 			['spend', 'Episode'],
@@ -83,8 +102,7 @@ describe('GET /accounts/:id/ledger', () => {
 		})
 		// When: they read their ledger
 		const page = historyPageSchema.parse(
-			(await harness.call(`/billing/accounts/${buyer.account}/ledger`, { headers: buyer.headers }))
-				.body,
+			await getBody(`/billing/accounts/${buyer.account}/ledger`, buyer.headers),
 		)
 		// Then: each row carries its label and net credits, and the capture is bookkeeping, not activity
 		expect(
@@ -118,21 +136,9 @@ describe('GET /accounts/:id/ledger', () => {
 			})
 		}
 		const path = `/billing/accounts/${buyer.account}/ledger`
-		const read = async (headers: Record<string, string>, query: string) =>
-			historyPageSchema.parse((await harness.call(`${path}${query}`, { headers })).body)
-		// When: the member reads it, and staff page through it one row at a time
-		const member = await read(buyer.headers, '')
-		const staff = []
-		let cursor: string | null = ''
-		// Bounded: four rows, one per page.
-		for (let page = 0; page < 5 && cursor !== null; page += 1) {
-			const next = await read(
-				harness.staff.headers,
-				`?limit=1${cursor === '' ? '' : `&cursor=${cursor}`}`,
-			)
-			staff.push(...next.entries)
-			cursor = next.nextCursor
-		}
+		// When: the member reads it, and staff page through it one row at a time (four rows, five pages)
+		const member = historyPageSchema.parse(await getBody(path, buyer.headers))
+		const staff = await readThrough(path, harness.staff.headers, 1, 5)
 		// Then: the member sees only the rows that count; staff see all four, the backfill last, flagged
 		expect(member.entries.map((entry) => [entry.sequence, entry.counted])).toStrictEqual([
 			[2, true],
@@ -202,11 +208,7 @@ describe('GET /accounts/:id/subscription', () => {
 		// When: each reads theirs
 		const read = async (person: typeof plain) =>
 			subscriptionResponseSchema.parse(
-				(
-					await harness.call(`/billing/accounts/${person.account}/subscription`, {
-						headers: person.headers,
-					})
-				).body,
+				await getBody(`/billing/accounts/${person.account}/subscription`, person.headers),
 			)
 		// Then: one has the active plan and the other none
 		expect([await read(subscribed), await read(plain)]).toMatchObject([

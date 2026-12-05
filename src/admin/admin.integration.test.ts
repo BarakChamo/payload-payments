@@ -9,9 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { accountOverview } from '../plugin/account-overview.js'
-import { bootCredits } from '../plugin/credits-test-support.js'
+import { bootCredits, catalog } from '../plugin/credits-test-support.js'
 import type { CreditsHarness } from '../plugin/credits-test-support.js'
-import { catalog } from '../plugin/credits-test-support.js'
 import { AccountBillingView } from './index.js'
 
 let harness: CreditsHarness
@@ -85,7 +84,7 @@ describe('accountOverview', () => {
 
 	it('should answer nothing for an account that does not exist', async () => {
 		// Given / When / Then: no such account
-		expect(await accountOverview(harness.payload, catalog, '999999')).toBeUndefined()
+		await expect(accountOverview(harness.payload, catalog, '999999')).resolves.toBeUndefined()
 	})
 })
 

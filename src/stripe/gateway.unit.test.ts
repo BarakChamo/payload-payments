@@ -80,12 +80,12 @@ describe('Stripe payments.startCheckout', () => {
 		// When: billing opens a pack checkout
 		await gateway.startCheckout(packCheckout)
 		// Then: the line item is tax-exclusive, and Checkout calculates no tax
-		const session = lastPosted()
-		expect(session).toMatchObject({
+		const posted = lastPosted()
+		expect(posted).toMatchObject({
 			'line_items[0][price_data][unit_amount]': '500',
 			'line_items[0][price_data][tax_behavior]': 'exclusive',
 		})
-		expect(session['automatic_tax[enabled]']).toBeUndefined()
+		expect(posted['automatic_tax[enabled]']).toBeUndefined()
 	})
 
 	it('should have Stripe Tax add tax on top and keep the address it collects, when asked', async () => {
@@ -109,15 +109,25 @@ describe('Stripe payments.startCheckout', () => {
 	})
 })
 
+const dispute = (status: string) => ({
+	id: 'dp_status',
+	object: 'dispute',
+	payment_intent: 'pi_disputed',
+	amount: 500,
+	status,
+})
+
+const refund = (status: string) => ({
+	id: 're_lookup',
+	object: 'refund',
+	amount: 540,
+	payment_intent: 'pi_refunded',
+	status,
+	metadata: {},
+})
+
 describe('Stripe payments.readNotice', () => {
 	const gateway = stripeBilling(catalog, settings, fake).payments
-	const dispute = (status: string) => ({
-		id: 'dp_status',
-		object: 'dispute',
-		payment_intent: 'pi_disputed',
-		amount: 500,
-		status,
-	})
 
 	it.each([
 		['charge.dispute.created', 'needs_response', 'opened'],
@@ -149,15 +159,6 @@ describe('Stripe payments.readNotice', () => {
 		const read = await gateway.readNotice(notice)
 		// Then: billing applies the dispute's current state
 		expect(read).toMatchObject({ ok: true, value: { kind: 'dispute', state: 'lost' } })
-	})
-
-	const refund = (status: string) => ({
-		id: 're_lookup',
-		object: 'refund',
-		amount: 540,
-		payment_intent: 'pi_refunded',
-		status,
-		metadata: {},
 	})
 
 	it('should answer a refund made outside billing as unreadable when Stripe cannot be asked', async () => {

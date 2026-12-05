@@ -14,16 +14,21 @@ import { billingPlugin } from 'payload-payments/plugin'
 import { catalog, seedPacks } from './catalog.js'
 import { AccountMembers, Accounts, Users, devAccess, devAccounts } from './helpers/accounts.js'
 import { devCustomer, devUser } from './helpers/credentials.js'
-import { loadDevEnv } from './helpers/env.js'
+import { envOr, loadDevEnv } from './helpers/env.js'
 import { devPay, devPayEndpoint } from './helpers/gateway.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 loadDevEnv()
-process.env['ROOT_DIR'] ||= dirname
+process.env['ROOT_DIR'] = envOr('ROOT_DIR', dirname)
 
 /** @description The secret a scheduler sends to reconcile in the dev app. */
 export const DEV_CRON_SECRET = process.env['CRON_SECRET'] ?? 'dev-cron-secret'
+
+const databaseUrl = envOr(
+	'DATABASE_URL',
+	`file:${path.resolve(dirname, envOr('DEV_DB_FILE', 'dev.db'))}`,
+)
 
 export default buildConfig({
 	admin: {
@@ -37,9 +42,7 @@ export default buildConfig({
 	collections: [Users, Accounts, AccountMembers],
 	db: sqliteAdapter({
 		client: {
-			url:
-				process.env['DATABASE_URL'] ||
-				`file:${path.resolve(dirname, process.env['DEV_DB_FILE'] || 'dev.db')}`,
+			url: databaseUrl,
 		},
 	}),
 	endpoints: [devPayEndpoint],
@@ -74,7 +77,7 @@ export default buildConfig({
 			seedPacks,
 		}),
 	],
-	secret: process.env['PAYLOAD_SECRET'] || 'dev-secret-change-me',
+	secret: envOr('PAYLOAD_SECRET', 'dev-secret-change-me'),
 	telemetry: false,
 	// The generated types stay local: declaring them on 'payload' would retype the plugin's own sources.
 	typescript: { declare: false, outputFile: path.resolve(dirname, 'payload-types.ts') },

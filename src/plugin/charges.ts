@@ -245,9 +245,10 @@ function chargeParts(catalog: BillingCatalog, charge: CollectionCharge) {
 		return { ...data, [field]: reservation }
 	}
 	const afterChange: CollectionAfterChangeHook = async ({ data, doc, operation, req }) => {
+		const saved: unknown = doc
 		const reservation = z.string().optional().parse(data[field])
 		if (operation !== 'create' || reservation === undefined) {
-			return doc
+			return saved
 		}
 		const quantity = charge.mode === 'reservation' ? quantityOf(charge, data) : undefined
 		const captured = await endReservation(req.payload, catalog, {
@@ -260,7 +261,7 @@ function chargeParts(catalog: BillingCatalog, charge: CollectionCharge) {
 			throw refuse(busy ? 503 : 409, captured.error.code, captured.error.message)
 		}
 		pendingOf(req).delete(reservation)
-		return doc
+		return saved
 	}
 	const afterError: CollectionAfterErrorHook = async ({ req }) => {
 		// Outside a transaction nothing undoes a reserve whose write failed: refund it now.

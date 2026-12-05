@@ -27,9 +27,10 @@ const endpoint = (path: string, handler: Endpoint['handler']): Endpoint => ({
 	handler,
 })
 
-const echo = withBilling(catalog, { feature: 'vip' }, async (_req, { account, read }) =>
-	Response.json({ account: account.id, plan: (await read()).plan }),
-)
+const echo = withBilling(catalog, { feature: 'vip' }, async (_req, { account, read }) => {
+	const { plan } = await read()
+	return Response.json({ account: account.id, plan })
+})
 
 let harness: CreditsHarness
 

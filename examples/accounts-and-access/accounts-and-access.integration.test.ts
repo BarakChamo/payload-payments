@@ -6,7 +6,7 @@
  */
 
 import { invariant } from '@tenets/invariant'
-import type { Payload } from 'payload'
+import type { Field, Payload } from 'payload'
 import { createBillingClient } from 'payload-payments/client'
 import { testGateway } from 'payload-payments/gateway/testing'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -64,17 +64,22 @@ async function person(email: string, staffRole: string, membership?: 'owner' | '
 	}
 }
 
+/** @description The names of a collection's named fields. */
+const fieldNamesOf = (fields: readonly Field[]) =>
+	fields.flatMap((field) => ('name' in field ? [field.name] : []))
+
 describe('collections the host configures', () => {
 	it('should install billing under the host’s slugs, with its override applied', () => {
 		// Given: the booted example
-		const payments = payload.collections[SLUGS.payments]?.config
+		const missing = Object.values(SLUGS).filter((slug) => !(slug in payload.collections))
+		const payments = Object.values(payload.collections)
+			.map((collection) => collection.config)
+			.filter((config) => config.slug === SLUGS.payments)
 		// Then: billing's collections use the host's slugs, and payments carry the host's field
-		expect(Object.values(SLUGS).every((slug) => slug in payload.collections)).toBe(true)
-		expect('billing-ledger' in payload.collections).toBe(false)
-		expect(payments?.admin.group).toBe('Finance')
-		expect(payments?.fields.some((field) => 'name' in field && field.name === 'internalNote')).toBe(
-			true,
-		)
+		expect(missing).toStrictEqual([])
+		expect(Object.keys(payload.collections)).not.toContain('billing-ledger')
+		expect(payments.map((config) => config.admin.group)).toStrictEqual(['Finance'])
+		expect(payments.flatMap((config) => fieldNamesOf(config.fields))).toContain('internalNote')
 	})
 })
 
@@ -88,10 +93,8 @@ describe('who sees an organization’s billing', () => {
 		const theirs = await outsider.client.getAccounts()
 		const bought = await outsider.client.buyPack(String(organization.id), 'team')
 		// Then: the owner sees it, the outsider sees nothing and cannot buy for it
-		expect(mine.ok && mine.value.accounts.map((account) => account.name)).toStrictEqual([
-			'Acme Studio',
-		])
-		expect(theirs.ok && theirs.value.accounts).toStrictEqual([])
+		expect(mine).toMatchObject({ ok: true, value: { accounts: [{ name: 'Acme Studio' }] } })
+		expect(theirs).toMatchObject({ ok: true, value: { accounts: [] } })
 		expect(bought).toMatchObject({ ok: false, error: { code: 'FORBIDDEN' } })
 	})
 
@@ -124,7 +127,7 @@ describe('who changes an organization’s credits', () => {
 				overrideAccess: false,
 				user: support.user,
 			})
-			await expect(bySupport).rejects.toThrow()
+			await expect(bySupport).rejects.toThrow(/not allowed/u)
 			await payload.create({
 				collection: SLUGS.ledger,
 				data: adjustment,
@@ -133,7 +136,7 @@ describe('who changes an organization’s credits', () => {
 			})
 			// Then: the organization holds the 25 credits finance added, once
 			const read = await owner.client.getAccounts()
-			expect(read.ok && read.value.accounts[0]?.spendableCredits).toBe(25)
+			expect(read).toMatchObject({ ok: true, value: { accounts: [{ spendableCredits: 25 }] } })
 		},
 	)
 })

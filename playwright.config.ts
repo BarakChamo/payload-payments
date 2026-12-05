@@ -31,28 +31,36 @@ const portless = (args: string[]): string | undefined => {
 	}
 }
 
+/** @description An environment variable, with unset and empty alike read as unset. */
+const env = (name: string): string | undefined => {
+	const value = process.env[name]
+	return value === '' ? undefined : value
+}
+const onCI = env('CI') !== undefined
+
 // Playwright also loads this file in worker processes: resolve once and share through the environment.
-if (!process.env['E2E_BASE_URL']) {
-	const port = Number(process.env['E2E_PORT']) || freePort()
+if (env('E2E_BASE_URL') === undefined) {
+	const port = Number(env('E2E_PORT')) || freePort()
 	const usePortless =
-		!process.env['CI'] &&
+		!onCI &&
 		process.env['PORTLESS'] !== '0' &&
 		portless(['alias', 'payload-payments-e2e', String(port), '--force']) !== undefined
+	const portlessUrl = usePortless ? portless(['get', 'payload-payments-e2e']) : undefined
 	process.env['E2E_PORT'] = String(port)
 	process.env['E2E_PORTLESS_ALIAS'] = usePortless ? 'payload-payments-e2e' : ''
 	process.env['E2E_BASE_URL'] =
-		(usePortless && portless(['get', 'payload-payments-e2e'])) || `http://localhost:${port}`
+		portlessUrl === undefined || portlessUrl === '' ? `http://localhost:${port}` : portlessUrl
 }
 const port = Number(process.env['E2E_PORT'])
 const baseURL = process.env['E2E_BASE_URL']
 
 export default defineConfig({
-	forbidOnly: Boolean(process.env['CI']),
+	forbidOnly: onCI,
 	fullyParallel: false,
 	globalTeardown: './test/e2e/teardown.ts',
 	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-	reporter: process.env['CI'] ? 'github' : 'list',
-	retries: process.env['CI'] ? 1 : 0,
+	reporter: onCI ? 'github' : 'list',
+	retries: onCI ? 1 : 0,
 	testDir: './test/e2e',
 	testMatch: '**/*.e2e.ts',
 	timeout: 120_000,

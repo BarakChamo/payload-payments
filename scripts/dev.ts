@@ -4,12 +4,10 @@
  */
 import { spawn } from 'node:child_process'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const port = process.argv.includes('--port')
-	? process.argv[process.argv.indexOf('--port') + 1]!
-	: (process.env['PORT'] ?? '3000')
+const root = path.resolve(import.meta.dirname, '..')
+const flag = process.argv.indexOf('--port')
+const port = (flag === -1 ? undefined : process.argv[flag + 1]) ?? process.env['PORT'] ?? '3000'
 const child = spawn(
 	path.join(root, 'node_modules', '.bin', 'next'),
 	['dev', 'dev', '--port', port],
@@ -19,7 +17,9 @@ const child = spawn(
 		stdio: 'inherit',
 	},
 )
-const stop = () => child.kill('SIGTERM')
+const stop = () => {
+	child.kill('SIGTERM')
+}
 process.on('SIGINT', stop)
 process.on('SIGTERM', stop)
 child.on('exit', (code) => {

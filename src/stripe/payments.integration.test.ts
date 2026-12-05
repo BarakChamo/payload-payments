@@ -118,6 +118,32 @@ afterAll(async () => {
 	await payload.destroy()
 })
 
+/**
+ * @description Stripe for a pack paid through intent `intent` at Checkout: $10.00 plus `tax`, refunds
+ * created as asked, and the refund requests it received.
+ */
+function taxedCharge(intent: string, tax: number) {
+	serve({
+		'GET /v1/checkout/sessions': (call) => ({
+			object: 'list',
+			data:
+				call.body.get('payment_intent') === intent
+					? [
+							{
+								id: `cs_${intent}`,
+								object: 'checkout.session',
+								amount_subtotal: 1000,
+								amount_total: 1000 + tax,
+							},
+						]
+					: [],
+			has_more: false,
+		}),
+		'POST /v1/refunds': () => ({ id: `re_${crypto.randomUUID()}`, object: 'refund' }),
+	})
+	return () => posted().map((body) => Object.fromEntries(body))
+}
+
 describe('Stripe reversal webhooks', () => {
 	it('should reverse a refund once across its created, updated and redelivered events', async () => {
 		// Given: a Stripe-paid pack of 100 credits, charged without tax
@@ -357,32 +383,6 @@ describe('Stripe Checkout sessions', () => {
 		expect([status, balance.purchased]).toStrictEqual([200, 0])
 	})
 })
-
-/**
- * @description Stripe for a pack paid through intent `intent` at Checkout: $10.00 plus `tax`, refunds
- * created as asked, and the refund requests it received.
- */
-function taxedCharge(intent: string, tax: number) {
-	serve({
-		'GET /v1/checkout/sessions': (call) => ({
-			object: 'list',
-			data:
-				call.body.get('payment_intent') === intent
-					? [
-							{
-								id: `cs_${intent}`,
-								object: 'checkout.session',
-								amount_subtotal: 1000,
-								amount_total: 1000 + tax,
-							},
-						]
-					: [],
-			has_more: false,
-		}),
-		'POST /v1/refunds': () => ({ id: `re_${crypto.randomUUID()}`, object: 'refund' }),
-	})
-	return () => posted().map((body) => Object.fromEntries(body))
-}
 
 /** @description Billing's refund request for part of a $10.00 pack. */
 const refundOf = (reference: string, intent: string, amount: number, refunded: number) => ({

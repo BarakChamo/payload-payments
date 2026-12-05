@@ -8,15 +8,33 @@ import type { Endpoint } from 'payload'
 import { handleEndpoints } from 'payload'
 import { testGateway } from 'payload-payments/gateway/testing'
 import type { TestGateway } from 'payload-payments/gateway/testing'
+import { z } from 'zod'
 
-const store = globalThis as typeof globalThis & { __payloadPaymentsDevPay?: TestGateway }
+const STORE_KEY = Symbol.for('payload-payments.devPay')
+
+const isDevPay = (value: unknown): value is TestGateway =>
+	typeof value === 'object' && value !== null && 'checkoutOf' in value
+
+/**
+ * @description The process's dev gateway: the one on `globalThis` if a hot reload left it, else a
+ * new one.
+ */
+const sharedDevPay = (): TestGateway => {
+	const found: unknown = Reflect.get(globalThis, STORE_KEY)
+	if (isDevPay(found)) {
+		return found
+	}
+	const created = testGateway({
+		provider: 'dev_pay',
+		currencies: ['usd'],
+		secret: process.env['DEV_PAY_SECRET'] ?? 'dev-pay-secret',
+	})
+	Reflect.set(globalThis, STORE_KEY, created)
+	return created
+}
 
 /** @description The one dev gateway for this process. */
-export const devPay: TestGateway = (store.__payloadPaymentsDevPay ??= testGateway({
-	provider: 'dev_pay',
-	currencies: ['usd'],
-	secret: process.env['DEV_PAY_SECRET'] ?? 'dev-pay-secret',
-}))
+export const devPay: TestGateway = sharedDevPay()
 
 /**
  * @description `POST /api/dev/pay/:reference`: marks the checkout paid at the dev gateway, then
@@ -27,7 +45,7 @@ export const devPayEndpoint: Endpoint = {
 	method: 'post',
 	path: '/dev/pay/:reference',
 	handler: async (req) => {
-		const reference = String(req.routeParams?.['reference'] ?? '')
+		const reference = z.string().catch('').parse(req.routeParams?.['reference'])
 		if (devPay.checkoutOf(reference) === undefined) {
 			return Response.json({ error: 'No dev checkout has that reference.' }, { status: 404 })
 		}

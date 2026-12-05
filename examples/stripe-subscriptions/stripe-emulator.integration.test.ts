@@ -76,7 +76,8 @@ beforeAll(async () => {
 		},
 		emulator.webhooks,
 	)
-	const [price] = (await client.prices.list({ limit: 1 })).data
+	const seeded = await client.prices.list({ limit: 1 })
+	const [price] = seeded.data
 	invariant(price !== undefined, 'The emulator holds the seeded price.')
 	seededPrice = price.id
 	payload = await bootExample(async (db) => stripeExampleConfig({ db, stripe: settings, client }))

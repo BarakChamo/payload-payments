@@ -25,7 +25,7 @@ export function ReleaseButton({ url }: ReleaseButtonProps) {
 			body: '{}',
 		})
 		if (response.ok) {
-			window.location.reload()
+			globalThis.location.reload()
 			return
 		}
 		setState('failed')

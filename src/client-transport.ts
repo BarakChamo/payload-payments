@@ -43,7 +43,9 @@ export async function callBilling<T>(
 				headers: { ...(posting ? { 'content-type': 'application/json' } : {}), ...input.headers },
 				...(posting ? { body: JSON.stringify(input.body) } : {}),
 			})
-			const data: unknown = await response.json().catch(() => undefined)
+			const data: unknown = await response.json().catch(() => {
+				// Not JSON: the response carries no readable body
+			})
 			if (!response.ok) {
 				const reason = billingErrorResponseSchema.safeParse(data)
 				return err({

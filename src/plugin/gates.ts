@@ -100,7 +100,11 @@ function readsOf(req: PayloadRequest): GateReads {
 }
 
 /** @description Reads `key` once per request: later asks share the first's promise. */
-function once<T>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> {
+async function once<T>(
+	cache: Map<string, Promise<T>>,
+	key: string,
+	load: () => Promise<T>,
+): Promise<T> {
 	const cached = cache.get(key)
 	if (cached !== undefined) {
 		return cached
@@ -128,7 +132,7 @@ async function sessionPayer(
 }
 
 /** @description The account's plan and entitlements, read once per request. */
-function planRead(catalog: BillingCatalog, req: PayloadRequest, account: string) {
+async function planRead(catalog: BillingCatalog, req: PayloadRequest, account: string) {
 	return once(readsOf(req).plans, account, async (): Promise<AccountRead> => {
 		const now = new Date()
 		const base = await planOf(req.payload, catalog, account, now, req)
@@ -143,7 +147,7 @@ function planRead(catalog: BillingCatalog, req: PayloadRequest, account: string)
 }
 
 /** @description Whether the account's live subscription bills overage, read once per request. */
-function billsOverage(req: PayloadRequest, account: string) {
+async function billsOverage(req: PayloadRequest, account: string) {
 	return once(readsOf(req).overage, account, async () => {
 		const provider = subscriptionsOf(req.payload)
 		if (provider?.reportUsage === undefined) {
@@ -212,8 +216,10 @@ async function admit(
 
 /** @description An access function admitting the session's payer when it passes `gate`. */
 function accessFor(catalog: BillingCatalog, gate: BillingGate) {
-	return async ({ req }: { readonly req: PayloadRequest }): Promise<boolean> =>
-		(await admit(catalog, req, [gate])).ok
+	return async ({ req }: { readonly req: PayloadRequest }): Promise<boolean> => {
+		const admitted = await admit(catalog, req, [gate])
+		return admitted.ok
+	}
 }
 
 /**

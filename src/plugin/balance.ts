@@ -119,13 +119,12 @@ async function recentActivity(
 	})
 	return found.docs
 		.map((document) => ledgerRow.parse(document))
-		.filter(isActivity)
+		.filter((row) => isActivity(row))
 		.slice(0, HISTORY)
-		.map((row) => ({
-			id: row.key,
-			date: row.createdAt.toISOString(),
-			...activityOf(catalog, row, state),
-		}))
+		.map((row) => {
+			const { label, credits } = activityOf(catalog, row, state)
+			return { id: row.key, date: row.createdAt.toISOString(), label, credits }
+		})
 }
 
 /**

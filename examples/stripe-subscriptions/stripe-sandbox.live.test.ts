@@ -31,6 +31,14 @@ const ORIGIN = 'https://localhost'
 const WEBHOOK = '/api/billing/providers/stripe/webhook'
 const TIMEOUT_MS = 180_000
 
+/** @description An event built around a Stripe object, as Stripe would send it. */
+const eventOf = (type: string, object: unknown) => ({
+	id: `evt_${crypto.randomUUID()}`,
+	object: 'event',
+	type,
+	data: { object },
+})
+
 describe.skipIf(!sandbox)('the Stripe example in a Stripe sandbox', () => {
 	// Built in beforeAll: a skipped suite's body still runs, and Stripe refuses an empty key.
 	let stripe: Stripe
@@ -64,7 +72,8 @@ describe.skipIf(!sandbox)('the Stripe example in a Stripe sandbox', () => {
 			invariant(account !== undefined, 'A new user has a personal account.')
 			return account
 		}
-		return { client, fetch: fetcher, account: (await read()).id, read }
+		const { id } = await read()
+		return { client, fetch: fetcher, account: id, read }
 	}
 
 	/** @description Delivers a Stripe event to billing's webhook, signed as Stripe signs it. */
@@ -78,16 +87,8 @@ describe.skipIf(!sandbox)('the Stripe example in a Stripe sandbox', () => {
 			'stripe-signature': signature,
 			'content-type': 'application/json',
 		})
-		expect(await deliverNotice(payload, WEBHOOK, { headers, body })).toBe(200)
+		await expect(deliverNotice(payload, WEBHOOK, { headers, body })).resolves.toBe(200)
 	}
-
-	/** @description An event built around a Stripe object, as Stripe would send it. */
-	const eventOf = (type: string, object: unknown) => ({
-		id: `evt_${crypto.randomUUID()}`,
-		object: 'event',
-		type,
-		data: { object },
-	})
 
 	/** @description Polls Stripe for the first event of a type about a payment intent. */
 	async function eventFor(type: Stripe.Event['type'], intent: string) {

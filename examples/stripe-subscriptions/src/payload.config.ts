@@ -25,20 +25,23 @@ function required(name: string): string {
 	return value
 }
 
+const stripe = stripeOptions({
+	secretKey: required('STRIPE_SECRET_KEY'),
+	webhookSecret: required('STRIPE_WEBHOOK_SECRET'),
+})
+const database = postgresAdapter({ pool: { connectionString: required('DATABASE_URL') } })
+
 export default buildConfig({
 	admin: { user: Users.slug },
 	collections: [Users, Accounts],
-	db: postgresAdapter({ pool: { connectionString: required('DATABASE_URL') } }),
+	db: database,
 	plugins: [
 		billingPlugin({
 			catalog,
 			accounts,
 			access,
 			hosts: [required('APP_HOST')],
-			...stripeOptions({
-				secretKey: required('STRIPE_SECRET_KEY'),
-				webhookSecret: required('STRIPE_WEBHOOK_SECRET'),
-			}),
+			...stripe,
 			// Payments whose notice never came are settled by a scheduler calling
 			// `/api/billing/payments/reconcile` with this bearer secret.
 			reconcile: { secret: required('CRON_SECRET') },

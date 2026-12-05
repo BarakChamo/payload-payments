@@ -28,6 +28,9 @@ export interface SubscriptionNoticeInput {
 const idOf = (value: string | { readonly id: string } | null) =>
 	typeof value === 'string' ? value : value?.id
 
+/** @description An object's id, which an upcoming invoice does not have yet. */
+const optionalId = (object: { readonly id?: string | undefined }) => object.id
+
 /** @description The subscription an event is about, when it changes one. */
 function subscriptionOfEvent(event: Stripe.Event): string | undefined {
 	const { object } = event.data
@@ -61,7 +64,7 @@ async function applySubscriptionEvent(
 		return
 	}
 	if (event.type === 'invoice.paid') {
-		const invoice = event.data.object.id
+		const invoice = optionalId(event.data.object)
 		if (invoice !== undefined) {
 			const current = await input.stripe.invoices.retrieve(invoice)
 			await recordPaidInvoice(payload, input.catalog, input.stripe, current)

@@ -14,7 +14,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { defineBilling } from '../index.js'
 import { membershipsOf } from './accounts.js'
 import { balanceOf } from './balance.js'
-import { closeTestPayload, raceWrite, testPayload } from './credits-test-support.js'
+import {
+	closeTestPayload,
+	hostRequest,
+	raceWrite,
+	reservationOfDebit,
+	testPayload,
+} from './credits-test-support.js'
 import { ledgerEntry } from './entries.js'
 import { debit } from './ledger.js'
 import { purchaseOffer } from './offers.js'
@@ -37,6 +43,12 @@ const catalog = defineBilling({
 		vip: { label: 'VIP', enrollment: 'invite', features: ['vip'], grants: {}, limits: {} },
 	},
 })
+
+/**
+ * @description How the database refuses the losing write: Postgres reports the unique position or key
+ * as an invalid field, MongoDB a write conflict to retry.
+ */
+const REFUSED = /following field is invalid|retry your operation/u
 
 let payload: Payload
 const transactional = testDB() !== 'sqlite'
@@ -139,7 +151,7 @@ describe.skipIf(!transactional)('concurrent spends', () => {
 
 /** @description A host request with its own open transaction, as a product hook would hold. */
 async function hostTransaction(): Promise<PayloadRequest> {
-	const req = { payload, context: {} } as PayloadRequest
+	const req = hostRequest(payload)
 	await initTransaction(req)
 	expect(req.transactionID).toBeDefined()
 	return req
@@ -177,10 +189,7 @@ describe.skipIf(!transactional)('billing writes inside a host transaction', () =
 			reserve: true,
 			overageBilling: false,
 		})
-		const reservation = reserved.ok ? reserved.value.reservation : undefined
-		if (reservation === undefined) {
-			throw new Error('A reserved debit names its reservation.')
-		}
+		const reservation = reservationOfDebit(reserved)
 		const req = await hostTransaction()
 		const result = await hostWrite(req, 'capture-result')
 		// And: a 5-credit spend that lands just before the capture's row
@@ -200,10 +209,10 @@ describe.skipIf(!transactional)('billing writes inside a host transaction', () =
 		// When: the host captures the reservation in its transaction
 		const capture = captureReservation(req, 'render-1', reservation)
 		// Then: the capture fails, and neither it nor the host's result was committed
-		await expect(capture).rejects.toThrow()
+		await expect(capture).rejects.toThrow(REFUSED)
 		await killTransaction(req)
-		expect(await ledgerEntry(payload, outcomeKey(reservation))).toBeUndefined()
-		expect(await userExists(result)).toBe(false)
+		await expect(ledgerEntry(payload, outcomeKey(reservation))).resolves.toBeUndefined()
+		await expect(userExists(result)).resolves.toBe(false)
 	}, 60_000)
 
 	it('should fail a grant, not replay it, when a concurrent grant takes its key', async () => {
@@ -228,8 +237,8 @@ describe.skipIf(!transactional)('billing writes inside a host transaction', () =
 		// When: the host issues the grant in its transaction
 		const issued = access.grant(payload, grant, req)
 		// Then: the grant fails so the host's transaction owner retries, and the host write is gone
-		await expect(issued).rejects.toThrow()
+		await expect(issued).rejects.toThrow(REFUSED)
 		await killTransaction(req)
-		expect(await userExists(result)).toBe(false)
+		await expect(userExists(result)).resolves.toBe(false)
 	}, 60_000)
 })
