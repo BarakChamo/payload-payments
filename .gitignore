@@ -52,3 +52,5 @@ bench-results.txt
 # Scratch space for scripts/test-payload3.sh
 .tmp
 
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
