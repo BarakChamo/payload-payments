@@ -6,7 +6,6 @@ exclude = [
 	".claude",
 	".openhands",
 	".trail",
-	"graft",
 	".tmp",
 	"dist",
 	"node_modules",

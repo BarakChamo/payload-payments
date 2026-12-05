@@ -8,7 +8,6 @@
 		".claude/**",
 		".openhands/**",
 		".trail/**",
-		"graft/**",
 		".tmp/**",
 		"dist/**",
 		"dev/payload-types.ts",

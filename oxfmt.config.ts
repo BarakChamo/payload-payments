@@ -23,7 +23,6 @@ const formatConfig = {
 		'.claude/**',
 		'.openhands/**',
 		'.trail/**',
-		'graft/**',
 		'.tmp/**',
 		'dist/**',
 		'CHANGELOG.md',
