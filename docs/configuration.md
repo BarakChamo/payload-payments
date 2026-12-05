@@ -37,7 +37,7 @@ billingPlugin({
 | `seedPacks`     | `CreditPackInput[]`                                     | `[]`         | Admin-managed starter packs, created at boot when no stored pack holds their key. See [Seed packs](#seed-packs).                   |
 | `collections`   | `Partial<Record<BillingCollection, BillingCollectionOptions>>` | `{}`  | Slugs and overrides per collection. See [Collections](#collections).                                                                 |
 | `endpoints`     | `{ basePath?: string }`                                 | `/billing`   | Where the endpoints are mounted under Payload's API route.                                                                            |
-| `admin`         | `{ group?: string }`                                    | `Billing`    | The admin navigation group of the billing collections.                                                                                |
+| `admin`         | `{ group?: string, accountView?: boolean }`             | `Billing`    | The admin navigation group of the billing collections; `accountView` adds the [account billing tab](#account-billing-tab) (Payload 4). |
 | `charges`       | `Record<slug, CollectionCharge>`                        | `{}`         | Host collections whose creates pay for their work. See [Charged collections](#charged-collections).                                  |
 | `disabled`      | `boolean`                                               | `false`      | Installs the collections, so the schema does not change, but no endpoints and no pack seeding.                                       |
 
@@ -245,6 +245,20 @@ Payload 3 with MongoDB is not supported for charged collections: its adapter fai
 transactional writes with `NoSuchTransaction` (see TESTING.md). Payload 4 with MongoDB, and Payload
 3 with Postgres or SQLite, work.
 
+## Account billing tab
+
+On Payload 4, `admin: { accountView: true }` adds a Billing tab to each document of your accounts
+collection. The tab comes from `payload-payments/admin`, so regenerate the import map afterwards
+(`payload generate:importmap`). Staff that `access.read` allows see:
+
+- the account's plan and subscription;
+- balances by credit type, with the next expiry;
+- held reservations, each with a Release button (for callers `access.usage` or `access.adjust`
+  allows);
+- the newest ledger rows and payments, with links to the full lists and to record an adjustment.
+
+Anyone else sees a refusal. Leave the option off on Payload 3: everything else works there.
+
 ## Endpoints
 
 `endpoints.basePath` (default `/billing`) is joined to Payload's API route, so the defaults are
@@ -279,3 +293,6 @@ bonus type).
 The plugin adds collections, so generate and run migrations as you would for your own collections
 after installing or upgrading it. Generate them with the plugin installed, with the same options
 you deploy with.
+
+Upgrading to 0.3.0 adds two nullable ledger columns, `reservedUntil` and `onFailure`. Generate and
+run a migration; nothing needs backfilling.

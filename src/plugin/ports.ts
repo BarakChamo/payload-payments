@@ -128,6 +128,8 @@ export class BillingContext {
 	public readonly slugs: BillingSlugs
 	public readonly subscriptions: SubscriptionProvider | undefined
 	public readonly catalog: BillingCatalog
+	/** @description Where the billing endpoints are mounted under the API route, such as `/billing`. */
+	public readonly basePath: string
 
 	public constructor(
 		accounts: BillingAccounts,
@@ -135,12 +137,14 @@ export class BillingContext {
 		slugs: BillingSlugs,
 		subscriptions: SubscriptionProvider | undefined,
 		catalog: BillingCatalog,
+		basePath = '/billing',
 	) {
 		this.accounts = accounts
 		this.access = access
 		this.slugs = slugs
 		this.subscriptions = subscriptions
 		this.catalog = catalog
+		this.basePath = basePath
 	}
 }
 
@@ -186,6 +190,9 @@ export async function accountRenamed(payload: Payload, accountId: string): Promi
 		await subscriptions?.accountRenamed?.(payload, account)
 	}
 }
+
+/** @description Where a Payload instance's billing endpoints are mounted, such as `/billing`. */
+export const basePathOf = (payload: ConfigHolder): string => contextOf(payload).basePath
 
 /** @description The access port of a Payload instance's billing. */
 export const accessOf = (payload: ConfigHolder): BillingAccess => contextOf(payload).access

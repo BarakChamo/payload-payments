@@ -11,6 +11,7 @@ browser or in a service that never boots Payload.
 | `payload-payments/http`            | Wire schemas for every billing route, typed by your catalog     | Nothing               |
 | `payload-payments/client`          | `createBillingClient` and storefront helpers                    | Nothing               |
 | `payload-payments/react`           | `createBillingHooks`: a provider and hooks over one snapshot    | `react` 19            |
+| `payload-payments/admin`           | The account billing tab for Payload's admin                     | `payload` 4, `react` 19 |
 | `payload-payments/gateway`         | The `PaymentGateway` contract and helpers for writing one       | Nothing               |
 | `payload-payments/gateway/testing` | `describeGatewayContract` and `testGateway`                     | `vitest`              |
 | `payload-payments/plugin`          | `billingPlugin`, accounts and access, `createAccountAccess`     | `payload`             |
