@@ -1,6 +1,6 @@
 {
 	"name": "payload-payments",
-	"version": "0.3.3",
+	"version": "0.4.0",
 	"description": "Credits, plans, subscriptions and payments for Payload CMS: a typed credit ledger, credit packs in any currency, offers, access grants, reservations and metered overage, with Stripe and Payload-free payment gateways",
 	"keywords": [
 		"billing",
