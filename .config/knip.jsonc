@@ -1,0 +1,37 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"treatConfigHintsAsErrors": true,
+	"treatTagHintsAsErrors": true,
+	"entry": [
+		// The package's entry points, as package.json `exports` publishes them from dist.
+		"src/index.ts",
+		"src/changes.ts",
+		"src/http.ts",
+		"src/client.ts",
+		"src/react.ts",
+		"src/admin/index.ts",
+		"src/gateway/index.ts",
+		"src/gateway/testing/index.ts",
+		"src/plugin/index.ts",
+		"src/plugin/testing/index.ts",
+		"src/stripe/index.ts",
+		// The dev app: Next resolves its routes, and Payload its config, by path.
+		"dev/payload.config.ts",
+		"dev/next.config.mjs",
+		"dev/app/**/{page,layout,not-found}.tsx",
+		"dev/app/**/route.ts",
+		// Each example is an app whose config Payload loads by path; sync.ts is run by hand.
+		"examples/*/src/payload.config.ts",
+		"examples/stripe-subscriptions/src/sync.ts",
+		"scripts/*.ts",
+	],
+	"project": [
+		"src/**/*.{ts,tsx}",
+		"dev/**/*.{ts,tsx,mjs,js}",
+		"examples/**/*.ts",
+		"scripts/**/*.ts",
+		"test/**/*.ts",
+	],
+	// portless is an optional local proxy; the e2e config falls back to localhost without it.
+	"ignoreBinaries": ["portless"],
+}

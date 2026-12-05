@@ -33,7 +33,7 @@ export {
 	planStripeChanges,
 	syncStripeCatalog,
 } from './catalog.js'
-export type { ExistingStripeCatalog, StripeSyncPlan } from './catalog.js'
+export type { ExistingStripeCatalog, ExistingTaxBehavior, StripeSyncPlan } from './catalog.js'
 
 /** @description Stripe credentials, and whether Stripe Tax collects tax. */
 export interface StripeSettings {

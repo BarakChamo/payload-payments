@@ -27,8 +27,6 @@ import { appendOnce, ledgerEntry } from './entries.js'
 import type { BillingBusy, LedgerRow } from './entries.js'
 import { catalogOf } from './ports.js'
 
-export { ledgerEntry } from './entries.js'
-
 /** @description The key of a reservation's outcome row. */
 export function outcomeKey(key: string) {
 	return `outcome:${key}`

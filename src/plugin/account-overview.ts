@@ -15,10 +15,10 @@ import { latestSubscription, ledgerPage, paymentsPage } from './history.js'
 import { balanceOf } from './ledger.js'
 
 /** @description How many ledger rows and payments the overview shows. */
-export const OVERVIEW_ROWS = 10
+const OVERVIEW_ROWS = 10
 
 /** @description A reservation still holding credits. */
-export interface HeldReservation {
+interface HeldReservation {
 	readonly id: string
 	readonly operation: string
 	readonly meter?: string | undefined

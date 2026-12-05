@@ -88,5 +88,6 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: npm run format:check
       - run: npm run lint:md
+      - run: npm run knip
       - run: npm run build
       - run: npm pack --dry-run
