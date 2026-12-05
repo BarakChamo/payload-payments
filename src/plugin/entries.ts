@@ -163,3 +163,19 @@ export async function appendOnce(
 	}
 	return err(busy)
 }
+
+/**
+ * @description Runs two reads at once, or one after the other inside a request's transaction:
+ * MongoDB refuses concurrent operations that start a session's transaction.
+ */
+export async function inOrder<A, B>(
+	req: Partial<PayloadRequest> | undefined,
+	reads: readonly [() => Promise<A>, () => Promise<B>],
+): Promise<[A, B]> {
+	const [first, second] = reads
+	if (req === undefined) {
+		return Promise.all([first(), second()])
+	}
+	const a = await first()
+	return [a, await second()]
+}

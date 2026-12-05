@@ -6,6 +6,7 @@
 import type { Payload, PayloadRequest } from 'payload'
 
 import type { BillingCatalog } from '../index.js'
+import { inOrder } from './entries.js'
 import { paidAccess } from './paid-periods.js'
 import { subscriptionOf } from './subscription-records.js'
 
@@ -31,9 +32,9 @@ export async function planOf(
 	now = new Date(),
 	req?: PayloadRequest,
 ): Promise<PlanState> {
-	const [row, paid] = await Promise.all([
-		subscriptionOf(payload, accountId, ['active', 'trialing', 'past_due'], req),
-		paidAccess(payload, catalog, accountId, now, req),
+	const [row, paid] = await inOrder(req, [
+		async () => subscriptionOf(payload, accountId, ['active', 'trialing', 'past_due'], req),
+		async () => paidAccess(payload, catalog, accountId, now, req),
 	])
 	const dates = {
 		scheduledChange: row?.scheduledChange,

@@ -134,7 +134,8 @@ gate(snapshot, { meter: 'render', quantity: 4 })
 For one unit of a meter it takes the server's own answer. For more units it also checks today's
 limit, the plan's allowance and the credits. Possible reasons: `FEATURE_LOCKED`, `PLAN_REQUIRED`,
 `QUOTA_EXHAUSTED`, `INSUFFICIENT_CREDITS`, `UNKNOWN_METER` and `NO_ACCOUNT`. An active access grant
-counts toward a plan gate. The server still decides; the gate is for display.
+counts toward a plan gate. The server still decides; the gate is for display. To enforce the same
+checks on the server, use the [gates](api.md#gates) in `payload-payments/plugin`.
 
 ## Storefront helpers
 

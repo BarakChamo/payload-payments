@@ -91,6 +91,7 @@ See [Payment gateways](gateways.md).
 | `DEFAULT_SLUGS`, `BillingCollection`, `BillingSlugs`                                                                                                                                           | Collection names and slugs.                                                 |
 | `createAccountAccess(catalog)`                                                                                                                                                                 | Server-side operations: `read`, `forSession`, `grant`, `credit`, `spend`, `balance`, `buyOffer` and `payments` (`create`, `confirm`, `fail`, `reverse`, `dispute`, `byProviderRef`). |
 | `captureReservation(req, operation, key)`                                                                                                                                                      | Captures a reservation in the request's transaction.                       |
+| `requireFeature(catalog, feature)`, `requirePlan(catalog, plans)`, `requireMeter(catalog, meter, quantity?)`, `withBilling(catalog, gates, handler)` (`BillingGate`, `BillingCall`, `AccountRead`, `GateRefusal`, `GateRefusalCode`) | Gate collections and endpoints on the session payer. See [Gates](#gates). |
 | `accountRenamed(payload, accountId)`                                                                                                                                                           | Tell the subscription provider an account was renamed.                     |
 | `planOf(payload, catalog, accountId, now?)` (`PlanState`), `accountEntitlements`                                                                                                              | Read an account's plan and access.                                          |
 | `fixedRates(name, rates)` (`RateSource`)                                                                                                                                                      | Exchange rates.                                                             |
@@ -120,6 +121,43 @@ await billing.payments.confirm(payload, { reference, provider: 'app_store', prov
 
 Each call authorizes nothing: authorize the actor and the account before calling. Pass the Payload
 request (`req`) where accepted to join an enclosing transaction.
+
+### Gates
+
+`requireFeature`, `requirePlan` and `requireMeter` return Payload access functions that admit the
+session's payer: the account the session selected, or the caller's personal account.
+
+```ts
+import { requireFeature, requireMeter, requirePlan, withBilling } from 'payload-payments/plugin'
+
+access: {
+	create: requireFeature(catalog, 'css_export'), // the plan or an access grant carries it
+	read: requirePlan(catalog, ['pro', 'team']), // on one of these plans, directly or by grant
+	update: requireMeter(catalog, 'render', 4), // can pay for four renders now
+}
+```
+
+`requireMeter` checks that the plan unlocks the meter, today's limit has room, and the allowance,
+credits or overage billing pay. It charges nothing; charge in the write that follows.
+
+`withBilling(catalog, gates, handler)` wraps an endpoint handler in one gate or a list, checked in
+order:
+
+```ts
+{
+	path: '/export',
+	method: 'post',
+	handler: withBilling(catalog, [{ plan: ['pro'] }, { meter: 'render' }], async (req, { account, read }) => {
+		const { plan } = await read()
+		return Response.json({ account: account.id, plan })
+	}),
+}
+```
+
+A caller who is not signed in gets 401 `UNAUTHENTICATED`. A refused caller gets 403 with
+`NO_ACCOUNT`, `FEATURE_LOCKED`, `PLAN_REQUIRED`, `QUOTA_EXHAUSTED` or `INSUFFICIENT_CREDITS`, in
+billing's error body (`{ error: { code, message } }`). The payer, its plan and its balance are read
+once per request on `req.context`, however many gates and `read()` calls there are.
 
 ## `payload-payments/plugin/testing`
 

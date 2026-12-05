@@ -98,7 +98,7 @@ export type TestHostOptions = Omit<BillingPluginOptions, 'accounts' | 'access' |
 	/** @description The account collection's id type; serial by default. */
 	readonly accountIds?: 'number' | 'text'
 	/** @description The host's own boot step and endpoints, which the plugin must keep. */
-	readonly host?: Pick<Config, 'onInit' | 'endpoints'>
+	readonly host?: Pick<Config, 'onInit' | 'endpoints' | 'collections'> | undefined
 }
 
 /** @description A Payload config with the billing plugin over the test ports. */
@@ -107,7 +107,12 @@ export async function testHostConfig(options: TestHostOptions): Promise<Sanitize
 	return buildConfig({
 		...host,
 		admin: { user: 'users' },
-		collections: [usersCollection, accountsCollection(accountIds ?? 'number'), membersCollection],
+		collections: [
+			usersCollection,
+			accountsCollection(accountIds ?? 'number'),
+			membersCollection,
+			...(host?.collections ?? []),
+		],
 		db,
 		plugins: [
 			billingPlugin({
