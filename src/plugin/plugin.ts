@@ -19,6 +19,8 @@ import { balancesCollection, ledgerCollection } from './collection.js'
 import { customersCollection } from './customers.js'
 import type { ReconcileOptions } from './endpoint-support.js'
 import { billingEndpoints } from './endpoints.js'
+import { chargedCollection } from './charges.js'
+import type { CollectionCharge } from './charges.js'
 import { creditPackBoot } from './pack-seed.js'
 import { creditPacksCollection } from './packs.js'
 import { paidPeriodsCollection } from './paid-periods.js'
@@ -76,6 +78,11 @@ export interface BillingPluginOptions {
 	readonly endpoints?: { readonly basePath?: string | undefined } | undefined
 	/** @description The admin navigation group; `Billing` by default. */
 	readonly admin?: { readonly group?: string | undefined } | undefined
+	/**
+	 * @description Host collections whose creates pay for their work, by slug. See
+	 * `CollectionCharge`.
+	 */
+	readonly charges?: Readonly<Record<string, CollectionCharge>> | undefined
 	/**
 	 * @description Installs the collections (so the schema does not depend on this flag) but no
 	 * endpoints and no pack seeding.
@@ -202,6 +209,27 @@ function billingCollections(
 }
 
 /**
+ * @description The host's collections, each one `charges` names paying for its creates.
+ *
+ * @throws { InvariantError } When a charge names a collection the host does not have.
+ */
+function hostCollections(
+	catalog: BillingCatalog,
+	host: readonly CollectionConfig[],
+	charges: readonly (readonly [string, CollectionCharge])[],
+): CollectionConfig[] {
+	const missing = charges.filter(([slug]) => !host.some((collection) => collection.slug === slug))
+	invariant(
+		missing.length === 0,
+		`Charges name collections the config does not have: ${missing.map(([slug]) => slug).join(', ')}.`,
+	)
+	return host.map((collection) => {
+		const charge = charges.find(([slug]) => slug === collection.slug)?.[1]
+		return charge === undefined ? collection : chargedCollection(catalog, collection, charge)
+	})
+}
+
+/**
  * @description Installs billing into a Payload config.
  *
  * @example
@@ -230,9 +258,10 @@ export function billingPlugin(options: BillingPluginOptions): Plugin {
 	}
 	const collections = billingCollections(options, ports)
 	const disabled = options.disabled === true
+	const charges = Object.entries(options.charges ?? {})
 	return (config: Config): Config => ({
 		...config,
-		collections: [...(config.collections ?? []), ...collections],
+		collections: [...hostCollections(catalog, config.collections ?? [], charges), ...collections],
 		endpoints: [
 			...(config.endpoints ?? []),
 			...(disabled

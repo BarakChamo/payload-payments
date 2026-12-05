@@ -12,6 +12,7 @@
 
 export { billingPlugin } from './plugin.js'
 export type { BillingCollectionOptions, BillingPluginOptions } from './plugin.js'
+export type { ChargeData, CollectionCharge } from './charges.js'
 export { accountRenamed, roleAccess } from './ports.js'
 export type { ReconcileOptions } from './endpoint-support.js'
 export type {

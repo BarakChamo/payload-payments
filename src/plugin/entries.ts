@@ -21,10 +21,11 @@ export type { LedgerRow, RowData } from './rows.js'
 
 /**
  * @description Whether a write with this request runs inside a transaction. Read it before the
- * write: a failed Payload write rolls the transaction back and removes its id from the request.
+ * write: a failed Payload write rolls the transaction back and removes its id from the request. An
+ * adapter without transactions leaves the promise that resolved to no id, which is not one.
  */
 export const transactionOf = (req: Partial<PayloadRequest> | undefined): boolean =>
-	req?.transactionID !== undefined
+	req?.transactionID !== undefined && !(req.transactionID instanceof Promise)
 
 /** @description Attempts at a contended sequence before giving up with `BILLING_BUSY`. */
 export const APPEND_ATTEMPTS = 16

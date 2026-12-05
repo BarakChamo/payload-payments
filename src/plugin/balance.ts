@@ -1,4 +1,4 @@
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
 /**
  * @description Account credit and quota balances from the plan and the folded ledger. Reading a
@@ -18,7 +18,7 @@ import {
 } from '../index.js'
 import type { BalanceState, BillingCatalog, Lot, Period } from '../index.js'
 import { accountEntitlements } from './access-grants.js'
-import { insertAt, ledgerRow, stateOf } from './entries.js'
+import { inOrder, insertAt, ledgerRow, stateOf } from './entries.js'
 import type { LedgerRow } from './entries.js'
 import { slugsOf } from './ports.js'
 import { expireHold } from './reservations.js'
@@ -94,8 +94,10 @@ async function recentActivity(
 	catalog: BillingCatalog,
 	accountId: string,
 	state: BalanceState,
+	req?: PayloadRequest,
 ) {
 	const found = await payload.find({
+		...(req === undefined ? {} : { req }),
 		collection: slugsOf(payload).ledger,
 		depth: 0,
 		limit: HISTORY * 2,
@@ -162,10 +164,11 @@ export async function balanceOf(
 	accountId: string,
 	now: Date = new Date(),
 	recover = true,
+	req?: PayloadRequest,
 ): Promise<Balance> {
-	const [plan, initial] = await Promise.all([
-		planOf(payload, catalog, accountId, now),
-		stateOf(payload, catalog, accountId),
+	const [plan, initial] = await inOrder(req, [
+		async () => planOf(payload, catalog, accountId, now, req),
+		async () => stateOf(payload, catalog, accountId, req),
 	])
 	const settledState =
 		recover && (await settle(payload, catalog, accountId, initial, now))
@@ -187,9 +190,9 @@ export async function balanceOf(
 	)
 	const lots = spendableLots(catalog, state, now)
 	const live = Object.values(state.holds)
-	const [access, history] = await Promise.all([
-		accountEntitlements(payload, catalog, accountId, plan.plan, now),
-		recentActivity(payload, catalog, accountId, state),
+	const [access, history] = await inOrder(req, [
+		async () => accountEntitlements(payload, catalog, accountId, plan.plan, now, req),
+		async () => recentActivity(payload, catalog, accountId, state, req),
 	])
 	return {
 		access,

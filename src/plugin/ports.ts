@@ -187,6 +187,9 @@ export async function accountRenamed(payload: Payload, accountId: string): Promi
 	}
 }
 
+/** @description The access port of a Payload instance's billing. */
+export const accessOf = (payload: ConfigHolder): BillingAccess => contextOf(payload).access
+
 /** @description The subscription provider of a Payload instance's billing, if any. */
 export const subscriptionsOf = (payload: ConfigHolder): SubscriptionProvider | undefined =>
 	contextOf(payload).subscriptions

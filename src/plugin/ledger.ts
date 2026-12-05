@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto'
 
 import { err, ok } from '@tenets/result'
 import type { Result } from '@tenets/result'
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
 import { actionAccess, allocate, allocateCredits, reservationTerms, roundCredits } from '../index.js'
 import type {
@@ -60,6 +60,12 @@ export type DebitRequest = (MeterCharge | PricedCharge) & {
 	 * paid coverage now.
 	 */
 	readonly overageBilling: boolean
+	/**
+	 * @description The Payload request whose transaction the debit joins, so it commits or rolls
+	 * back with the request's own writes. Inside a transaction a lost race is not retried: the
+	 * transaction fails, and its owner retries.
+	 */
+	readonly req?: PayloadRequest | undefined
 }
 
 /** @description A debit's outcome; `replayed` marks a repeated key. */
@@ -100,12 +106,13 @@ async function attemptKey(
 		pagination: false,
 		where: { operation: { equals: request.key } },
 		overrideAccess: true,
+		...(request.req === undefined ? {} : { req: request.req }),
 	})
 	const last = past.docs[0] === undefined ? undefined : ledgerRow.parse(past.docs[0])
 	if (last) {
 		// Reading the reservation fails it under its policy if it lapsed. Only one that ended keeping
 		// nothing frees the operation for a new reservation; any other is replayed.
-		const current = await reservationOf(payload, catalog, last.key)
+		const current = await reservationOf(payload, catalog, last.key, new Date(), request.req)
 		const refunded = current !== undefined && current.status !== 'held' && current.capturedQuantity === 0
 		if (!refunded) {
 			return last.key
@@ -214,7 +221,9 @@ async function tryDebit(
 	request: DebitRequest,
 ): Promise<Result<DebitResult, DebitError> | undefined> {
 	const now = new Date()
-	const balance = await balanceOf(payload, catalog, request.account.id, now)
+	const { req } = request
+	// Inside a transaction a lapsed hold is counted as failed without writing its outcome.
+	const balance = await balanceOf(payload, catalog, request.account.id, now, req === undefined, req)
 	const terms =
 		request.reserve === true
 			? reservationTerms(
@@ -231,7 +240,7 @@ async function tryDebit(
 		return terms
 	}
 	const key = await attemptKey(payload, catalog, request)
-	const previous = await ledgerEntry(payload, key)
+	const previous = await ledgerEntry(payload, key, req)
 	if (previous) {
 		return replay(catalog, previous, request, key)
 	}
@@ -243,6 +252,7 @@ async function tryDebit(
 	const written = await insertAt(payload, {
 		accountId: request.account.id,
 		sequence: balance.revision + 1,
+		req,
 		data: {
 			...charged.value.data,
 			...amounts,
