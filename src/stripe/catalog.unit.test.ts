@@ -75,6 +75,7 @@ describe('planStripeChanges', () => {
 			prices: [],
 			products: [],
 			taxExclusive: [],
+			portalConfiguration: null,
 		})
 	})
 
@@ -174,7 +175,7 @@ describe('syncStripeCatalog', () => {
 			'POST /v1/prices/price_month': () => ({ ...monthly, tax_behavior: 'exclusive' }),
 		})
 		// When: the catalog is synced
-		const plan = await syncStripeCatalog(fake, catalog)
+		const plan = await syncStripeCatalog(fake, catalog, { portal: false })
 		// Then: the annual and overage prices are created tax-exclusive, and the monthly price is
 		// marked tax-exclusive rather than replaced
 		const bodies = posted().map((body) => Object.fromEntries(body))

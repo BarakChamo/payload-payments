@@ -181,11 +181,14 @@ once per request on `req.context`, however many gates and `read()` calls there a
 
 ## `payload-payments/stripe`
 
-| Export                                                                                                                   | Description                                                              |
-| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| `stripeBilling(catalog, settings, client?)` (`StripeBilling`, `StripeSettings`)                                          | Stripe's gateway and subscription provider.                              |
-| `syncStripeCatalog(stripe, catalog)` (`StripeSyncPlan`)                                                                  | Creates the products, tax-exclusive prices and meters the catalog needs. |
-| `desiredStripeCatalog(catalog)`, `planStripeChanges(desired, existing)` (`ExistingStripeCatalog`, `ExistingTaxBehavior`) | The pure parts of the sync.                                              |
-| `planLookupKey`, `overageLookupKey`, `meterEventName`                                                                    | Stripe names derived from the catalog.                                   |
+| Export                                                                                                                   | Description                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `stripeBilling(catalog, settings, client?)` (`StripeBilling`, `StripeSettings`)                                          | Stripe's gateway and subscription provider.                                                    |
+| `stripeClient({ secretKey, timeoutMs?, maxNetworkRetries? })`                                                            | The Stripe client billing builds: 20 s timeout, 1 retry by default.                            |
+| `syncStripeCatalog(stripe, catalog, options?)` (`StripeSyncPlan`, `StripePortalOptions`)                                 | Creates the products, tax-exclusive prices, meters and portal configuration the catalog needs. |
+| `STRIPE_WEBHOOK_EVENTS`, `stripeWebhookUrl(origin, basePath?)`                                                           | The events billing handles, and the URL it serves them at.                                     |
+| `checkStripeWebhook(stripe, url, options?)` (`StripeWebhookCheck`)                                                       | Checks, and with `fix` repairs, an endpoint's subscribed events.                               |
+| `desiredStripeCatalog(catalog)`, `planStripeChanges(desired, existing)` (`ExistingStripeCatalog`, `ExistingTaxBehavior`) | The pure parts of the sync.                                                                    |
+| `planLookupKey`, `overageLookupKey`, `meterEventName`                                                                    | Stripe names derived from the catalog.                                                         |
 
 See [Stripe](stripe.md).
