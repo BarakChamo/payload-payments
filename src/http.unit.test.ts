@@ -8,6 +8,7 @@ import {
 	publicCatalog,
 	checkoutRequestSchema,
 	checkoutResponseSchema,
+	paymentsPageSchema,
 } from './http.js'
 
 describe('credit-pack checkout contract', () => {
@@ -46,6 +47,35 @@ describe('catalog-bound wire contract', () => {
 				plans: [{ ...publicView.plans[0], key: 'other' }],
 			}).success,
 		).toBe(false)
+	})
+})
+
+describe('payment summary contract', () => {
+	it('reads a payment from a server before 0.4.0, with no review, as not under review', () => {
+		// Given: a payments page without the review field
+		const page = {
+			payments: [
+				{
+					reference: 'pay_1',
+					provider: 'test',
+					status: 'confirmed',
+					pack: 'starter',
+					label: 'Starter',
+					currency: 'usd',
+					amount: 500,
+					refunded: 0,
+					dispute: 'none',
+					credits: 100,
+					createdAt: '2026-01-01T00:00:00.000Z',
+					confirmedAt: '2026-01-01T00:00:00.000Z',
+				},
+			],
+			nextCursor: null,
+		}
+		// When: it is parsed
+		const parsed = paymentsPageSchema.parse(page)
+		// Then: review reads as none
+		expect(parsed.payments[0]?.review).toBe('none')
 	})
 })
 
