@@ -214,6 +214,9 @@ no Payload code. The plugin runs the rest of the flow for every gateway:
   replayed webhook can't grant credits.
 - **Reconcile.** A scheduled run looks up payments whose notice never came.
 - **Refunds and disputes.** Both reverse the credits the payment granted, according to your policy.
+- **Fraud warnings.** With `fraudWarnings: 'flag'` or `'hold'`, a provider's early fraud warning
+  marks the payment for staff review, and `hold` also freezes its credits until staff release or
+  refund it.
 
 A contract test suite and a deterministic test gateway come with it, so a new provider can be
 written and proven without a sandbox account.
@@ -225,7 +228,9 @@ written and proven without a sandbox account.
 `stripeBilling(catalog, options)` returns both a payment gateway (Checkout, Adaptive Pricing,
 refunds and disputes) and a subscription provider (subscriptions, the customer portal, plan changes,
 invoices and meter-based overage). One webhook serves both. A catalog sync creates the matching
-Stripe products, prices and meters. Optional Stripe Tax (`automaticTax: true`) adds tax on top of
+Stripe products, prices and meters, and the customer portal configuration (plan switching off, so
+plan changes go through billing's quotes). `checkStripeWebhook` reports and repairs the events your
+endpoint subscribes to. Optional Stripe Tax (`automaticTax: true`) adds tax on top of
 your prices at checkout, for packs and subscriptions.
 
 → [Stripe](docs/stripe.md) · [Stripe subscriptions example](examples/stripe-subscriptions)
@@ -259,7 +264,9 @@ export const { BillingProvider, useBillingAccount, useBillingAction } = createBi
 ```
 
 A server component that already read `getAccounts` through `forwardingFetch` passes it as
-`<BillingProvider initial={snapshot}>`, so billing shows on the first render.
+`<BillingProvider initial={snapshot}>`, so billing shows on the first render. `planOptions`,
+`canUndoChange` and `pendingChange` read a pricing screen's choices from the snapshot, and both
+clients time out after 15 seconds (`timeoutMs`).
 
 → [Client and React](docs/client.md) · [HTTP API](docs/http-api.md)
 

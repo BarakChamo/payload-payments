@@ -9,8 +9,13 @@ portal and metered overage. Both share one signed webhook URL:
 
 - A catalog with a free plan and a Pro plan billed monthly or yearly, renders that bill overage on
   Pro, and a credit pack.
-- `syncStripeCatalog`, which creates the plans' products, prices and meter, and creates nothing on
-  a second run. Packs need nothing in Stripe: their Checkout charges the quote inline.
+- `sync.ts`, which sets up the Stripe account. It creates the plans' products, prices and meter,
+  and creates nothing on a second run. It keeps billing's customer portal configuration, with plan
+  switching off so plan changes go through billing's quotes. Given the app's origin, it checks the
+  webhook endpoint subscribes to `STRIPE_WEBHOOK_EVENTS`. Packs need nothing in Stripe: their
+  Checkout charges the quote inline.
+- `fraudWarnings: 'hold'` in the deployment config: an early fraud warning freezes the pack it
+  names until staff release it from the account's Billing tab, or refund it.
 - `stripeOptions()`, the two billing options Stripe fills (`payments` and `subscriptions`), on the
   test host and on a real host.
 - Against an in-process Stripe emulator:
@@ -30,7 +35,7 @@ portal and metered overage. Both share one signed webhook URL:
 | ------------------------------------- | --------------------------------------------------------- |
 | `src/catalog.ts`                      | Plans with prices, overage, and a pack                    |
 | `src/config.ts`                       | `stripeBilling` as billing's options                      |
-| `src/sync.ts`                         | Creating the Stripe catalog, idempotently                 |
+| `src/sync.ts`                         | Setting up the Stripe account, idempotently               |
 | `src/payload.config.ts`               | A deployment: a real host, Postgres, Stripe and reconcile |
 | `stripe-emulator.integration.test.ts` | Pack Checkout against the emulator                        |
 | `stripe-sandbox.live.test.ts`         | Subscriptions, refunds and disputes in a Stripe sandbox   |
@@ -51,10 +56,11 @@ customers and test clocks in the sandbox, and deletes its test clocks when it fi
 
 ## Deploying
 
-1. Run `sync.ts` against the account (sandbox first).
-2. In Stripe, add a webhook endpoint at `https://<your host>/api/billing/providers/stripe/webhook`
-   for `checkout.session.*`, `customer.subscription.*`, `subscription_schedule.*`, `invoice.paid`,
-   `refund.*` and `charge.dispute.*`.
+1. In Stripe, add a webhook endpoint at `https://<your host>/api/billing/providers/stripe/webhook`
+   and keep its signing secret. `STRIPE_WEBHOOK_EVENTS` lists the events it needs; the example
+   holds fraud warnings, so it needs the optional `radar.early_fraud_warning.created` too.
+2. Run `sync.ts` against the account (sandbox first) with `APP_ORIGIN` set. It reports any event
+   the endpoint misses; run it again with `--fix` to subscribe the endpoint to them.
 3. Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CRON_SECRET`, `DATABASE_URL`,
    `PAYLOAD_SECRET` and `APP_HOST`, and schedule a call to `/api/billing/payments/reconcile` with
    `Authorization: Bearer $CRON_SECRET`.
