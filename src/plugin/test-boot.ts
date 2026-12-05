@@ -15,6 +15,7 @@ import type { SubscriptionProvider } from './subscription-provider.js'
 import { createTestDatabase, releaseConnections } from './test-db.js'
 import { USER_HEADER } from './testing/accounts.js'
 import { testHostConfig } from './testing/host.js'
+import type { TestHostOptions } from './testing/host.js'
 
 /** @description How each boot's database is removed when the boot is closed. */
 const cleanups = new WeakMap<Payload, () => Promise<void>>()
@@ -30,6 +31,8 @@ export async function testPayload(
 		readonly reconcile?: ReconcileOptions
 		readonly seedPacks?: readonly CreditPackInput[]
 		readonly subscriptions?: SubscriptionProvider
+		/** @description The host's own collections, endpoints and boot step. */
+		readonly host?: TestHostOptions['host']
 	} = {},
 ): Promise<Payload> {
 	const database = await createTestDatabase()
@@ -42,6 +45,7 @@ export async function testPayload(
 			rates: fixedRates('test-rates', { ghs: 15.5 }),
 			seedPacks: options.seedPacks,
 			subscriptions: options.subscriptions,
+			host: options.host,
 		}),
 	})
 	cleanups.set(payload, database.cleanup)

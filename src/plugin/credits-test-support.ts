@@ -127,9 +127,12 @@ export const accountOf = (id: string) => ({
  * @description One in-memory Payload boot with the wallet gateway, GHS rates, the seed packs and a
  * staff member; `billing` replaces the coin catalog, such as one that also owns packs in code.
  */
-export async function bootCredits(billing: BillingCatalog = catalog) {
+export async function bootCredits(
+	billing: BillingCatalog = catalog,
+	extra: Pick<Parameters<typeof testPayload>[1] & object, 'host'> = {},
+) {
 	const wallet = testGateway(walletOptions)
-	const payload = await testPayload(billing, { payments: [wallet.gateway], seedPacks: packs })
+	const payload = await testPayload(billing, { payments: [wallet.gateway], seedPacks: packs, ...extra })
 
 	async function call(
 		path: string,
