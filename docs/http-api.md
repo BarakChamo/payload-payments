@@ -45,7 +45,7 @@ Common refusals on manager routes:
 | `POST`       | `<base>/debit`                           | `usage`                    | Charge an account for work                          |
 | `GET`        | `<base>/reservations/:id`                | Session (member), `usage`  | A reservation now                                   |
 | `POST`       | `<base>/reservations/:id/capture`        | `usage`                    | Keep all or part of a reservation                   |
-| `POST`       | `<base>/reservations/:id/release`        | `usage`                    | Refund a reservation                                |
+| `POST`       | `<base>/reservations/:id/release`        | `usage` or `adjust`        | Refund a reservation                                |
 | `POST`       | `<base>/reservations/:id/fail`           | `usage`                    | End a reservation under its failure policy          |
 | `POST`       | `<base>/reservations/:id/extend`         | `usage`                    | Move a reservation's expiry                         |
 | `POST`       | `<base>/release`                         | `usage`                    | Refund a reservation (the original route)           |

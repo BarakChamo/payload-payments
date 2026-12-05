@@ -1,7 +1,8 @@
 /**
  * @description The reservation routes: reading one (`GET /reservations/:id`, for members of its
  * account and the service account), ending one (`POST /reservations/:id/capture|release|fail`) and
- * extending one (`POST /reservations/:id/extend`), both for the service account only, plus the
+ * extending one (`POST /reservations/:id/extend`), both for the service account only (staff who
+ * adjust credits may also release one), plus the
  * original `POST /release`. Each answers the reservation as `reservationSchema` reads it.
  */
 
@@ -13,6 +14,7 @@ import { membershipIn } from './accounts.js'
 import { bodyOf, fail, privilegedRefusal, signedIn } from './endpoint-support.js'
 import type { BillingEndpointInput } from './endpoint-support.js'
 import { allows } from './ports.js'
+import type { BillingRule } from './ports.js'
 import { endReservation, extendReservation, reservationOf } from './reservations.js'
 import type { Ending, Reservation, ReservationError } from './reservations.js'
 
@@ -47,6 +49,7 @@ function serviceRoute<T>(
 	action: string,
 	schema: z.ZodType<T>,
 	run: (request: PayloadRequest, body: T) => Promise<Response>,
+	rule: BillingRule = input.access.usage,
 ): Endpoint {
 	return {
 		method: 'post',
@@ -55,7 +58,7 @@ function serviceRoute<T>(
 			const refused = await privilegedRefusal(
 				input,
 				request,
-				input.access.usage,
+				rule,
 				'Only the service account ends or extends a reservation.',
 			)
 			if (refused !== undefined) {
@@ -75,14 +78,20 @@ function endingRoute<T>(
 	action: string,
 	schema: z.ZodType<T>,
 	ending: (body: T) => Ending,
+	rule: BillingRule = input.access.usage,
 ): Endpoint {
-	return serviceRoute(input, action, schema, async (request, body) =>
-		answer(
-			await endReservation(request.payload, input.catalog, {
-				reservation: idOf(request),
-				ending: ending(body),
-			}),
-		),
+	return serviceRoute(
+		input,
+		action,
+		schema,
+		async (request, body) =>
+			answer(
+				await endReservation(request.payload, input.catalog, {
+					reservation: idOf(request),
+					ending: ending(body),
+				}),
+			),
+		rule,
 	)
 }
 
@@ -112,7 +121,15 @@ export function reservationEndpoints(input: BillingEndpointInput): Endpoint[] {
 			kind: 'capture',
 			quantity: body.quantity,
 		})),
-		endingRoute(input, 'release', empty, () => ({ kind: 'release' })),
+		// Releasing refunds the payer in full, so staff who adjust credits may do it too.
+		endingRoute(
+			input,
+			'release',
+			empty,
+			() => ({ kind: 'release' }),
+			async (request) =>
+				(await allows(input.access.usage, request)) || (await allows(input.access.adjust, request)),
+		),
 		endingRoute(input, 'fail', empty, () => ({ kind: 'fail' })),
 		serviceRoute(input, 'extend', extendRequestSchema, async (request, body) =>
 			answer(

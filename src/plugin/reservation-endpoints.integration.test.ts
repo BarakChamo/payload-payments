@@ -165,6 +165,19 @@ describe('ending a reservation over HTTP', () => {
 		expect(refused.status).toBe(403)
 	})
 
+	it('should let staff who adjust credits release a reservation', async () => {
+		// Given: a member's reservation
+		const { buyer, reservation } = await reservedOver('mia', 2)
+		// When: staff release it
+		const released = await harness.call(`/billing/reservations/${reservation}/release`, {
+			headers: harness.staff.headers,
+			body: {},
+		})
+		// Then: it is released and the account is whole
+		expect([released.status, released.body['status']]).toStrictEqual([200, 'released'])
+		expect((await buyer.current()).purchased).toBe(120)
+	})
+
 	it('should keep the old release route', async () => {
 		// Given: a reservation
 		const { reservation } = await reservedOver('kim', 1)
