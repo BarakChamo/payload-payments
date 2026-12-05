@@ -1,11 +1,11 @@
 /**
  * @description Billed Payload jobs. `queueBilled` reserves what a job's work will cost, then queues
- * the job with the reservation in its input, so an account that cannot pay is refused at queue time.
- * `billedTask` and `billedWorkflow` wrap a task's or workflow's handler: each attempt extends the
- * reservation as it starts, success captures it, and the final failed attempt fails it under its
- * policy. Payload tells a task's `onFail` about every failed attempt, not which one was the last, so
- * the wrappers count attempts against the configured retries. A workflow without its own `retries`
- * leaves its reservation to lapse: expiry is failure.
+ * the job with the reservation in its input, so an account that cannot pay is refused at queue
+ * time. `billedTask` and `billedWorkflow` wrap a task's or workflow's handler: each attempt extends
+ * the reservation as it starts, success captures it, and the final failed attempt fails it under
+ * its policy. Payload tells a task's `onFail` about every failed attempt, not which one was the
+ * last, so the wrappers count attempts against the configured retries. A workflow without its own
+ * `retries` leaves its reservation to lapse: expiry is failure.
  */
 
 import { createHash } from 'node:crypto'
@@ -13,13 +13,7 @@ import { createHash } from 'node:crypto'
 import { invariant } from '@tenets/invariant'
 import { err, ok } from '@tenets/result'
 import type { Result } from '@tenets/result'
-import type {
-	Field,
-	Payload,
-	PayloadRequest,
-	TaskConfig,
-	WorkflowConfig,
-} from 'payload'
+import type { Field, Payload, PayloadRequest, TaskConfig, WorkflowConfig } from 'payload'
 import { z } from 'zod'
 
 import type { FailurePolicy } from '../http-commands.js'
@@ -237,7 +231,7 @@ export function billedTask<IO extends TaskShapes>(
  * when no run finishes.
  *
  * @throws { InvariantError } When the workflow's handler is a file path or JSON, which billing
- * cannot wrap.
+ *   cannot wrap.
  */
 export function billedWorkflow<I extends object>(
 	catalog: BillingCatalog,
@@ -245,7 +239,10 @@ export function billedWorkflow<I extends object>(
 	options: BilledOptions = {},
 ): WorkflowConfig<I> {
 	const { handler } = config
-	invariant(typeof handler === 'function', `Billed workflow ${config.slug} needs a handler function.`)
+	invariant(
+		typeof handler === 'function',
+		`Billed workflow ${config.slug} needs a handler function.`,
+	)
 	const retries = retriesOf(config.retries)
 	return {
 		...config,

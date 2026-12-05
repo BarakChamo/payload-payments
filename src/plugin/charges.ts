@@ -2,12 +2,12 @@
  * @description Charged collections: the plugin's `charges` option makes creating a document in a
  * host collection pay for the work it records. In `reservation` mode the write names a reservation
  * made earlier (by `POST /debit` with `reserve`, or `reserve`) in a hidden virtual field; billing
- * checks that it is held, that its account is the write's payer and that it was made for the write's
- * key, and captures it with the write, in the write's transaction. In `debit` mode billing charges
- * the write's cost in the write's transaction before it is stored, so a rollback undoes it. A
- * database without transactions gets a reserve instead, captured once the write is stored, released
- * when the write fails over REST, and otherwise failed when it lapses: expiry is failure. Billing's
- * hooks run after the host's.
+ * checks that it is held, that its account is the write's payer and that it was made for the
+ * write's key, and captures it with the write, in the write's transaction. In `debit` mode billing
+ * charges the write's cost in the write's transaction before it is stored, so a rollback undoes it.
+ * A database without transactions gets a reserve instead, captured once the write is stored,
+ * released when the write fails over REST, and otherwise failed when it lapses: expiry is failure.
+ * Billing's hooks run after the host's.
  */
 
 import { invariant } from '@tenets/invariant'
@@ -25,9 +25,9 @@ import type { FailurePolicy } from '../http-commands.js'
 import type { BillingCatalog } from '../index.js'
 import { accountById, resolvePayer } from './accounts.js'
 import type { Account } from './accounts.js'
+import { transactionOf } from './entries.js'
 import { debit } from './ledger.js'
 import type { DebitError } from './ledger.js'
-import { transactionOf } from './entries.js'
 import { accessOf, accountsOf, allows } from './ports.js'
 import { endReservation, reservationOf } from './reservations.js'
 
@@ -209,7 +209,10 @@ async function payFor(
 	if (!paid.ok) {
 		throw refuse(DEBIT_STATUSES[paid.error.code], paid.error.code, paid.error.message)
 	}
-	invariant(enclosed || paid.value.reservation !== undefined, 'A reserved debit names its reservation.')
+	invariant(
+		enclosed || paid.value.reservation !== undefined,
+		'A reserved debit names its reservation.',
+	)
 	return paid.value.reservation
 }
 

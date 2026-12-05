@@ -7,4 +7,8 @@
 export const devUser = { email: 'dev@payloadcms.com', name: 'Dev staff', password: 'test' }
 
 /** @description A customer who buys credits in the demo. */
-export const devCustomer = { email: 'customer@example.com', name: 'Demo customer', password: 'test' }
+export const devCustomer = {
+	email: 'customer@example.com',
+	name: 'Demo customer',
+	password: 'test',
+}

@@ -26,14 +26,14 @@ portal and metered overage. Both share one signed webhook URL:
 
 ## Files
 
-| File                                  | What to read it for                                            |
-| ------------------------------------- | -------------------------------------------------------------- |
-| `src/catalog.ts`                      | Plans with prices, overage, and a pack                         |
-| `src/config.ts`                       | `stripeBilling` as billing's options                           |
-| `src/sync.ts`                         | Creating the Stripe catalog, idempotently                      |
-| `src/payload.config.ts`               | A deployment: a real host, Postgres, Stripe and reconcile      |
-| `stripe-emulator.integration.test.ts` | Pack Checkout against the emulator                             |
-| `stripe-sandbox.live.test.ts`         | Subscriptions, refunds and disputes in a Stripe sandbox        |
+| File                                  | What to read it for                                       |
+| ------------------------------------- | --------------------------------------------------------- |
+| `src/catalog.ts`                      | Plans with prices, overage, and a pack                    |
+| `src/config.ts`                       | `stripeBilling` as billing's options                      |
+| `src/sync.ts`                         | Creating the Stripe catalog, idempotently                 |
+| `src/payload.config.ts`               | A deployment: a real host, Postgres, Stripe and reconcile |
+| `stripe-emulator.integration.test.ts` | Pack Checkout against the emulator                        |
+| `stripe-sandbox.live.test.ts`         | Subscriptions, refunds and disputes in a Stripe sandbox   |
 
 ## Run it
 

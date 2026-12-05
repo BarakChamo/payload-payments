@@ -60,7 +60,11 @@ describe('subscribing', () => {
 		})
 		await payload.create({
 			collection: 'account-members',
-			data: { account: team.id, user: relationIdFor(payload, 'users', member.userId), role: 'member' },
+			data: {
+				account: team.id,
+				user: relationIdFor(payload, 'users', member.userId),
+				role: 'member',
+			},
 			overrideAccess: true,
 		})
 		// When: they try to subscribe the team

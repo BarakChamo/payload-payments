@@ -19,7 +19,10 @@ import {
 import type { PaymentGateway } from 'payload-payments/gateway'
 import { z } from 'zod'
 
-/** @description The provider name billing knows Acme by; its notices go to `.../providers/acme_pay/webhook`. */
+/**
+ * @description The provider name billing knows Acme by; its notices go to
+ * `.../providers/acme_pay/webhook`.
+ */
 export const ACME_PAY = 'acme_pay'
 /** @description Acme's API. */
 export const ACME_API = 'https://api.acme.example'
@@ -108,7 +111,14 @@ export function acmePay(settings: AcmeSettings): PaymentGateway {
 			const summary = { state: data.state }
 			if (data.state === 'PAID' && data.transaction !== null) {
 				const { reference, amount, currency, transaction } = data
-				return ok({ status: 'paid', reference, amount, currency, providerRef: transaction, summary })
+				return ok({
+					status: 'paid',
+					reference,
+					amount,
+					currency,
+					providerRef: transaction,
+					summary,
+				})
 			}
 			return ok({ status: STATES[data.state], reference: data.reference, summary })
 		},

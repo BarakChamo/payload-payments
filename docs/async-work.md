@@ -44,7 +44,10 @@ billingPlugin({
 
 // 3. The workflow: heartbeat while it runs, upload on success, fail on a terminal error.
 await billing.extend(reservation, 20)
-await payload.create({ collection: 'renders', data: { job: jobId, billingReservation: reservation, file } })
+await payload.create({
+	collection: 'renders',
+	data: { job: jobId, billingReservation: reservation, file },
+})
 // on a terminal error:
 await billing.fail(reservation)
 ```

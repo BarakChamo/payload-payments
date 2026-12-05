@@ -25,10 +25,17 @@ export function meterAvailability(
 	quantity = 1,
 	canBillOverage = false,
 ) {
-	const access = actionAccess(catalog, balance.plan.plan, meter, balance.daily[meter] ?? 0, quantity, {
-		now: new Date(),
-		features: balance.access.features,
-	})
+	const access = actionAccess(
+		catalog,
+		balance.plan.plan,
+		meter,
+		balance.daily[meter] ?? 0,
+		quantity,
+		{
+			now: new Date(),
+			features: balance.access.features,
+		},
+	)
 	const cost = allocate(catalog, {
 		creditGrant: balance.plan.confirmedCredits,
 		plan: balance.plan.plan,

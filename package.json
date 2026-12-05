@@ -1,189 +1,192 @@
 {
-  "name": "payload-payments",
-  "version": "0.3.2",
-  "description": "Credits, plans, subscriptions and payments for Payload CMS: a typed credit ledger, credit packs in any currency, offers, access grants, reservations and metered overage, with Stripe and Payload-free payment gateways",
-  "keywords": [
-    "payload",
-    "payloadcms",
-    "payload-plugin",
-    "billing",
-    "payments",
-    "credits",
-    "subscriptions",
-    "stripe",
-    "paystack",
-    "ledger",
-    "metering"
-  ],
-  "license": "MIT",
-  "author": "Barak Chamo",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/BarakChamo/payload-payments.git"
-  },
-  "homepage": "https://github.com/BarakChamo/payload-payments#readme",
-  "bugs": {
-    "url": "https://github.com/BarakChamo/payload-payments/issues"
-  },
-  "type": "module",
-  "sideEffects": false,
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "default": "./dist/index.js"
-    },
-    "./changes": {
-      "types": "./dist/changes.d.ts",
-      "import": "./dist/changes.js",
-      "default": "./dist/changes.js"
-    },
-    "./http": {
-      "types": "./dist/http.d.ts",
-      "import": "./dist/http.js",
-      "default": "./dist/http.js"
-    },
-    "./client": {
-      "types": "./dist/client.d.ts",
-      "import": "./dist/client.js",
-      "default": "./dist/client.js"
-    },
-    "./react": {
-      "types": "./dist/react.d.ts",
-      "import": "./dist/react.js",
-      "default": "./dist/react.js"
-    },
-    "./admin": {
-      "types": "./dist/admin/index.d.ts",
-      "import": "./dist/admin/index.js",
-      "default": "./dist/admin/index.js"
-    },
-    "./gateway": {
-      "types": "./dist/gateway/index.d.ts",
-      "import": "./dist/gateway/index.js",
-      "default": "./dist/gateway/index.js"
-    },
-    "./gateway/testing": {
-      "types": "./dist/gateway/testing/index.d.ts",
-      "import": "./dist/gateway/testing/index.js",
-      "default": "./dist/gateway/testing/index.js"
-    },
-    "./plugin": {
-      "types": "./dist/plugin/index.d.ts",
-      "import": "./dist/plugin/index.js",
-      "default": "./dist/plugin/index.js"
-    },
-    "./plugin/testing": {
-      "types": "./dist/plugin/testing/index.d.ts",
-      "import": "./dist/plugin/testing/index.js",
-      "default": "./dist/plugin/testing/index.js"
-    },
-    "./stripe": {
-      "types": "./dist/stripe/index.d.ts",
-      "import": "./dist/stripe/index.js",
-      "default": "./dist/stripe/index.js"
-    }
-  },
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "files": [
-    "dist",
-    "README.md",
-    "CHANGELOG.md",
-    "LICENSE"
-  ],
-  "scripts": {
-    "build": "npm run clean && npm run build:types && npm run build:swc",
-    "build:swc": "swc ./src -d ./dist --config-file .swcrc --strip-leading-paths --ignore '**/*.test.ts' --ignore '**/*-test-support.ts' --ignore '**/*-harness.ts' --ignore '**/test-boot.ts' --ignore '**/test-db.ts' --ignore '**/ledger.fixtures.ts'",
-    "build:types": "tsc -p tsconfig.build.json",
-    "clean": "rimraf dist *.tsbuildinfo",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p dev/tsconfig.json --noEmit",
-    "lint": "eslint .",
-    "test": "npm run test:unit && npm run test:int",
-    "test:unit": "vitest run --project unit",
-    "test:int": "vitest run --project int",
-    "test:live": "vitest run --project live",
-    "test:payload3": "scripts/test-payload3.sh",
-    "prepublishOnly": "npm run build",
-    "release:check": "npm run typecheck && npm run lint && npm run test:unit && npm run build && npm pack --dry-run",
-    "dev": "tsx scripts/dev.ts",
-    "dev:payload": "cross-env PAYLOAD_CONFIG_PATH=./dev/payload.config.ts payload",
-    "generate:importmap": "npm run dev:payload generate:importmap",
-    "generate:types": "npm run dev:payload generate:types",
-    "test:e2e": "playwright test"
-  },
-  "dependencies": {
-    "@tenets/invariant": "^0.6.0",
-    "@tenets/result": "^0.6.0",
-    "zod": "^4.6.7"
-  },
-  "peerDependencies": {
-    "payload": "^3.94.0 || ^4.0.0-beta.12",
-    "react": "^19.0.0",
-    "stripe": "^23.0.0",
-    "vitest": "^4.0.0 || ^5.0.0"
-  },
-  "peerDependenciesMeta": {
-    "payload": {
-      "optional": true
-    },
-    "react": {
-      "optional": true
-    },
-    "stripe": {
-      "optional": true
-    },
-    "vitest": {
-      "optional": true
-    }
-  },
-  "devDependencies": {
-    "@emulators/core": "0.14.0",
-    "@emulators/stripe": "0.14.0",
-    "@payloadcms/db-mongodb": "4.0.0-beta.12",
-    "@payloadcms/db-postgres": "4.0.0-beta.12",
-    "@payloadcms/db-sqlite": "4.0.0-beta.12",
-    "@payloadcms/next": "4.0.0-beta.12",
-    "@payloadcms/ui": "4.0.0-beta.12",
-    "@playwright/test": "1.63.0",
-    "@swc/cli": "0.6.0",
-    "@swc/core": "^1.11.0",
-    "@types/node": "24.12.3",
-    "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
-    "cross-env": "10.1.0",
-    "embedded-postgres": "^19.0.0-beta.20",
-    "eslint": "^9.23.0",
-    "graphql": "^16.8.1",
-    "mongodb-memory-server": "^11.4.0",
-    "next": "16.4.6",
-    "payload": "4.0.0-beta.12",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "rimraf": "^6.0.1",
-    "stripe": "23.1.0",
-    "tsx": "4.23.15",
-    "typescript": "6.0.3",
-    "typescript-eslint": "^8.30.0",
-    "vitest": "5.1.0"
-  },
-  "engines": {
-    "node": "^22.23.5 || ^24.22.3 || >=26.13.1"
-  },
-  "trustedDependencies": [
-    "sharp",
-    "esbuild",
-    "@swc/core",
-    "better-sqlite3",
-    "unrs-resolver",
-    "mongodb-memory-server",
-    "@embedded-postgres/darwin-arm64",
-    "@embedded-postgres/darwin-x64",
-    "@embedded-postgres/linux-x64",
-    "@embedded-postgres/linux-arm64"
-  ],
-  "publishConfig": {
-    "access": "public",
-    "provenance": true
-  }
+	"name": "payload-payments",
+	"version": "0.3.2",
+	"description": "Credits, plans, subscriptions and payments for Payload CMS: a typed credit ledger, credit packs in any currency, offers, access grants, reservations and metered overage, with Stripe and Payload-free payment gateways",
+	"keywords": [
+		"billing",
+		"credits",
+		"ledger",
+		"metering",
+		"payload",
+		"payload-plugin",
+		"payloadcms",
+		"payments",
+		"paystack",
+		"stripe",
+		"subscriptions"
+	],
+	"homepage": "https://github.com/BarakChamo/payload-payments#readme",
+	"bugs": {
+		"url": "https://github.com/BarakChamo/payload-payments/issues"
+	},
+	"license": "MIT",
+	"author": "Barak Chamo",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/BarakChamo/payload-payments.git"
+	},
+	"files": [
+		"dist",
+		"README.md",
+		"CHANGELOG.md",
+		"LICENSE"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		},
+		"./changes": {
+			"types": "./dist/changes.d.ts",
+			"import": "./dist/changes.js",
+			"default": "./dist/changes.js"
+		},
+		"./http": {
+			"types": "./dist/http.d.ts",
+			"import": "./dist/http.js",
+			"default": "./dist/http.js"
+		},
+		"./client": {
+			"types": "./dist/client.d.ts",
+			"import": "./dist/client.js",
+			"default": "./dist/client.js"
+		},
+		"./react": {
+			"types": "./dist/react.d.ts",
+			"import": "./dist/react.js",
+			"default": "./dist/react.js"
+		},
+		"./admin": {
+			"types": "./dist/admin/index.d.ts",
+			"import": "./dist/admin/index.js",
+			"default": "./dist/admin/index.js"
+		},
+		"./gateway": {
+			"types": "./dist/gateway/index.d.ts",
+			"import": "./dist/gateway/index.js",
+			"default": "./dist/gateway/index.js"
+		},
+		"./gateway/testing": {
+			"types": "./dist/gateway/testing/index.d.ts",
+			"import": "./dist/gateway/testing/index.js",
+			"default": "./dist/gateway/testing/index.js"
+		},
+		"./plugin": {
+			"types": "./dist/plugin/index.d.ts",
+			"import": "./dist/plugin/index.js",
+			"default": "./dist/plugin/index.js"
+		},
+		"./plugin/testing": {
+			"types": "./dist/plugin/testing/index.d.ts",
+			"import": "./dist/plugin/testing/index.js",
+			"default": "./dist/plugin/testing/index.js"
+		},
+		"./stripe": {
+			"types": "./dist/stripe/index.d.ts",
+			"import": "./dist/stripe/index.js",
+			"default": "./dist/stripe/index.js"
+		}
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"scripts": {
+		"build": "npm run clean && npm run build:types && npm run build:swc",
+		"build:swc": "swc ./src -d ./dist --config-file .swcrc --strip-leading-paths --ignore '**/*.test.ts' --ignore '**/*-test-support.ts' --ignore '**/*-harness.ts' --ignore '**/test-boot.ts' --ignore '**/test-db.ts' --ignore '**/ledger.fixtures.ts'",
+		"build:types": "tsc -p tsconfig.build.json",
+		"clean": "rimraf dist *.tsbuildinfo",
+		"typecheck": "tsc -p tsconfig.json --noEmit && tsc -p dev/tsconfig.json --noEmit",
+		"lint": "eslint .",
+		"test": "npm run test:unit && npm run test:int",
+		"test:unit": "vitest run --project unit",
+		"test:int": "vitest run --project int",
+		"test:live": "vitest run --project live",
+		"test:payload3": "scripts/test-payload3.sh",
+		"prepublishOnly": "npm run build",
+		"release:check": "npm run format:check && npm run typecheck && npm run lint && npm run test:unit && npm run build && npm pack --dry-run",
+		"dev": "tsx scripts/dev.ts",
+		"dev:payload": "cross-env PAYLOAD_CONFIG_PATH=./dev/payload.config.ts payload",
+		"generate:importmap": "npm run dev:payload generate:importmap",
+		"generate:types": "npm run dev:payload generate:types",
+		"test:e2e": "playwright test",
+		"format": "oxfmt .",
+		"format:check": "oxfmt --check ."
+	},
+	"dependencies": {
+		"@tenets/invariant": "^0.6.0",
+		"@tenets/result": "^0.6.0",
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@emulators/core": "0.14.0",
+		"@emulators/stripe": "0.14.0",
+		"@payloadcms/db-mongodb": "4.0.0-beta.12",
+		"@payloadcms/db-postgres": "4.0.0-beta.12",
+		"@payloadcms/db-sqlite": "4.0.0-beta.12",
+		"@payloadcms/next": "4.0.0-beta.12",
+		"@payloadcms/ui": "4.0.0-beta.12",
+		"@playwright/test": "1.63.0",
+		"@swc/cli": "0.6.0",
+		"@swc/core": "^1.11.0",
+		"@types/node": "24.12.3",
+		"@types/react": "19.3.0",
+		"@types/react-dom": "19.3.0",
+		"cross-env": "10.1.0",
+		"embedded-postgres": "^19.0.0-beta.20",
+		"eslint": "^9.23.0",
+		"graphql": "^16.8.1",
+		"mongodb-memory-server": "^11.4.0",
+		"next": "16.4.6",
+		"oxfmt": "0.79.0",
+		"payload": "4.0.0-beta.12",
+		"react": "19.3.1",
+		"react-dom": "19.3.1",
+		"rimraf": "^6.0.1",
+		"stripe": "23.1.0",
+		"tsx": "4.23.15",
+		"typescript": "6.0.3",
+		"typescript-eslint": "^8.30.0",
+		"vitest": "5.1.0"
+	},
+	"peerDependencies": {
+		"payload": "^3.94.0 || ^4.0.0-beta.12",
+		"react": "^19.0.0",
+		"stripe": "^23.0.0",
+		"vitest": "^4.0.0 || ^5.0.0"
+	},
+	"peerDependenciesMeta": {
+		"payload": {
+			"optional": true
+		},
+		"react": {
+			"optional": true
+		},
+		"stripe": {
+			"optional": true
+		},
+		"vitest": {
+			"optional": true
+		}
+	},
+	"engines": {
+		"node": "^22.23.5 || ^24.22.3 || >=26.13.1"
+	},
+	"trustedDependencies": [
+		"sharp",
+		"esbuild",
+		"@swc/core",
+		"better-sqlite3",
+		"unrs-resolver",
+		"mongodb-memory-server",
+		"@embedded-postgres/darwin-arm64",
+		"@embedded-postgres/darwin-x64",
+		"@embedded-postgres/linux-x64",
+		"@embedded-postgres/linux-arm64"
+	]
 }

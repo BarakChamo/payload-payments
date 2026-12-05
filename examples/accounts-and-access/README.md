@@ -23,12 +23,12 @@ collections and routes are installed under names the host chose.
   | Balances   | `credit-balances` |
   | Payments   | `payment-records` |
   | Packs      | `packs`           |
-
   - An `overrides` function adds an internal note to payments and moves them to a Finance group.
     Billing's code follows the slugs. An override may add fields, hooks or admin settings, but the
     plugin refuses one that drops a billing field or changes the slug.
   - The routes are served under `/api/money` instead of `/api/billing`, and the rest of billing's
     admin sits in a "Money" group.
+
 - **Tests that prove it:**
   - an organization's members see it, and an outsider neither sees it nor can buy for it;
   - support may read the ledger and a customer may not;
@@ -36,13 +36,13 @@ collections and routes are installed under names the host chose.
 
 ## Files
 
-| File                                      | What to read it for                                        |
-| ----------------------------------------- | ---------------------------------------------------------- |
-| `src/collections.ts`                      | Users with staff roles, organizations and memberships      |
-| `src/ports.ts`                            | `BillingAccounts` over organizations, and `BillingAccess`  |
-| `src/config.ts`                           | Slugs, overrides, base path and admin group                |
-| `src/payload.config.ts`                   | The same app on MongoDB                                    |
-| `accounts-and-access.integration.test.ts` | Who sees and who changes an organization's billing         |
+| File                                      | What to read it for                                       |
+| ----------------------------------------- | --------------------------------------------------------- |
+| `src/collections.ts`                      | Users with staff roles, organizations and memberships     |
+| `src/ports.ts`                            | `BillingAccounts` over organizations, and `BillingAccess` |
+| `src/config.ts`                           | Slugs, overrides, base path and admin group               |
+| `src/payload.config.ts`                   | The same app on MongoDB                                   |
+| `accounts-and-access.integration.test.ts` | Who sees and who changes an organization's billing        |
 
 ## Run it
 

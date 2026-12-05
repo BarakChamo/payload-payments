@@ -35,6 +35,7 @@ A checkout uses the gateway it names (`provider`), or the first one that charges
    answers 503, so the provider delivers the notice again. Otherwise the route answers
    `acknowledgement()`. A notice about a payment billing did not start with this gateway, or one
    already confirmed, is acknowledged and ignored.
+
 4. **Refunds and disputes.** A `refund` or `dispute` hint is applied from the verified notice to
    the payment whose `providerRef` it names: a refund once it has `succeeded`, once per `refundRef`,
    and a dispute once per decided state (`null` is ignored). A refund or dispute naming money billing
@@ -54,7 +55,9 @@ interface PaymentGateway {
 	readonly currencies: readonly string[] // lower-case ISO codes; empty accepts any
 	readonly minimums?: Readonly<Record<string, number>> // per currency, in minor units
 	readonly expiry?: { readonly minMinutes: number; readonly maxMinutes: number } // absent: checkouts never close
-	readonly startCheckout: (request: CheckoutRequest) => Promise<Result<StartedCheckout, GatewayError>>
+	readonly startCheckout: (
+		request: CheckoutRequest,
+	) => Promise<Result<StartedCheckout, GatewayError>>
 	readonly lookup: (keys: PaymentKeys) => Promise<Result<PaymentOutcome, GatewayError>>
 	readonly readNotice: (notice: Notice) => Promise<Result<NoticeHint, NoticeError>>
 	readonly acknowledgement: () => Response // what the provider expects back for a notice
@@ -70,13 +73,13 @@ interface PaymentGateway {
 | Field         | Description                                                                                 |
 | ------------- | ------------------------------------------------------------------------------------------- |
 | `reference`   | Billing's payment reference: 32 hex characters. Send it to the provider as its reference.   |
-| `amount`      | In the currency's minor units.                                                               |
-| `currency`    | Lower case. Change case at your own edge if the provider wants upper case.                   |
-| `description` | What the buyer sees, such as the pack's label.                                               |
+| `amount`      | In the currency's minor units.                                                              |
+| `currency`    | Lower case. Change case at your own edge if the provider wants upper case.                  |
+| `description` | What the buyer sees, such as the pack's label.                                              |
 | `customer`    | `{ id, name, reference? }`: the account paying, and its customer at this provider if known. |
-| `returnUrl`   | Where the provider sends the buyer afterwards.                                               |
-| `noticeUrl`   | This gateway's notice route, for providers that take a callback URL per checkout.            |
-| `expiresAt`   | When the checkout must close, already fitted into `expiry`. Absent when `expiry` is absent.  |
+| `returnUrl`   | Where the provider sends the buyer afterwards.                                              |
+| `noticeUrl`   | This gateway's notice route, for providers that take a callback URL per checkout.           |
+| `expiresAt`   | When the checkout must close, already fitted into `expiry`. Absent when `expiry` is absent. |
 
 Answer `{ redirectUrl, checkoutRef, customerRef? }`. `redirectUrl` must be `https:`.
 `checkoutRef` is whatever your `lookup` needs to find the payment again.
@@ -126,15 +129,15 @@ them to its own amounts, and reports the refund's `amount` in billing's units in
 `GatewayError` is `{ code, provider, message, providerCode? }`. The `message` is shown to callers,
 so it must never carry a key, a signature or a raw provider body.
 
-| Code                   | Meaning                                                           |
-| ---------------------- | ----------------------------------------------------------------- |
-| `INVALID_REQUEST`      | The request is incomplete or malformed.                           |
-| `UNSUPPORTED_CURRENCY` | The gateway does not charge in that currency.                     |
-| `BELOW_MINIMUM`        | The amount is under the gateway's minimum for that currency.      |
-| `PROVIDER_UNAVAILABLE` | Network failure, timeout, 5xx or 429. Billing retries later.      |
-| `PROVIDER_REJECTED`    | The provider refused the request; `providerCode` says why.       |
-| `NOT_FOUND`            | The provider has no such payment.                                 |
-| `INVALID_RESPONSE`     | The provider answered in an unexpected shape.                     |
+| Code                   | Meaning                                                      |
+| ---------------------- | ------------------------------------------------------------ |
+| `INVALID_REQUEST`      | The request is incomplete or malformed.                      |
+| `UNSUPPORTED_CURRENCY` | The gateway does not charge in that currency.                |
+| `BELOW_MINIMUM`        | The amount is under the gateway's minimum for that currency. |
+| `PROVIDER_UNAVAILABLE` | Network failure, timeout, 5xx or 429. Billing retries later. |
+| `PROVIDER_REJECTED`    | The provider refused the request; `providerCode` says why.   |
+| `NOT_FOUND`            | The provider has no such payment.                            |
+| `INVALID_RESPONSE`     | The provider answered in an unexpected shape.                |
 
 ## Helpers
 
@@ -244,15 +247,15 @@ A deterministic gateway for testing your own billing flows without a provider: c
 memory, HMAC-signed notices in the `x-test-signature` header (`TEST_SIGNATURE_HEADER`), and
 controls:
 
-| Control                       | Effect                                                              |
-| ----------------------------- | ------------------------------------------------------------------- |
-| `pay(reference, charged?)`    | The provider takes the money, as quoted or as `charged` says.       |
-| `fail(reference)`             | The payment fails.                                                  |
-| `failNextLookup()`            | The next lookup answers `PROVIDER_UNAVAILABLE`.                     |
-| `notice(body)`                | A signed notice, such as `{ type: 'payment', reference }`.          |
-| `forged(reference)`           | A notice with a wrong signature.                                    |
-| `checkoutOf(reference)`       | The checkout as the test provider holds it.                         |
-| `refunds`                     | Refunds the gateway was asked for.                                  |
+| Control                    | Effect                                                        |
+| -------------------------- | ------------------------------------------------------------- |
+| `pay(reference, charged?)` | The provider takes the money, as quoted or as `charged` says. |
+| `fail(reference)`          | The payment fails.                                            |
+| `failNextLookup()`         | The next lookup answers `PROVIDER_UNAVAILABLE`.               |
+| `notice(body)`             | A signed notice, such as `{ type: 'payment', reference }`.    |
+| `forged(reference)`        | A notice with a wrong signature.                              |
+| `checkoutOf(reference)`    | The checkout as the test provider holds it.                   |
+| `refunds`                  | Refunds the gateway was asked for.                            |
 
 Options: `provider` (default `test_gateway`), `currencies`, `minimums`, `expiry` and `secret`.
 See [Testing your integration](testing-your-integration.md).

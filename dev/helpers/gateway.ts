@@ -38,11 +38,14 @@ export const devPayEndpoint: Endpoint = {
 		const notice = devPay.notice({ type: 'payment', reference })
 		const response = await handleEndpoints({
 			config: req.payload.config,
-			request: new Request(new URL(`${req.payload.config.routes.api}/billing/providers/dev_pay/webhook`, req.url), {
-				method: 'POST',
-				headers: notice.headers,
-				body: notice.body,
-			}),
+			request: new Request(
+				new URL(`${req.payload.config.routes.api}/billing/providers/dev_pay/webhook`, req.url),
+				{
+					method: 'POST',
+					headers: notice.headers,
+					body: notice.body,
+				},
+			),
 		})
 		return Response.json({ paid: true, notified: response.ok })
 	},

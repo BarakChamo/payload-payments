@@ -34,7 +34,12 @@ export interface BillingClientOptions {
 }
 
 export { formatMoney, packContents, packPrice, sellingCurrencies } from './storefront.js'
-export type { PackPrice, StorefrontGrant, StorefrontPack, StorefrontSnapshot } from './storefront.js'
+export type {
+	PackPrice,
+	StorefrontGrant,
+	StorefrontPack,
+	StorefrontSnapshot,
+} from './storefront.js'
 export { creditsPerPeriodLabel, packLotsLabel, planPriceLabel, priceLabel } from './labels.js'
 export type { Interval, LabelWords, PricedPlan } from './labels.js'
 export { gate } from './gate.js'

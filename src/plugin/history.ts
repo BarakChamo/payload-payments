@@ -7,8 +7,14 @@
 import type { Payload, Where } from 'payload'
 import { z } from 'zod'
 
+import type {
+	HistoryEntry,
+	HistoryPage,
+	PaymentSummary,
+	PaymentsPage,
+	SubscriptionResponse,
+} from '../http-history.js'
 import type { BalanceState, BillingCatalog } from '../index.js'
-import type { HistoryEntry, HistoryPage, PaymentSummary, PaymentsPage, SubscriptionResponse } from '../http-history.js'
 import { activityOf, isActivity } from './balance.js'
 import { stateOf } from './entries.js'
 import { slugsOf } from './ports.js'
@@ -34,7 +40,8 @@ const paymentRow = z.object({
 
 /** @description A ledger row as members see it, labelled as the account's activity reads it. */
 function historyEntry(catalog: BillingCatalog, state: BalanceState, row: LedgerRow): HistoryEntry {
-	const optional = (name: string, value: string | undefined) => (value === undefined ? {} : { [name]: value })
+	const optional = (name: string, value: string | undefined) =>
+		value === undefined ? {} : { [name]: value }
 	return {
 		id: row.key,
 		sequence: row.sequence,
@@ -61,7 +68,9 @@ function historyEntry(catalog: BillingCatalog, state: BalanceState, row: LedgerR
 }
 
 /** @description A subscription as members see it. */
-function subscriptionView(record: SubscriptionRecord): NonNullable<SubscriptionResponse['subscription']> {
+function subscriptionView(
+	record: SubscriptionRecord,
+): NonNullable<SubscriptionResponse['subscription']> {
 	const iso = (date: Date | undefined) => date?.toISOString() ?? null
 	return {
 		provider: record.provider,
@@ -92,7 +101,9 @@ export async function ledgerPage(
 	state?: BalanceState,
 ): Promise<HistoryPage> {
 	const position: Where[] = [
-		page.cursor === undefined ? { sequence: { exists: true } } : { sequence: { less_than: page.cursor } },
+		page.cursor === undefined
+			? { sequence: { exists: true } }
+			: { sequence: { less_than: page.cursor } },
 		...(page.staff ? [] : [{ sequence: { greater_than: 0 } }]),
 	]
 	// One row past the page tells whether another page follows.
@@ -109,7 +120,10 @@ export async function ledgerPage(
 	const last = rows.at(-1)
 	const more = found.docs.length > page.limit && last !== undefined
 	const labelled = state ?? (await stateOf(payload, catalog, account))
-	return { entries: rows.map((row) => historyEntry(catalog, labelled, row)), nextCursor: more ? String(last.sequence) : null }
+	return {
+		entries: rows.map((row) => historyEntry(catalog, labelled, row)),
+		nextCursor: more ? String(last.sequence) : null,
+	}
 }
 
 /** @description A page of the account's payments, newest first; pages count from 1. */
@@ -146,6 +160,7 @@ export async function latestSubscription(
 	account: string,
 ): Promise<SubscriptionResponse['subscription']> {
 	const record =
-		(await subscriptionOf(payload, account)) ?? (await subscriptionOf(payload, account, SUBSCRIPTION_STATUSES))
+		(await subscriptionOf(payload, account)) ??
+		(await subscriptionOf(payload, account, SUBSCRIPTION_STATUSES))
 	return record === undefined ? null : subscriptionView(record)
 }

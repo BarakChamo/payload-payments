@@ -1,9 +1,9 @@
 /**
  * @description End to end through the dev app: Payload's admin lists billing's collections and
- * seeded packs; a customer signed in with a real session buys a pack through billing's HTTP API, the
- * `dev_pay` gateway's signed notice confirms it through a lookup, and staff see the paid payment
- * and its ledger rows in the admin, and add a credit adjustment through the admin's own form. Forged
- * notices and an unauthenticated reconcile are refused.
+ * seeded packs; a customer signed in with a real session buys a pack through billing's HTTP API,
+ * the `dev_pay` gateway's signed notice confirms it through a lookup, and staff see the paid
+ * payment and its ledger rows in the admin, and add a credit adjustment through the admin's own
+ * form. Forged notices and an unauthenticated reconcile are refused.
  */
 
 import { expect, request as http, test } from '@playwright/test'
@@ -25,7 +25,10 @@ const baseURL = (): string => {
 
 /** @description A request context signed in as the demo customer with a Payload session cookie. */
 async function customer(): Promise<APIRequestContext> {
-	const context = await http.newContext({ baseURL: baseURL(), extraHTTPHeaders: { origin: baseURL() } })
+	const context = await http.newContext({
+		baseURL: baseURL(),
+		extraHTTPHeaders: { origin: baseURL() },
+	})
 	const login = await context.post('/api/users/login', {
 		data: { email: devCustomer.email, password: devCustomer.password },
 	})

@@ -9,9 +9,9 @@ import { z } from 'zod'
 import { planAccounts } from '../index.js'
 import type { BillingCatalog } from '../index.js'
 import { accountById } from './accounts.js'
+import { withoutAuthorship } from './authorship.js'
 import { accessFrom, slugsOf } from './ports.js'
 import type { CollectionPorts } from './ports.js'
-import { withoutAuthorship } from './authorship.js'
 
 const grant = z.object({ plan: z.string(), expiresAt: z.iso.datetime() })
 

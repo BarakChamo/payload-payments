@@ -41,11 +41,18 @@ async function stripeApi(request: Request): Promise<Response> {
 		return answered
 	}
 	const session = z.record(z.string(), z.unknown()).parse(await answered.json())
-	return Response.json({ amount_total: 100, currency: 'usd', payment_intent: 'pi_emulated', ...session })
+	return Response.json({
+		amount_total: 100,
+		currency: 'usd',
+		payment_intent: 'pi_emulated',
+		...session,
+	})
 }
 
 const client = new Stripe(settings.secretKey, {
-	httpClient: Stripe.createFetchHttpClient(async (input, init) => stripeApi(new Request(input, init))),
+	httpClient: Stripe.createFetchHttpClient(async (input, init) =>
+		stripeApi(new Request(input, init)),
+	),
 })
 
 let payload: Payload

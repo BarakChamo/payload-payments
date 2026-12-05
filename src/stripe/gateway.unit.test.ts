@@ -1,8 +1,9 @@
 /**
  * @description Stripe's credit-pack gateway meets the payment gateway contract, against a fake
  * Stripe transport standing in for recorded answers: it states pack quotes before tax and has
- * Stripe Tax add tax only when asked, reads every Stripe dispute status as the dispute state billing
- * applies, and has a refund made outside billing redelivered when Stripe cannot be asked about it.
+ * Stripe Tax add tax only when asked, reads every Stripe dispute status as the dispute state
+ * billing applies, and has a refund made outside billing redelivered when Stripe cannot be asked
+ * about it.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -70,7 +71,10 @@ describe('Stripe payments.startCheckout', () => {
 	it('should state the quote as a price before tax, and collect no tax unless asked', async () => {
 		// Given: Stripe's Checkout, and a gateway built without automatic tax
 		serve({
-			'POST /v1/checkout/sessions': () => ({ id: 'cs_tax', url: 'https://checkout.stripe.com/c/pay/cs_tax' }),
+			'POST /v1/checkout/sessions': () => ({
+				id: 'cs_tax',
+				url: 'https://checkout.stripe.com/c/pay/cs_tax',
+			}),
 		})
 		const gateway = stripeBilling(catalog, settings, fake).payments
 		// When: billing opens a pack checkout
@@ -87,7 +91,10 @@ describe('Stripe payments.startCheckout', () => {
 	it('should have Stripe Tax add tax on top and keep the address it collects, when asked', async () => {
 		// Given: Stripe's Checkout, and a gateway built with automatic tax
 		serve({
-			'POST /v1/checkout/sessions': () => ({ id: 'cs_tax', url: 'https://checkout.stripe.com/c/pay/cs_tax' }),
+			'POST /v1/checkout/sessions': () => ({
+				id: 'cs_tax',
+				url: 'https://checkout.stripe.com/c/pay/cs_tax',
+			}),
 		})
 		const gateway = stripeBilling(catalog, { ...settings, automaticTax: true }, fake).payments
 		// When: billing opens a pack checkout

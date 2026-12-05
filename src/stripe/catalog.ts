@@ -144,7 +144,9 @@ export function planStripeChanges(
 	}
 	// Stripe sets a price's tax behavior once, from unspecified: an inclusive price is replaced.
 	const inclusive = new Set(
-		kept.filter((price) => behaviorOf(price.lookupKey) === 'inclusive').map((price) => price.lookupKey),
+		kept
+			.filter((price) => behaviorOf(price.lookupKey) === 'inclusive')
+			.map((price) => price.lookupKey),
 	)
 	return {
 		meters: desired.meters.filter((meter) => !existing.meterEvents.has(meter.eventName)),

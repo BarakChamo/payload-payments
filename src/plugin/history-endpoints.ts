@@ -75,7 +75,10 @@ export function historyEndpoints(input: BillingEndpointInput): Endpoint[] {
 					return 'refusal' in access ? access.refusal : invalidPage()
 				}
 				return Response.json(
-					await paymentsPage(request.payload, access.account, { page: page.cursor ?? 1, limit: page.limit }),
+					await paymentsPage(request.payload, access.account, {
+						page: page.cursor ?? 1,
+						limit: page.limit,
+					}),
 				)
 			},
 		},

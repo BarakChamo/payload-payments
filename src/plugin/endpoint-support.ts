@@ -83,8 +83,8 @@ export function allowedOrigin(origin: string | null, hosts: readonly string[]): 
 /**
  * @description Refuses a staff or service request its rule does not allow, or one a browser sent on
  * its own: cookies and no `Authorization` header, from an origin outside the hosts. Only a session
- * cookie rides along on a cross-site form or script; a caller that authenticates by header, or sends
- * no cookies, is not a browser acting on someone's session.
+ * cookie rides along on a cross-site form or script; a caller that authenticates by header, or
+ * sends no cookies, is not a browser acting on someone's session.
  *
  * @returns The refusal to answer with, or `undefined` to go on.
  */

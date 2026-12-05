@@ -56,7 +56,9 @@ async function payer(name: string) {
 
 /** @description The reservation's status and units kept. */
 async function standing(reservation: string) {
-	const read = await harness.call(`/billing/reservations/${reservation}`, { headers: harness.service.headers })
+	const read = await harness.call(`/billing/reservations/${reservation}`, {
+		headers: harness.service.headers,
+	})
 	return [read.body['status'], read.body['capturedQuantity']]
 }
 
@@ -121,7 +123,11 @@ describe('queueBilled', () => {
 		const first = queued(await queueBilled(harness.payload, catalog, job))
 		const again = queued(await queueBilled(harness.payload, catalog, job))
 		// Then: the second replays the first's reservation and queues nothing
-		expect([again.reservation, again.replayed, again.job]).toStrictEqual([first.reservation, true, undefined])
+		expect([again.reservation, again.replayed, again.job]).toStrictEqual([
+			first.reservation,
+			true,
+			undefined,
+		])
 	})
 })
 

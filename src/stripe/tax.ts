@@ -3,18 +3,18 @@
  * price before tax: pack quotes and synced plan prices are tax-exclusive. With `automaticTax` on,
  * Checkout adds tax on top for packs and subscriptions, and keeps the address it collected on the
  * customer, which renewal invoices are taxed by. Billing never sees tax: the adapter reports the
- * subtotal it quoted, and converts refunds between billing's pre-tax amounts and what Stripe charged,
- * so a refund returns its share of the tax (and is in the currency charged under Adaptive Pricing).
+ * subtotal it quoted, and converts refunds between billing's pre-tax amounts and what Stripe
+ * charged, so a refund returns its share of the tax (and is in the currency charged under Adaptive
+ * Pricing).
  */
 
 import type { Stripe } from 'stripe'
 import { z } from 'zod'
 
 /** @description The Checkout parameters that collect tax, or none when tax is off. */
-export function checkoutTax(automaticTax: boolean): Pick<
-	Stripe.Checkout.SessionCreateParams,
-	'automatic_tax' | 'customer_update'
-> {
+export function checkoutTax(
+	automaticTax: boolean,
+): Pick<Stripe.Checkout.SessionCreateParams, 'automatic_tax' | 'customer_update'> {
 	return automaticTax
 		? { automatic_tax: { enabled: true }, customer_update: { address: 'auto' } }
 		: {}

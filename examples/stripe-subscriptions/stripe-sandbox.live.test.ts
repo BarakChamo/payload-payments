@@ -74,7 +74,10 @@ describe.skipIf(!sandbox)('the Stripe example in a Stripe sandbox', () => {
 			payload: body,
 			secret: WEBHOOK_SECRET,
 		})
-		const headers = new Headers({ 'stripe-signature': signature, 'content-type': 'application/json' })
+		const headers = new Headers({
+			'stripe-signature': signature,
+			'content-type': 'application/json',
+		})
 		expect(await deliverNotice(payload, WEBHOOK, { headers, body })).toBe(200)
 	}
 
@@ -92,7 +95,9 @@ describe.skipIf(!sandbox)('the Stripe example in a Stripe sandbox', () => {
 		for (let attempt = 0; attempt < 30; attempt += 1) {
 			const events = await stripe.events.list({ type, limit: 20 })
 			const match = events.data.find((event) => {
-				const object = z.object({ payment_intent: z.string().nullish() }).safeParse(event.data.object)
+				const object = z
+					.object({ payment_intent: z.string().nullish() })
+					.safeParse(event.data.object)
 				return object.success && object.data.payment_intent === intent
 			})
 			if (match !== undefined) {
@@ -187,7 +192,9 @@ describe.skipIf(!sandbox)('the Stripe example in a Stripe sandbox', () => {
 					items: [{ price: z.string().parse(prices.data[0]?.id) }],
 					payment_behavior: 'error_if_incomplete',
 				})
-				const invoice = await stripe.invoices.retrieve(z.string().parse(subscription.latest_invoice))
+				const invoice = await stripe.invoices.retrieve(
+					z.string().parse(subscription.latest_invoice),
+				)
 				// When: Stripe's subscription event arrives, and its paid invoice twice
 				await deliver(eventOf('customer.subscription.created', subscription))
 				await deliver(eventOf('invoice.paid', invoice))

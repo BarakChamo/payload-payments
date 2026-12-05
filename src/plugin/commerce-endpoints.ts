@@ -11,7 +11,6 @@ import { z } from 'zod'
 
 import { sells } from '../gateway/index.js'
 import type { PaymentGateway } from '../gateway/index.js'
-import type { Quote } from '../index.js'
 import {
 	checkoutRequestSchema,
 	checkoutResponseSchema,
@@ -20,9 +19,16 @@ import {
 	refundRequestSchema,
 	refundResponseSchema,
 } from '../http.js'
+import type { Quote } from '../index.js'
 import { accountById } from './accounts.js'
 import type { Account } from './accounts.js'
-import { RESERVED_KEYS, bodyOf, fail, managedAccount, privilegedRefusal } from './endpoint-support.js'
+import {
+	RESERVED_KEYS,
+	bodyOf,
+	fail,
+	managedAccount,
+	privilegedRefusal,
+} from './endpoint-support.js'
 import type { BillingEndpointInput } from './endpoint-support.js'
 import { APPEND_ATTEMPTS, busy } from './entries.js'
 import { gatewayEndpoints } from './gateway-endpoints.js'
@@ -55,8 +61,8 @@ type ManualRecording =
 
 /**
  * @description The manual payment a key names, recorded now unless it exists. A concurrent request
- * with the same key loses the reference's unique index and finds the winner's payment; on MongoDB it
- * may first meet the winner's uncommitted write as a write conflict, and tries again.
+ * with the same key loses the reference's unique index and finds the winner's payment; on MongoDB
+ * it may first meet the winner's uncommitted write as a write conflict, and tries again.
  */
 async function manualPayment(
 	payload: Payload,
@@ -209,7 +215,12 @@ async function buyOffer(input: BillingEndpointInput, request: PayloadRequest) {
 
 /** @description Staff record a payment taken outside the app; its credits are granted at once. */
 async function recordManualPayment(input: BillingEndpointInput, request: PayloadRequest) {
-	const refused = await privilegedRefusal(input, request, input.access.payments, 'Only staff record payments.')
+	const refused = await privilegedRefusal(
+		input,
+		request,
+		input.access.payments,
+		'Only staff record payments.',
+	)
 	if (refused !== undefined) {
 		return refused
 	}
@@ -268,7 +279,12 @@ async function recordManualPayment(input: BillingEndpointInput, request: Payload
  * at once.
  */
 async function refund(input: BillingEndpointInput, request: PayloadRequest) {
-	const refused = await privilegedRefusal(input, request, input.access.payments, 'Only staff refund payments.')
+	const refused = await privilegedRefusal(
+		input,
+		request,
+		input.access.payments,
+		'Only staff refund payments.',
+	)
 	if (refused !== undefined) {
 		return refused
 	}

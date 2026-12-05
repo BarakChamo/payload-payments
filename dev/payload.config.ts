@@ -28,14 +28,18 @@ export const DEV_CRON_SECRET = process.env['CRON_SECRET'] ?? 'dev-cron-secret'
 export default buildConfig({
 	admin: {
 		autoLogin:
-			process.env['DEV_AUTOLOGIN'] === '0' ? false : { email: devUser.email, password: devUser.password },
+			process.env['DEV_AUTOLOGIN'] === '0'
+				? false
+				: { email: devUser.email, password: devUser.password },
 		importMap: { baseDir: path.resolve(dirname) },
 		user: 'users',
 	},
 	collections: [Users, Accounts, AccountMembers],
 	db: sqliteAdapter({
 		client: {
-			url: process.env['DATABASE_URL'] || `file:${path.resolve(dirname, process.env['DEV_DB_FILE'] || 'dev.db')}`,
+			url:
+				process.env['DATABASE_URL'] ||
+				`file:${path.resolve(dirname, process.env['DEV_DB_FILE'] || 'dev.db')}`,
 		},
 	}),
 	endpoints: [devPayEndpoint],
@@ -50,7 +54,11 @@ export default buildConfig({
 				where: { email: { equals: person.email } },
 			})
 			if (totalDocs === 0) {
-				await payload.create({ collection: 'users', data: { ...person, role }, overrideAccess: true })
+				await payload.create({
+					collection: 'users',
+					data: { ...person, role },
+					overrideAccess: true,
+				})
 			}
 		}
 	},

@@ -9,11 +9,11 @@
 import type { CollectionConfig } from 'payload'
 
 import type { BillingCatalog } from '../index.js'
+import { withoutAuthorship } from './authorship.js'
 import { accessFrom } from './ports.js'
 import type { CollectionPorts } from './ports.js'
 import { ENTRY_KINDS } from './slugs.js'
 import { prepareStaffEntry } from './staff-entries.js'
-import { withoutAuthorship } from './authorship.js'
 
 /** @description What a reversal row records as its reason. */
 const REVERSAL_CAUSES = { refund: 'Refund', chargeback: 'Chargeback' }

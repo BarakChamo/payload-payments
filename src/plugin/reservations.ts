@@ -1,11 +1,11 @@
 /**
  * @description The reservation lifecycle on storage. A reservation is the ledger row a reserved
- * debit wrote; it ends once, with one outcome row under `outcome:<reservation>` that keeps all, part
- * or none of what it held, so a capture and a release compete for the same unique key and the loser
- * reads the winner. A reservation that lapsed fails under its policy the first time anything reads
- * it. Expiry is read from the account's folded state, where extensions move it. Every outcome takes
- * the account's next sequence; a capture in a product's own Payload transaction joins it, and that
- * transaction owns the retry if a concurrent write takes the sequence first.
+ * debit wrote; it ends once, with one outcome row under `outcome:<reservation>` that keeps all,
+ * part or none of what it held, so a capture and a release compete for the same unique key and the
+ * loser reads the winner. A reservation that lapsed fails under its policy the first time anything
+ * reads it. Expiry is read from the account's folded state, where extensions move it. Every outcome
+ * takes the account's next sequence; a capture in a product's own Payload transaction joins it, and
+ * that transaction owns the retry if a concurrent write takes the sequence first.
  */
 
 import { err, ok } from '@tenets/result'
@@ -86,7 +86,11 @@ function keptBy(row: LedgerRow, outcome: LedgerRow): number {
 }
 
 /** @description A reservation from its row, its outcome if it ended, and its hold if it did not. */
-function viewOf(row: LedgerRow, outcome: LedgerRow | undefined, hold: Hold | undefined): Reservation {
+function viewOf(
+	row: LedgerRow,
+	outcome: LedgerRow | undefined,
+	hold: Hold | undefined,
+): Reservation {
 	const base = {
 		id: row.key,
 		account: row.account,
@@ -163,7 +167,9 @@ async function endHold(
 		return appended
 	}
 	const written = appended.value.row ?? (await ledgerEntry(payload, entry.key, input.req))
-	return written === undefined ? err({ code: 'BILLING_BUSY', message: 'Billing is busy.' }) : ok(written)
+	return written === undefined
+		? err({ code: 'BILLING_BUSY', message: 'Billing is busy.' })
+		: ok(written)
 }
 
 /**
@@ -276,12 +282,20 @@ export async function endReservation(
 		return kept
 	}
 	const note = kept.value > 0 ? NOTES.captured : NOTES.released
-	const written = await endHold(payload, catalog, { row, hold, kept: kept.value, note, req: input.req })
+	const written = await endHold(payload, catalog, {
+		row,
+		hold,
+		kept: kept.value,
+		note,
+		req: input.req,
+	})
 	if (!written.ok) {
 		return written
 	}
 	const result = viewOf(row, written.value, undefined)
-	return result.capturedQuantity === kept.value && result.status !== 'expired' ? ok(result) : err(ended)
+	return result.capturedQuantity === kept.value && result.status !== 'expired'
+		? ok(result)
+		: err(ended)
 }
 
 /** @description Whether a reservation that already ended ended the way this ending asks. */
@@ -351,7 +365,7 @@ export async function extendReservation(
  * capture commits with the result it pays for.
  *
  * @throws { APIError } 409 when the reservation does not exist, is for another operation, or ended
- * another way; 503 when billing stayed busy.
+ *   another way; 503 when billing stayed busy.
  */
 export async function captureReservation(req: PayloadRequest, operation: string, key: string) {
 	const catalog = catalogOf(req.payload)

@@ -30,7 +30,14 @@ async function reservedOver(name: string, quantity: number, terms: Record<string
 	await harness.recordPack(buyer.account)
 	const debited = await harness.call('/billing/debit', {
 		headers: harness.service.headers,
-		body: { userId: buyer.userId, key: `${name}:1`, meter: 'render', quantity, reserve: true, ...terms },
+		body: {
+			userId: buyer.userId,
+			key: `${name}:1`,
+			meter: 'render',
+			quantity,
+			reserve: true,
+			...terms,
+		},
 	})
 	return { buyer, reservation: reserveBody.parse(debited.body).reservation }
 }
@@ -47,13 +54,21 @@ describe('reserving over HTTP', () => {
 	it('should reserve with the terms the service asks for', async () => {
 		// Given / When: the service reserves four renders for 30 minutes, keeping one on failure
 		const before = Date.now()
-		const { reservation } = await reservedOver('ada', 4, { ttlMinutes: 30, onFailure: { capture: 1 } })
+		const { reservation } = await reservedOver('ada', 4, {
+			ttlMinutes: 30,
+			onFailure: { capture: 1 },
+		})
 		const read = await harness.call(`/billing/reservations/${reservation}`, {
 			headers: harness.service.headers,
 		})
 		// Then: the reservation holds four renders until 30 minutes from now, keeping one on failure
 		const parsed = reservationSchema.parse(read.body)
-		expect(parsed).toMatchObject({ status: 'held', quantity: 4, onFailure: { capture: 1 }, released: false })
+		expect(parsed).toMatchObject({
+			status: 'held',
+			quantity: 4,
+			onFailure: { capture: 1 },
+			released: false,
+		})
 		expect(Date.parse(parsed.expiresAt) - before).toBeGreaterThanOrEqual(30 * 60_000)
 	})
 
@@ -64,10 +79,20 @@ describe('reserving over HTTP', () => {
 		// When: the service asks for a reservation of 1441 minutes
 		const refused = await harness.call('/billing/debit', {
 			headers: harness.service.headers,
-			body: { userId: buyer.userId, key: 'bea:1', meter: 'render', quantity: 1, reserve: true, ttlMinutes: 1441 },
+			body: {
+				userId: buyer.userId,
+				key: 'bea:1',
+				meter: 'render',
+				quantity: 1,
+				reserve: true,
+				ttlMinutes: 1441,
+			},
 		})
 		// Then: it is refused as an invalid reservation, and nothing is held
-		expect([refused.status, refused.body['error']]).toMatchObject([400, { code: 'INVALID_RESERVATION' }])
+		expect([refused.status, refused.body['error']]).toMatchObject([
+			400,
+			{ code: 'INVALID_RESERVATION' },
+		])
 		expect((await buyer.current()).purchased).toBe(120)
 	})
 })
@@ -78,7 +103,9 @@ describe('reading a reservation over HTTP', () => {
 		const { buyer, reservation } = await reservedOver('cy', 2)
 		const stranger = await harness.person('dee')
 		// When: each reads it
-		const own = await harness.call(`/billing/reservations/${reservation}`, { headers: buyer.headers })
+		const own = await harness.call(`/billing/reservations/${reservation}`, {
+			headers: buyer.headers,
+		})
 		const other = await harness.call(`/billing/reservations/${reservation}`, {
 			headers: stranger.headers,
 		})
@@ -95,11 +122,11 @@ describe('ending a reservation over HTTP', () => {
 		const captured = await post(reservation, 'capture', { quantity: 1 })
 		// Then: one render stays paid and the other three coins return
 		const after = await buyer.current()
-		expect([captured.status, captured.body['status'], captured.body['capturedQuantity']]).toStrictEqual([
-			200,
-			'captured',
-			1,
-		])
+		expect([
+			captured.status,
+			captured.body['status'],
+			captured.body['capturedQuantity'],
+		]).toStrictEqual([200, 'captured', 1])
 		expect(after.purchased).toBe(119)
 	})
 
@@ -150,7 +177,10 @@ describe('ending a reservation over HTTP', () => {
 		// Given / When: the service releases a reservation nobody made
 		const missing = await post('hold:nothing', 'release')
 		// Then: it is unknown
-		expect([missing.status, missing.body['error']]).toMatchObject([404, { code: 'UNKNOWN_RESERVATION' }])
+		expect([missing.status, missing.body['error']]).toMatchObject([
+			404,
+			{ code: 'UNKNOWN_RESERVATION' },
+		])
 	})
 
 	it('should let only the service end a reservation', async () => {

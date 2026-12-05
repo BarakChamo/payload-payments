@@ -23,14 +23,14 @@ users and accounts, and billing reaches them through the two ports the host impl
 
 ## Files
 
-| File                                    | What to read it for                                       |
-| --------------------------------------- | --------------------------------------------------------- |
-| `src/catalog.ts`                        | `defineBilling`: plans, meters and code-owned packs       |
-| `src/collections.ts`                    | The host's users and accounts                             |
-| `src/accounts.ts`                       | The `BillingAccounts` port and `roleAccess`               |
-| `src/config.ts`                         | `billingPlugin` installed into a config factory           |
-| `src/payload.config.ts`                 | The same app on Postgres with Stripe selling packs        |
-| `credits-and-meters.integration.test.ts` | The flows above, end to end over HTTP                     |
+| File                                     | What to read it for                                 |
+| ---------------------------------------- | --------------------------------------------------- |
+| `src/catalog.ts`                         | `defineBilling`: plans, meters and code-owned packs |
+| `src/collections.ts`                     | The host's users and accounts                       |
+| `src/accounts.ts`                        | The `BillingAccounts` port and `roleAccess`         |
+| `src/config.ts`                          | `billingPlugin` installed into a config factory     |
+| `src/payload.config.ts`                  | The same app on Postgres with Stripe selling packs  |
+| `credits-and-meters.integration.test.ts` | The flows above, end to end over HTTP               |
 
 ## Run it
 
@@ -49,8 +49,17 @@ The service that does metered work holds a user with the `service` role. It debi
 names the work, so a retry is charged once:
 
 ```ts
-const billing = createBillingClient(catalog, serviceFetch, { base: 'https://app.example/api/billing' })
-const held = await billing.debit({ userId, accountId, key: `export:${jobId}`, meter: 'export', quantity: 1, reserve: true })
+const billing = createBillingClient(catalog, serviceFetch, {
+	base: 'https://app.example/api/billing',
+})
+const held = await billing.debit({
+	userId,
+	accountId,
+	key: `export:${jobId}`,
+	meter: 'export',
+	quantity: 1,
+	reserve: true,
+})
 // ...the export fails:
 if (held.ok && held.value.reservation) await billing.release(held.value.reservation)
 ```

@@ -9,13 +9,13 @@ import { z } from 'zod'
 
 import type { Quote } from '../index.js'
 import type { Account } from './accounts.js'
+import { withoutAuthorship } from './authorship.js'
 import type { BillingBusy } from './entries.js'
 import { accessFrom, accountRef, slugsOf } from './ports.js'
 import type { CollectionPorts } from './ports.js'
 import type { IssueError } from './purchases.js'
 import { relationId } from './rows.js'
 import { writesOf } from './writes.js'
-import { withoutAuthorship } from './authorship.js'
 
 /** @description The payments collection: written only by the runtime, read by staff. */
 export function paymentsCollection(ports: CollectionPorts): CollectionConfig {

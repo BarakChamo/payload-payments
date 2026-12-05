@@ -1,10 +1,6 @@
 {
 	"compilerOptions": {
-		"lib": [
-			"DOM",
-			"DOM.Iterable",
-			"ES2024"
-		],
+		"lib": ["DOM", "DOM.Iterable", "ES2024"],
 		"target": "ES2022",
 		"module": "NodeNext",
 		"moduleResolution": "nodenext",
@@ -21,56 +17,21 @@
 		"skipLibCheck": true,
 		"resolveJsonModule": true,
 		"noEmit": true,
-		"types": [
-			"node"
-		],
+		"types": ["node"],
 		"paths": {
-			"payload-payments": [
-				"./src/index.ts"
-			],
-			"payload-payments/changes": [
-				"./src/changes.ts"
-			],
-			"payload-payments/http": [
-				"./src/http.ts"
-			],
-			"payload-payments/client": [
-				"./src/client.ts"
-			],
-			"payload-payments/react": [
-				"./src/react.ts"
-			],
-			"payload-payments/admin": [
-				"./src/admin/index.ts"
-			],
-			"payload-payments/gateway": [
-				"./src/gateway/index.ts"
-			],
-			"payload-payments/gateway/testing": [
-				"./src/gateway/testing/index.ts"
-			],
-			"payload-payments/plugin": [
-				"./src/plugin/index.ts"
-			],
-			"payload-payments/plugin/testing": [
-				"./src/plugin/testing/index.ts"
-			],
-			"payload-payments/stripe": [
-				"./src/stripe/index.ts"
-			]
+			"payload-payments": ["./src/index.ts"],
+			"payload-payments/changes": ["./src/changes.ts"],
+			"payload-payments/http": ["./src/http.ts"],
+			"payload-payments/client": ["./src/client.ts"],
+			"payload-payments/react": ["./src/react.ts"],
+			"payload-payments/admin": ["./src/admin/index.ts"],
+			"payload-payments/gateway": ["./src/gateway/index.ts"],
+			"payload-payments/gateway/testing": ["./src/gateway/testing/index.ts"],
+			"payload-payments/plugin": ["./src/plugin/index.ts"],
+			"payload-payments/plugin/testing": ["./src/plugin/testing/index.ts"],
+			"payload-payments/stripe": ["./src/stripe/index.ts"]
 		}
 	},
-	"include": [
-		"src",
-		"scripts",
-		"examples",
-		"test",
-		"*.config.ts"
-	],
-	"exclude": [
-		"node_modules",
-		"dist",
-		".tmp",
-		"dev"
-	]
+	"include": ["src", "scripts", "examples", "test", "*.config.ts"],
+	"exclude": ["node_modules", "dist", ".tmp", "dev"]
 }

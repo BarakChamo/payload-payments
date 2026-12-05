@@ -132,7 +132,11 @@ export async function bootCredits(
 	extra: Pick<Parameters<typeof testPayload>[1] & object, 'host' | 'charges'> = {},
 ) {
 	const wallet = testGateway(walletOptions)
-	const payload = await testPayload(billing, { payments: [wallet.gateway], seedPacks: packs, ...extra })
+	const payload = await testPayload(billing, {
+		payments: [wallet.gateway],
+		seedPacks: packs,
+		...extra,
+	})
 
 	async function call(
 		path: string,

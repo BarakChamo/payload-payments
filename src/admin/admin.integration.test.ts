@@ -8,9 +8,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
+import { accountOverview } from '../plugin/account-overview.js'
 import { bootCredits } from '../plugin/credits-test-support.js'
 import type { CreditsHarness } from '../plugin/credits-test-support.js'
-import { accountOverview } from '../plugin/account-overview.js'
 import { catalog } from '../plugin/credits-test-support.js'
 import { AccountBillingView } from './index.js'
 
@@ -49,7 +49,13 @@ async function customer(name: string) {
 	await harness.spend(buyer.userId, 5, `${name}:episode`)
 	const held = await harness.call('/billing/debit', {
 		headers: harness.service.headers,
-		body: { userId: buyer.userId, key: `${name}:render`, meter: 'render', quantity: 2, reserve: true },
+		body: {
+			userId: buyer.userId,
+			key: `${name}:render`,
+			meter: 'render',
+			quantity: 2,
+			reserve: true,
+		},
 	})
 	return { ...buyer, reservation: z.string().parse(held.body['reservation']) }
 }
@@ -92,7 +98,9 @@ describe('AccountBillingView', () => {
 		// Then: it lists the reservation with its release route, and links to the full ledger
 		expect(html).toContain(buyer.reservation)
 		expect(html).toContain('Release')
-		expect(html).toContain(`/admin/collections/billing-ledger?where[account][equals]=${buyer.account}`)
+		expect(html).toContain(
+			`/admin/collections/billing-ledger?where[account][equals]=${buyer.account}`,
+		)
 	})
 
 	it('should refuse a member who is not staff', async () => {

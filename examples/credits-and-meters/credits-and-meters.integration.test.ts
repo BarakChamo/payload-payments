@@ -22,7 +22,9 @@ const demoPay = testGateway({ provider: 'demo_pay', currencies: ['usd'] })
 let payload: Payload
 
 beforeAll(async () => {
-	payload = await bootExample(async (db) => creditsExampleConfig({ db, payments: [demoPay.gateway] }))
+	payload = await bootExample(async (db) =>
+		creditsExampleConfig({ db, payments: [demoPay.gateway] }),
+	)
 })
 
 afterAll(async () => {
@@ -36,7 +38,10 @@ async function signedIn(email: string, role: 'user' | 'service' = 'user') {
 		data: { email, password: PASSWORD, role },
 		overrideAccess: true,
 	})
-	const { token } = await payload.login({ collection: 'users', data: { email, password: PASSWORD } })
+	const { token } = await payload.login({
+		collection: 'users',
+		data: { email, password: PASSWORD },
+	})
 	invariant(token !== undefined, 'Payload returns a token on login.')
 	const fetcher = endpointFetch(payload, { authorization: `JWT ${token}` })
 	return {

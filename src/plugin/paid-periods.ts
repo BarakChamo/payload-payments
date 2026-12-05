@@ -8,10 +8,10 @@ import { z } from 'zod'
 
 import { currentPeriod, windowGrant } from '../index.js'
 import type { BillingCatalog } from '../index.js'
+import { withoutAuthorship } from './authorship.js'
 import { accessFrom, accountRef, slugsOf } from './ports.js'
 import type { CollectionPorts } from './ports.js'
 import { writesOf } from './writes.js'
-import { withoutAuthorship } from './authorship.js'
 
 /** @description Paid invoice lines: staff read them; only billing writes them. */
 export function paidPeriodsCollection(ports: CollectionPorts): CollectionConfig {

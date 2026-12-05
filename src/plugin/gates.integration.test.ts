@@ -21,7 +21,11 @@ const guarded = (slug: string, create: Access): CollectionConfig => ({
 	fields: [{ name: 'note', type: 'text' }],
 })
 
-const endpoint = (path: string, handler: Endpoint['handler']): Endpoint => ({ method: 'get', path, handler })
+const endpoint = (path: string, handler: Endpoint['handler']): Endpoint => ({
+	method: 'get',
+	path,
+	handler,
+})
 
 const echo = withBilling(catalog, { feature: 'vip' }, async (_req, { account, read }) =>
 	Response.json({ account: account.id, plan: (await read()).plan }),
@@ -45,7 +49,11 @@ beforeAll(async () => {
 					'/ordered',
 					withBilling(
 						catalog,
-						[{ meter: 'render', quantity: 1 }, { plan: ['vip'] }, { meter: 'render', quantity: 500 }],
+						[
+							{ meter: 'render', quantity: 1 },
+							{ plan: ['vip'] },
+							{ meter: 'render', quantity: 500 },
+						],
 						() => Response.json({}),
 					),
 				),
@@ -92,10 +100,7 @@ describe('requireFeature and requirePlan', () => {
 		// When: each asks for the VIP feature and the VIP plan
 		const answers = []
 		for (const headers of [vip.headers, plain.headers, {}]) {
-			answers.push([
-				await admits('vip-notes', headers),
-				await admits('vip-plan-notes', headers),
-			])
+			answers.push([await admits('vip-notes', headers), await admits('vip-plan-notes', headers)])
 		}
 		// Then: only the VIP is admitted
 		expect(answers).toStrictEqual([
@@ -129,7 +134,10 @@ describe('withBilling', () => {
 		// When: they call the endpoint
 		const response = await harness.call('/echo', { headers: vip.headers })
 		// Then: the handler gets their account on the free plan, VIP through the grant
-		expect([response.status, response.body]).toStrictEqual([200, { account: vip.account, plan: 'free' }])
+		expect([response.status, response.body]).toStrictEqual([
+			200,
+			{ account: vip.account, plan: 'free' },
+		])
 	})
 
 	it('should refuse with billing’s error body', async () => {
@@ -170,7 +178,9 @@ describe('withBilling', () => {
 		// When: they call it
 		await harness.call('/cached', { headers: vip.headers })
 		// Then: billing looked the account's access grants up once
-		const grantReads = find.mock.calls.filter(([options]) => options.collection === DEFAULT_SLUGS.accessGrants)
+		const grantReads = find.mock.calls.filter(
+			([options]) => options.collection === DEFAULT_SLUGS.accessGrants,
+		)
 		find.mockRestore()
 		expect(grantReads).toHaveLength(1)
 	})

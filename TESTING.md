@@ -14,12 +14,12 @@ No accounts, containers or long-running services are needed for the default suit
 
 Tests sit beside the code they cover, and the file suffix selects the suite:
 
-| Suffix                  | Project | What it covers                                                                                  |
-| ----------------------- | ------- | ----------------------------------------------------------------------------------------------- |
-| `*.unit.test.ts`        | `unit`  | Pure code: the catalog, allocation, the ledger fold, lots, reversals, money, packs, the gateway contract and helpers, the Stripe gateway over a fake transport, the client. |
-| `*.integration.test.ts` | `int`   | The plugin booted in Payload on a real database: endpoints, the ledger under concurrency, packs, offers, payments, gateways, reconcile, refunds and disputes, subscriptions and plan changes, collection overrides, Stripe against its emulator. |
-| `*.live.test.ts`        | `live`  | Stripe test mode, with a real `sk_test_` key.                                                    |
-| `test/e2e/*.e2e.ts`     | Playwright | The dev app in a browser: the admin UI and a purchase from checkout to credits.               |
+| Suffix                  | Project    | What it covers                                                                                                                                                                                                                                   |
+| ----------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `*.unit.test.ts`        | `unit`     | Pure code: the catalog, allocation, the ledger fold, lots, reversals, money, packs, the gateway contract and helpers, the Stripe gateway over a fake transport, the client.                                                                      |
+| `*.integration.test.ts` | `int`      | The plugin booted in Payload on a real database: endpoints, the ledger under concurrency, packs, offers, payments, gateways, reconcile, refunds and disputes, subscriptions and plan changes, collection overrides, Stripe against its emulator. |
+| `*.live.test.ts`        | `live`     | Stripe test mode, with a real `sk_test_` key.                                                                                                                                                                                                    |
+| `test/e2e/*.e2e.ts`     | Playwright | The dev app in a browser: the admin UI and a purchase from checkout to credits.                                                                                                                                                                  |
 
 Examples under `examples/` carry their own tests with the same suffixes, and run in the same
 projects.

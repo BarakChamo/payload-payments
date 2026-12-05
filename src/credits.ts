@@ -4,9 +4,9 @@
  * types, currencies and offers.
  */
 
-import type { CatalogShape } from './catalog.js'
 import { CREDITS } from './catalog-types.js'
 import type { BillingCatalog } from './catalog-types.js'
+import type { CatalogShape } from './catalog.js'
 
 /** @description The implicit credit type of a catalog that declares none. */
 export const DEFAULT_CREDIT_TYPE = 'credits'

@@ -6,11 +6,12 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { day, entry, packEntry, plain } from './ledger.fixtures.js'
-import { project } from './ledger.js'
+import { defineBilling } from './catalog.js'
 import { balanceStateSchema } from './ledger-schema.js'
 import { lotId } from './ledger-types.js'
 import type { Hold } from './ledger-types.js'
+import { day, entry, packEntry, plain } from './ledger.fixtures.js'
+import { project } from './ledger.js'
 import {
 	extensionEntry,
 	holdExpiresAt,
@@ -19,7 +20,6 @@ import {
 	reservationTerms,
 	withSettled,
 } from './reservations.js'
-import { defineBilling } from './catalog.js'
 
 const pack = packEntry(1, 'pack')
 const paid = lotId('pack', 0)
@@ -201,7 +201,11 @@ describe('reservationTerms', () => {
 
 	it('should take the call’s terms, then the meter’s, then billing’s defaults', () => {
 		// Given / When: a render with and without its own terms, and a meter with none
-		const own = reservationTerms(timed, { meter: 'render', ttlMinutes: 30, onFailure: 'release' }, day(1))
+		const own = reservationTerms(
+			timed,
+			{ meter: 'render', ttlMinutes: 30, onFailure: 'release' },
+			day(1),
+		)
 		const meter = reservationTerms(timed, { meter: 'render' }, day(1))
 		const defaults = reservationTerms(timed, { meter: 'token' }, day(1))
 		// Then: each expires and fails as the first of those that says
@@ -219,8 +223,17 @@ describe('reservationTerms', () => {
 		const token = reservationTerms(timed, { meter: 'token', ttlMinutes: 1441 }, day(1))
 		// Then: both are refused, naming the limit
 		expect([render, token]).toStrictEqual([
-			{ ok: false, error: { code: 'INVALID_RESERVATION', message: 'A reservation lasts at most 60 minutes.' } },
-			{ ok: false, error: { code: 'INVALID_RESERVATION', message: 'A reservation lasts at most 1440 minutes.' } },
+			{
+				ok: false,
+				error: { code: 'INVALID_RESERVATION', message: 'A reservation lasts at most 60 minutes.' },
+			},
+			{
+				ok: false,
+				error: {
+					code: 'INVALID_RESERVATION',
+					message: 'A reservation lasts at most 1440 minutes.',
+				},
+			},
 		])
 	})
 

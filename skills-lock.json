@@ -1,61 +1,61 @@
 {
-  "skills": {
-    "payload": {
-      "commit": "4b3bf4a44c50bed307d0f0e5dbb4c92873272763",
-      "computedHash": "bc7b1d7e39f310198fda0bec9d127e9cffb96fd144212f85fc52c523fec81a7b",
-      "skillPath": "packages/payload/skills/payload/SKILL.md",
-      "source": "payloadcms/payload",
-      "sourceType": "github"
-    },
-    "stripe-best-practices": {
-      "commit": "eef60419cb8b99eeef7e2cc3dce4d8bd05ae053c",
-      "computedHash": "abf8e949bcbcc38081c03eb66b22e741c3cf1be6bae627546d711e6d32327a09",
-      "skillPath": "skills/stripe-best-practices/SKILL.md",
-      "source": "stripe/ai",
-      "sourceType": "github"
-    },
-    "tenets": {
-      "commit": "ba6318fd14ea27d1bc10b89b696d3beb9137bc18",
-      "computedHash": "5e606bec0d560774bb1511842b9bea6c9e4331366152961dcb3c6857dbfa209a",
-      "skillPath": "skills/tenets/SKILL.md",
-      "source": "BarakChamo/tenets",
-      "sourceType": "github"
-    },
-    "tenets-audit": {
-      "commit": "ba6318fd14ea27d1bc10b89b696d3beb9137bc18",
-      "computedHash": "59098d595a9d3122de7c500b1a19b61312d7426eac3a31062b66fea04ca0f67c",
-      "skillPath": "skills/tenets-audit/SKILL.md",
-      "source": "BarakChamo/tenets",
-      "sourceType": "github"
-    },
-    "tenets-check": {
-      "commit": "ba6318fd14ea27d1bc10b89b696d3beb9137bc18",
-      "computedHash": "8fcf17df7ddf21d4cfcf814e7df1924099617c3816b994008fedf2e836af87b2",
-      "skillPath": "skills/tenets-check/SKILL.md",
-      "source": "BarakChamo/tenets",
-      "sourceType": "github"
-    },
-    "tenets-init": {
-      "commit": "ba6318fd14ea27d1bc10b89b696d3beb9137bc18",
-      "computedHash": "8591d027f1d2e241122dfe52f466d45bc3619a4350c3f0c4a2fb3fe151638cfd",
-      "skillPath": "skills/tenets-init/SKILL.md",
-      "source": "BarakChamo/tenets",
-      "sourceType": "github"
-    },
-    "tenets-realign": {
-      "commit": "ba6318fd14ea27d1bc10b89b696d3beb9137bc18",
-      "computedHash": "ef2919f12a3a5675f54a7046f4f8949ee5c73f5046334409857dddd70cb0761b",
-      "skillPath": "skills/tenets-realign/SKILL.md",
-      "source": "BarakChamo/tenets",
-      "sourceType": "github"
-    },
-    "tenets-review": {
-      "commit": "ba6318fd14ea27d1bc10b89b696d3beb9137bc18",
-      "computedHash": "f56d9fee720598bd768af79a21b785796fe6e5c82e12e073cc7217dd745226c0",
-      "skillPath": "skills/tenets-review/SKILL.md",
-      "source": "BarakChamo/tenets",
-      "sourceType": "github"
-    }
-  },
-  "version": 2
+	"skills": {
+		"payload": {
+			"commit": "4b3bf4a44c50bed307d0f0e5dbb4c92873272763",
+			"computedHash": "bc7b1d7e39f310198fda0bec9d127e9cffb96fd144212f85fc52c523fec81a7b",
+			"skillPath": "packages/payload/skills/payload/SKILL.md",
+			"source": "payloadcms/payload",
+			"sourceType": "github"
+		},
+		"stripe-best-practices": {
+			"commit": "eef60419cb8b99eeef7e2cc3dce4d8bd05ae053c",
+			"computedHash": "abf8e949bcbcc38081c03eb66b22e741c3cf1be6bae627546d711e6d32327a09",
+			"skillPath": "skills/stripe-best-practices/SKILL.md",
+			"source": "stripe/ai",
+			"sourceType": "github"
+		},
+		"tenets": {
+			"commit": "ba6318fd14ea27d1bc10b89b696d3beb9137bc18",
+			"computedHash": "5e606bec0d560774bb1511842b9bea6c9e4331366152961dcb3c6857dbfa209a",
+			"skillPath": "skills/tenets/SKILL.md",
+			"source": "BarakChamo/tenets",
+			"sourceType": "github"
+		},
+		"tenets-audit": {
+			"commit": "ba6318fd14ea27d1bc10b89b696d3beb9137bc18",
+			"computedHash": "59098d595a9d3122de7c500b1a19b61312d7426eac3a31062b66fea04ca0f67c",
+			"skillPath": "skills/tenets-audit/SKILL.md",
+			"source": "BarakChamo/tenets",
+			"sourceType": "github"
+		},
+		"tenets-check": {
+			"commit": "ba6318fd14ea27d1bc10b89b696d3beb9137bc18",
+			"computedHash": "8fcf17df7ddf21d4cfcf814e7df1924099617c3816b994008fedf2e836af87b2",
+			"skillPath": "skills/tenets-check/SKILL.md",
+			"source": "BarakChamo/tenets",
+			"sourceType": "github"
+		},
+		"tenets-init": {
+			"commit": "ba6318fd14ea27d1bc10b89b696d3beb9137bc18",
+			"computedHash": "8591d027f1d2e241122dfe52f466d45bc3619a4350c3f0c4a2fb3fe151638cfd",
+			"skillPath": "skills/tenets-init/SKILL.md",
+			"source": "BarakChamo/tenets",
+			"sourceType": "github"
+		},
+		"tenets-realign": {
+			"commit": "ba6318fd14ea27d1bc10b89b696d3beb9137bc18",
+			"computedHash": "ef2919f12a3a5675f54a7046f4f8949ee5c73f5046334409857dddd70cb0761b",
+			"skillPath": "skills/tenets-realign/SKILL.md",
+			"source": "BarakChamo/tenets",
+			"sourceType": "github"
+		},
+		"tenets-review": {
+			"commit": "ba6318fd14ea27d1bc10b89b696d3beb9137bc18",
+			"computedHash": "f56d9fee720598bd768af79a21b785796fe6e5c82e12e073cc7217dd745226c0",
+			"skillPath": "skills/tenets-review/SKILL.md",
+			"source": "BarakChamo/tenets",
+			"sourceType": "github"
+		}
+	},
+	"version": 2
 }

@@ -5,12 +5,12 @@ Each example is a small Payload app or adapter built only on the package's publi
 has a README, its source in `src/` (with a `payload.config.ts` for a deployment where that makes
 sense), and tests that run it end to end.
 
-| Example                                         | Shows                                                                                    |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| [`credits-and-meters`](credits-and-meters/)     | Packs, meters, reservations and the client, over the host's own users and accounts       |
-| [`custom-gateway`](custom-gateway/)             | Writing a payment gateway for any provider, and proving it with the contract suite      |
-| [`stripe-subscriptions`](stripe-subscriptions/) | Stripe for card packs and subscriptions, against an emulator and a sandbox              |
-| [`accounts-and-access`](accounts-and-access/)   | Organizations as accounts, capability-by-capability access, custom slugs and overrides  |
+| Example                                         | Shows                                                                                  |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [`credits-and-meters`](credits-and-meters/)     | Packs, meters, reservations and the client, over the host's own users and accounts     |
+| [`custom-gateway`](custom-gateway/)             | Writing a payment gateway for any provider, and proving it with the contract suite     |
+| [`stripe-subscriptions`](stripe-subscriptions/) | Stripe for card packs and subscriptions, against an emulator and a sandbox             |
+| [`accounts-and-access`](accounts-and-access/)   | Organizations as accounts, capability-by-capability access, custom slugs and overrides |
 
 ## Running them
 

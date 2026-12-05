@@ -124,104 +124,120 @@ describe('staff adjustments', () => {
 	}
 
 	// Payload 3 on MongoDB: a known adapter issue with this sequence; see TESTING.md.
-	it.skipIf(payload3OnMongo())('should issue a typed lot and refuse removing more than the account holds', async () => {
-		// Given: a person and a staff user
-		const buyer = await harness.person('fran')
-		const adjust = await staffAdjuster(buyer.account)
-		// When: staff add 10 bonus coins with a reason, then try to remove 50
-		await adjust({ credits: 10, creditType: 'bonus', reason: 'daily' })
-		const removal = adjust({ credits: -50 })
-		// Then: the bonus lot expires in 30 days and the removal is refused
-		await expect(removal).rejects.toThrow('The account holds 10 spendable credits.')
-		const account = await buyer.current()
-		const bonus = account.balances.find((entry) => entry.type === 'bonus')
-		expect(bonus?.nextExpiry?.credits).toBe(10)
-		const balance = await balanceOf(harness.payload, catalog, buyer.account)
-		expect(balance.history[0]?.label).toBe('Daily reward')
-	})
+	it.skipIf(payload3OnMongo())(
+		'should issue a typed lot and refuse removing more than the account holds',
+		async () => {
+			// Given: a person and a staff user
+			const buyer = await harness.person('fran')
+			const adjust = await staffAdjuster(buyer.account)
+			// When: staff add 10 bonus coins with a reason, then try to remove 50
+			await adjust({ credits: 10, creditType: 'bonus', reason: 'daily' })
+			const removal = adjust({ credits: -50 })
+			// Then: the bonus lot expires in 30 days and the removal is refused
+			await expect(removal).rejects.toThrow('The account holds 10 spendable credits.')
+			const account = await buyer.current()
+			const bonus = account.balances.find((entry) => entry.type === 'bonus')
+			expect(bonus?.nextExpiry?.credits).toBe(10)
+			const balance = await balanceOf(harness.payload, catalog, buyer.account)
+			expect(balance.history[0]?.label).toBe('Daily reward')
+		},
+	)
 
-	it.skipIf(payload3OnMongo())('should remove only the credits staff entered when a removal carries lots', async () => {
-		// Given: a person with 120 coins
-		const buyer = await harness.person('ida')
-		await harness.recordPack(buyer.account)
-		const adjust = await staffAdjuster(buyer.account)
-		// When: staff remove one coin in a request that also carries a million-coin lot and a payment
-		await adjust({
-			credits: -1,
-			lots: [{ type: 'paid', credits: 1_000_000 }],
-			payment: 'forged',
-			debt: 5,
-			offer: 'day',
-		})
-		// Then: the account lost one coin and the stored row carries none of the extra fields
-		const balance = await balanceOf(harness.payload, catalog, buyer.account)
-		expect([balance.purchased, balance.access.features['vip']]).toStrictEqual([119, false])
-		const [row] = (await harness.rowsOf(buyer.account)).filter((entry) => entry.credits === -1)
-		expect(row).toMatchObject({ kind: 'adjustment', debt: 0 })
-		expect([row?.lots, row?.payment, row?.offer]).toStrictEqual([undefined, undefined, undefined])
-	})
+	it.skipIf(payload3OnMongo())(
+		'should remove only the credits staff entered when a removal carries lots',
+		async () => {
+			// Given: a person with 120 coins
+			const buyer = await harness.person('ida')
+			await harness.recordPack(buyer.account)
+			const adjust = await staffAdjuster(buyer.account)
+			// When: staff remove one coin in a request that also carries a million-coin lot and a payment
+			await adjust({
+				credits: -1,
+				lots: [{ type: 'paid', credits: 1_000_000 }],
+				payment: 'forged',
+				debt: 5,
+				offer: 'day',
+			})
+			// Then: the account lost one coin and the stored row carries none of the extra fields
+			const balance = await balanceOf(harness.payload, catalog, buyer.account)
+			expect([balance.purchased, balance.access.features['vip']]).toStrictEqual([119, false])
+			const [row] = (await harness.rowsOf(buyer.account)).filter((entry) => entry.credits === -1)
+			expect(row).toMatchObject({ kind: 'adjustment', debt: 0 })
+			expect([row?.lots, row?.payment, row?.offer]).toStrictEqual([undefined, undefined, undefined])
+		},
+	)
 
-	it.skipIf(payload3OnMongo())('should issue only the lot staff entered when an addition carries draws', async () => {
-		// Given: a person with 120 coins
-		const buyer = await harness.person('joan')
-		await harness.recordPack(buyer.account)
-		const adjust = await staffAdjuster(buyer.account)
-		// When: staff add 5 coins in a request that also draws 100 coins and sets its own sequence
-		await adjust({
-			credits: 5,
-			draws: [{ lot: 'forged#0', credits: 100 }],
-			sequence: 999,
-			periodCredits: 40,
-		})
-		// Then: the account gained 5 coins at its next position, with one 5-coin paid lot
-		const balance = await balanceOf(harness.payload, catalog, buyer.account)
-		expect(balance.purchased).toBe(125)
-		const rows = await harness.rowsOf(buyer.account)
-		const added = rows.find((entry) => entry.credits === 5)
-		expect(added?.sequence).toBe(rows.length)
-		expect([added?.lots, added?.draws, added?.periodCredits]).toStrictEqual([
-			[{ type: 'paid', credits: 5 }],
-			undefined,
-			0,
-		])
-	})
+	it.skipIf(payload3OnMongo())(
+		'should issue only the lot staff entered when an addition carries draws',
+		async () => {
+			// Given: a person with 120 coins
+			const buyer = await harness.person('joan')
+			await harness.recordPack(buyer.account)
+			const adjust = await staffAdjuster(buyer.account)
+			// When: staff add 5 coins in a request that also draws 100 coins and sets its own sequence
+			await adjust({
+				credits: 5,
+				draws: [{ lot: 'forged#0', credits: 100 }],
+				sequence: 999,
+				periodCredits: 40,
+			})
+			// Then: the account gained 5 coins at its next position, with one 5-coin paid lot
+			const balance = await balanceOf(harness.payload, catalog, buyer.account)
+			expect(balance.purchased).toBe(125)
+			const rows = await harness.rowsOf(buyer.account)
+			const added = rows.find((entry) => entry.credits === 5)
+			expect(added?.sequence).toBe(rows.length)
+			expect([added?.lots, added?.draws, added?.periodCredits]).toStrictEqual([
+				[{ type: 'paid', credits: 5 }],
+				undefined,
+				0,
+			])
+		},
+	)
 })
 
 describe('a host request billing wrote with', () => {
-	it.skipIf(payload3OnMongo())('should still run the staff checks on a later adjustment in the same request', async () => {
-		// Given: a person with 120 coins and a 3-render reservation
-		const buyer = await harness.person('kay')
-		await harness.recordPack(buyer.account)
-		const reserved = await debit(harness.payload, catalog, {
-			account: accountOf(buyer.account),
-			key: 'render-kay',
-			meter: 'render',
-			quantity: 3,
-			reserve: true,
-			overageBilling: false,
-		})
-		const reservation = reserved.ok ? reserved.value.reservation : undefined
-		if (reservation === undefined) {
-			throw new Error('A reserved debit names its reservation.')
-		}
-		// And: a staff member's request that captures the reservation
-		const user = await harness.staffUser()
-		const req = { payload: harness.payload, context: {}, user } as PayloadRequest
-		await captureReservation(req, 'render-kay', reservation)
-		// When: the same request adds a 5-coin adjustment through access control
-		await harness.payload.create({
-			collection: DEFAULT_SLUGS.ledger,
-			data: { account: relationIdFor(harness.payload, 'accounts', buyer.account), credits: 5 },
-			overrideAccess: false,
-			user,
-			req,
-		})
-		// Then: the staff hook issued its lot at the account's next position
-		const balance = await balanceOf(harness.payload, catalog, buyer.account)
-		expect(balance.purchased).toBe(122)
-		const rows = await harness.rowsOf(buyer.account)
-		expect(rows.at(-1)).toMatchObject({ credits: 5, sequence: rows.length, lots: [{ credits: 5 }] })
-	})
+	it.skipIf(payload3OnMongo())(
+		'should still run the staff checks on a later adjustment in the same request',
+		async () => {
+			// Given: a person with 120 coins and a 3-render reservation
+			const buyer = await harness.person('kay')
+			await harness.recordPack(buyer.account)
+			const reserved = await debit(harness.payload, catalog, {
+				account: accountOf(buyer.account),
+				key: 'render-kay',
+				meter: 'render',
+				quantity: 3,
+				reserve: true,
+				overageBilling: false,
+			})
+			const reservation = reserved.ok ? reserved.value.reservation : undefined
+			if (reservation === undefined) {
+				throw new Error('A reserved debit names its reservation.')
+			}
+			// And: a staff member's request that captures the reservation
+			const user = await harness.staffUser()
+			const req = { payload: harness.payload, context: {}, user } as PayloadRequest
+			await captureReservation(req, 'render-kay', reservation)
+			// When: the same request adds a 5-coin adjustment through access control
+			await harness.payload.create({
+				collection: DEFAULT_SLUGS.ledger,
+				data: { account: relationIdFor(harness.payload, 'accounts', buyer.account), credits: 5 },
+				overrideAccess: false,
+				user,
+				req,
+			})
+			// Then: the staff hook issued its lot at the account's next position
+			const balance = await balanceOf(harness.payload, catalog, buyer.account)
+			expect(balance.purchased).toBe(122)
+			const rows = await harness.rowsOf(buyer.account)
+			expect(rows.at(-1)).toMatchObject({
+				credits: 5,
+				sequence: rows.length,
+				lots: [{ credits: 5 }],
+			})
+		},
+	)
 })
 
 describe('ledger rows', () => {

@@ -5,9 +5,9 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { applyEntry, project } from './ledger.js'
 import { EMPTY_BALANCE } from './ledger-types.js'
 import { catalog, day, entry, packEntry } from './ledger.fixtures.js'
+import { applyEntry, project } from './ledger.js'
 import { balancesByType, dueExpiries, spendableLots } from './lots.js'
 import { reversalOf } from './reversal.js'
 

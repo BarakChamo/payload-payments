@@ -167,7 +167,9 @@ describe('ending a reservation', () => {
 			await billing.fail(harness.payload, { reservation: keeps.id }),
 		]
 		// Then: the first refunds all four, the second keeps one
-		expect(failed.map((result) => result.ok && [result.value.status, result.value.capturedQuantity])).toStrictEqual([
+		expect(
+			failed.map((result) => result.ok && [result.value.status, result.value.capturedQuantity]),
+		).toStrictEqual([
 			['released', 0],
 			['captured', 1],
 		])
@@ -233,7 +235,9 @@ describe('expiry', () => {
 			await billing.reservation(harness.payload, keeps.id, later),
 		]
 		// Then: both expired; the first refunded its four coins and the second kept its four
-		expect(read.map((reservation) => [reservation?.status, reservation?.capturedQuantity])).toStrictEqual([
+		expect(
+			read.map((reservation) => [reservation?.status, reservation?.capturedQuantity]),
+		).toStrictEqual([
 			['expired', 0],
 			['expired', 4],
 		])
@@ -246,9 +250,15 @@ describe('expiry', () => {
 		const hold = await reserved(buyer.account, 'render-t', 4, { ttlMinutes: 1 })
 		// When: it is extended to 30 minutes, then read two minutes later
 		const extended = await billing.extend(harness.payload, { reservation: hold.id, ttlMinutes: 30 })
-		const later = await billing.reservation(harness.payload, hold.id, new Date(Date.now() + 2 * MINUTE))
+		const later = await billing.reservation(
+			harness.payload,
+			hold.id,
+			new Date(Date.now() + 2 * MINUTE),
+		)
 		// Then: it is still held, with its new expiry
-		expect(extended.ok && extended.value.expiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * MINUTE)
+		expect(extended.ok && extended.value.expiresAt.getTime()).toBeGreaterThan(
+			Date.now() + 29 * MINUTE,
+		)
 		expect(later?.status).toBe('held')
 	})
 })

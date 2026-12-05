@@ -9,10 +9,10 @@
 import type { CollectionConfig, Payload, PayloadRequest, Where } from 'payload'
 import { z } from 'zod'
 
+import { withoutAuthorship } from './authorship.js'
 import { accessFrom, accountRef, slugsOf } from './ports.js'
 import type { CollectionPorts } from './ports.js'
 import { writesOf } from './writes.js'
-import { withoutAuthorship } from './authorship.js'
 
 /** @description Where a subscription stands at its provider. */
 export const SUBSCRIPTION_STATUSES = [
