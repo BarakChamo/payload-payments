@@ -44,6 +44,7 @@ export type {
 	UnknownPack,
 } from './product-access.js'
 export { captureReservation } from './reservations.js'
+export type { Reservation, ReservationError, ReservationStatus } from './reservations.js'
 export { requireFeature, requireMeter, requirePlan, withBilling } from './gates.js'
 export { RESERVATION_INPUT, billedTask, billedWorkflow } from './jobs.js'
 export type { BilledJob, BilledOptions, QueueError, QueuedJob, TaskShapes } from './jobs.js'

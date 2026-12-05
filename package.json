@@ -109,7 +109,7 @@
 		"test:live": "vitest run --project live",
 		"test:payload3": "scripts/test-payload3.sh",
 		"prepublishOnly": "npm run build",
-		"release:check": "npm run format:check && npm run lint:md && npm run typecheck && npm run lint && npm run test:unit && npm run build && npm pack --dry-run",
+		"release:check": "npm run format:check && npm run lint:md && npm run knip && npm run typecheck && npm run lint && npm run test:unit && npm run build && npm pack --dry-run",
 		"dev": "tsx scripts/dev.ts",
 		"dev:payload": "cross-env PAYLOAD_CONFIG_PATH=./dev/payload.config.ts payload",
 		"generate:importmap": "npm run dev:payload generate:importmap",
@@ -118,7 +118,8 @@
 		"format": "oxfmt .",
 		"format:check": "oxfmt --check .",
 		"lint:md": "rumdl check --config .config/rumdl.toml .",
-		"lint:md:fix": "rumdl check --fix --config .config/rumdl.toml ."
+		"lint:md:fix": "rumdl check --fix --config .config/rumdl.toml .",
+		"knip": "knip -c .config/knip.jsonc"
 	},
 	"dependencies": {
 		"@tenets/invariant": "^0.6.0",
@@ -143,6 +144,7 @@
 		"embedded-postgres": "^19.0.0-beta.20",
 		"eslint": "^9.23.0",
 		"graphql": "^16.8.1",
+		"knip": "6.45.1",
 		"mongodb-memory-server": "^11.4.0",
 		"next": "16.4.6",
 		"oxfmt": "0.79.0",

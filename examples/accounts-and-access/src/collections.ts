@@ -7,7 +7,7 @@
 import type { CollectionConfig } from 'payload'
 
 /** @description Staff roles; customers have `none`, and the service account runs metered work. */
-export const STAFF_ROLES = ['none', 'support', 'finance', 'admin', 'service'] as const
+const STAFF_ROLES = ['none', 'support', 'finance', 'admin', 'service'] as const
 
 export const Users: CollectionConfig = {
 	slug: 'users',

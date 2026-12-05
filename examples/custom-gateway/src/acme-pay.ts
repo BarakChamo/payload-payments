@@ -23,9 +23,9 @@ import { z } from 'zod'
  * @description The provider name billing knows Acme by; its notices go to
  * `.../providers/acme_pay/webhook`.
  */
-export const ACME_PAY = 'acme_pay'
+const ACME_PAY = 'acme_pay'
 /** @description Acme's API. */
-export const ACME_API = 'https://api.acme.example'
+const ACME_API = 'https://api.acme.example'
 /** @description The header Acme signs its notices in. */
 export const ACME_SIGNATURE = 'x-acme-signature'
 

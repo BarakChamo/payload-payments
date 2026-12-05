@@ -7,7 +7,7 @@
 import type { CollectionConfig } from 'payload'
 
 /** @description The roles this host gives users; billing reads them through its access rules. */
-export const ROLES = ['user', 'staff', 'admin', 'service'] as const
+const ROLES = ['user', 'staff', 'admin', 'service'] as const
 
 export const Users: CollectionConfig = {
 	slug: 'users',

@@ -34,7 +34,6 @@ export type {
 	ProductCommerce,
 } from './product-commerce.js'
 export type { DebitError, DebitResult } from './ledger.js'
-export type { Reservation, ReservationError, ReservationStatus } from './reservations.js'
 
 /** @description What a charge or reservation costs: units of a meter, or credits the product priced. */
 export type ChargeInput<M extends string = string> = {
