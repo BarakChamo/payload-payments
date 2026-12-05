@@ -54,3 +54,8 @@ bench-results.txt
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+# Installed agent skills: restored from skills-lock.json, not committed.
+/.agents/skills/
+/.claude/skills/
+/.openhands/skills/
