@@ -106,8 +106,10 @@ await billing.fail(reserved.value.reservation)
 | `extend(id, ttlMinutes)`             | `POST reservations/:id/extend`     |
 | `reservation(id)`                    | `GET reservations/:id`             |
 
-Errors carry `kind`: `'payer'` for the codes in `PAYER_CODES`, the payer's own situation, and
-`'unavailable'` for everything else, an unknown meter and an unreachable server included.
+Errors carry `kind`: `'payer'` for the codes in `PAYER_CODES`, the payer's own situation
+(`INSUFFICIENT_CREDITS`, `FEATURE_LOCKED`, `QUOTA_EXHAUSTED`, `KEY_CONFLICT`, `NOT_A_MEMBER` and
+`NO_BILLING_ACCOUNT`), and `'unavailable'` for everything else, `BILLING_BUSY`, an unknown meter and
+an unreachable server included.
 
 How the service authenticates is up to your Payload auth. Whatever passes your `access.usage` rule
 works, such as a Payload API key on a `users` collection with `useAPIKey` enabled (send it as

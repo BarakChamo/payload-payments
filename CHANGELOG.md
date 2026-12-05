@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1 (2026-12-05)
+
+### Fixed
+
+- `serviceBillingClient` reported `NOT_A_MEMBER` and `NO_BILLING_ACCOUNT` as `kind: 'unavailable'`.
+  Both are the payer's situation (an account the user does not belong to, or no account to bill),
+  so they are now `kind: 'payer'` and in `PAYER_CODES`. `BILLING_BUSY` stays `unavailable`, since a
+  retry can succeed.
+
 ## 0.3.0 (2026-12-05)
 
 ### Upgrading

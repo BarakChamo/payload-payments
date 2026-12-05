@@ -28,12 +28,17 @@ export interface ServiceClientOptions {
 	readonly fetch?: typeof fetch
 }
 
-/** @description Refusals that are the payer's situation, shown to them rather than retried. */
+/**
+ * @description Refusals that are the payer's situation, shown to them rather than retried: what the
+ * account can afford or use, a reused key, and an account the user cannot bill to.
+ */
 export const PAYER_CODES = [
 	'INSUFFICIENT_CREDITS',
 	'FEATURE_LOCKED',
 	'QUOTA_EXHAUSTED',
 	'KEY_CONFLICT',
+	'NOT_A_MEMBER',
+	'NO_BILLING_ACCOUNT',
 ] as const
 
 /** @description Why a service call failed: the payer's situation, or billing being unavailable. */

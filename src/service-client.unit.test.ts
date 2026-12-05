@@ -96,6 +96,23 @@ describe('serviceBillingClient', () => {
 		])
 	})
 
+	it('should count an account the payer cannot bill to as the payer’s situation', async () => {
+		// Given: refusals because the selected account is not the payer's, and because there is none
+		const { fetcher } = fakeFetch([
+			{ status: 403, body: { error: { code: 'NOT_A_MEMBER', message: 'Not yours.' } } },
+			{ status: 404, body: { error: { code: 'NO_BILLING_ACCOUNT', message: 'No account.' } } },
+		])
+		const client = service(fetcher)
+		const charge = { userId: 7, accountId: 9, key: 'k', meter: 'render', quantity: 1 }
+		// When: the service charges twice
+		const results = [await client.charge(charge), await client.charge(charge)]
+		// Then: both are the payer's to fix, not billing being unavailable
+		expect(results.map((result) => (result.ok ? undefined : [result.error.kind, result.error.code]))).toStrictEqual([
+			['payer', 'NOT_A_MEMBER'],
+			['payer', 'NO_BILLING_ACCOUNT'],
+		])
+	})
+
 	it('should tell the payer’s situation from billing being unavailable', async () => {
 		// Given: a refusal for credits, an unknown meter, an outage and an unreachable server
 		const { fetcher } = fakeFetch([
