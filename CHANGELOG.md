@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3 (unreleased)
+
+### Fixed
+
+- The account Billing tab (`admin.accountView`) failed with "The billing plugin is not installed in
+  this config." on a Next.js host, where the admin view's copy of the plugin is bundled apart from
+  the config's. Billing now recognizes its context by a brand shared across copies, so the host no
+  longer needs `payload-payments` in `serverExternalPackages`.
+
 ## 0.3.2 (2026-12-05)
 
 ### Added

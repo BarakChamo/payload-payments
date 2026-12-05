@@ -121,8 +121,16 @@ export interface CollectionPorts {
 	readonly group: string
 }
 
+/**
+ * @description Marks a billing context. `Symbol.for` is shared across module copies, so a context one
+ * copy of the plugin stored is recognized by another, as when Next bundles an admin view apart from
+ * the config.
+ */
+const CONTEXT_BRAND = Symbol.for('payload-payments.context')
+
 /** @description The ports and settings a running billing plugin holds; one per Payload config. */
 export class BillingContext {
+	public readonly [CONTEXT_BRAND] = true
 	public readonly accounts: BillingAccounts
 	public readonly access: BillingAccess
 	public readonly slugs: BillingSlugs
@@ -148,6 +156,10 @@ export class BillingContext {
 	}
 }
 
+/** @description Whether `value` is a billing context, from this copy of the plugin or another. */
+const isBillingContext = (value: unknown): value is BillingContext =>
+	typeof value === 'object' && value !== null && Reflect.get(value, CONTEXT_BRAND) === true
+
 /** @description The key the plugin's context lives under in `config.custom`. */
 export const CONTEXT_KEY = 'payloadPayments'
 
@@ -163,10 +175,7 @@ export interface ConfigHolder {
  */
 function contextOf(payload: ConfigHolder): BillingContext {
 	const context: unknown = Reflect.get(payload.config.custom ?? {}, CONTEXT_KEY)
-	invariant(
-		context instanceof BillingContext,
-		'The billing plugin is not installed in this config.',
-	)
+	invariant(isBillingContext(context), 'The billing plugin is not installed in this config.')
 	return context
 }
 
