@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+### Upgrading
+
+Generate and run a migration after upgrading: the ledger gains two nullable columns,
+`reservedUntil` and `onFailure`. Nothing needs backfilling.
+
+### Added
+
+- Reservations have a lifecycle. `capture` (all of a reservation, or `quantity` units), `release`,
+  `fail` and `extend` are available on `createAccountAccess`, over HTTP at
+  `POST <base>/reservations/:id/capture|release|fail|extend`, and on the clients. A reservation has
+  its own terms, `ttlMinutes` (at most a day) and `onFailure` (`release`, `capture` or
+  `{ capture: n }`), set per meter in the catalog or per call. Expiry is failure: a reservation
+  nobody ends is failed under its policy when it lapses.
+- `GET <base>/reservations/:id` answers the whole reservation: `status`, `capturedQuantity`,
+  `expiresAt` and `onFailure`, alongside `released`.
+- An account's history over HTTP: `GET <base>/accounts/:id/ledger` (newest first, a page at a
+  time), `/payments` and `/subscription`, for the account's members and staff.
+- `payload-payments/client`: `serviceBillingClient` for servers holding the service key,
+  `forwardingFetch` for server-side rendering, the history reads on `createBillingClient`, `gate`
+  for checking the account snapshot before calling the server, and label helpers
+  (`priceLabel`, `planPriceLabel`, `packLotsLabel`, `creditsPerPeriodLabel`).
+- `payload-payments/plugin`: `requireFeature`, `requirePlan` and `requireMeter` access functions
+  and `withBilling` for endpoints, all for the session's payer.
+- The `charges` plugin option: creating a document in a host collection pays for its work, by
+  capturing a reservation named in the hidden `billingReservation` field or by charging in the
+  write's transaction.
+- Billed Payload jobs: `billing.queue` reserves a job's cost and queues it, refusing an account
+  that cannot pay. `billedTask` and `billedWorkflow` capture on success and fail the reservation
+  after the last retry.
+- `payload-payments/admin`: an account billing tab for Payload 4's admin, enabled with
+  `admin: { accountView: true }`.
+- [Async work](docs/async-work.md), a guide to reservations for work that finishes later.
+
+### Changed
+
+- Staff who adjust credits (`access.adjust`) may release a reservation, as well as the service
+  account.
+- `debit` can join a request's transaction, so a charge commits or rolls back with the request's
+  own writes.
+
 ## 0.2.0 (2026-12-04)
 
 ### Changed

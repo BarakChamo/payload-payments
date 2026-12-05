@@ -293,3 +293,6 @@ bonus type).
 The plugin adds collections, so generate and run migrations as you would for your own collections
 after installing or upgrading it. Generate them with the plugin installed, with the same options
 you deploy with.
+
+Upgrading to 0.3.0 adds two nullable ledger columns, `reservedUntil` and `onFailure`. Generate and
+run a migration; nothing needs backfilling.
