@@ -13,12 +13,19 @@ import { packsOnSale } from './packs.js'
 import { accountsOf } from './ports.js'
 import type { SubscriptionProvider } from './subscription-provider.js'
 
-function availability(
+/**
+ * @description Whether the account's balance pays for `quantity` units of a meter now: the server's
+ * availability code, with what a refusal needed. `canBillOverage` lets a subscription that bills
+ * overage pay past the credits.
+ */
+export function meterAvailability(
 	catalog: BillingCatalog,
 	balance: Awaited<ReturnType<typeof balanceOf>>,
 	meter: string,
+	quantity = 1,
+	canBillOverage = false,
 ) {
-	const access = actionAccess(catalog, balance.plan.plan, meter, balance.daily[meter] ?? 0, 1, {
+	const access = actionAccess(catalog, balance.plan.plan, meter, balance.daily[meter] ?? 0, quantity, {
 		now: new Date(),
 		features: balance.access.features,
 	})
@@ -26,10 +33,10 @@ function availability(
 		creditGrant: balance.plan.confirmedCredits,
 		plan: balance.plan.plan,
 		meter,
-		quantity: 1,
+		quantity,
 		used: balance.used,
 		lots: balance.lots,
-		canBillOverage: false,
+		canBillOverage,
 	})
 	if (access.code === 'AVAILABLE' && !cost.ok) {
 		return { ...access, code: cost.error.code, message: cost.error.message }
@@ -86,7 +93,7 @@ export function accountReads(
 								actions: Object.fromEntries(
 									Object.keys(catalog.meters).map((meter) => [
 										meter,
-										availability(catalog, balance, meter),
+										meterAvailability(catalog, balance, meter),
 									]),
 								),
 								scheduledChange:

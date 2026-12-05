@@ -187,6 +187,10 @@ export async function accountRenamed(payload: Payload, accountId: string): Promi
 	}
 }
 
+/** @description The subscription provider of a Payload instance's billing, if any. */
+export const subscriptionsOf = (payload: ConfigHolder): SubscriptionProvider | undefined =>
+	contextOf(payload).subscriptions
+
 /** @description The slugs the billing collections are installed under. */
 export const slugsOf = (payload: ConfigHolder): BillingSlugs => contextOf(payload).slugs
 
