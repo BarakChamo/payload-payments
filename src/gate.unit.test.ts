@@ -30,21 +30,28 @@ function snapshot(account: Partial<GateSnapshot['accounts'][number]> = {}): Gate
 describe('gate', () => {
 	it('should allow a feature the plan has and lock one it lacks', () => {
 		// Given / When / Then: CSS export is on, the API is off
-		expect([gate(snapshot(), { feature: 'css_export' }), gate(snapshot(), { feature: 'api' })]).toStrictEqual([
-			{ allowed: true },
-			{ allowed: false, reason: 'FEATURE_LOCKED' },
-		])
+		expect([
+			gate(snapshot(), { feature: 'css_export' }),
+			gate(snapshot(), { feature: 'api' }),
+		]).toStrictEqual([{ allowed: true }, { allowed: false, reason: 'FEATURE_LOCKED' }])
 	})
 
 	it('should require one of the plans, counting an access grant still running', () => {
 		// Given: a Pro account, and a Free one with a VIP grant until next year
-		const granted = snapshot({ plan: 'free', accessGrants: [{ plan: 'vip', expiresAt: '2999-01-01T00:00:00.000Z' }] })
+		const granted = snapshot({
+			plan: 'free',
+			accessGrants: [{ plan: 'vip', expiresAt: '2999-01-01T00:00:00.000Z' }],
+		})
 		// When / Then: Pro passes a Pro gate, the grant passes a VIP gate, and Pro fails a VIP gate
 		expect([
 			gate(snapshot(), { plan: ['pro', 'team'] }),
 			gate(granted, { plan: ['vip'] }),
 			gate(snapshot(), { plan: ['vip'] }),
-		]).toStrictEqual([{ allowed: true }, { allowed: true }, { allowed: false, reason: 'PLAN_REQUIRED' }])
+		]).toStrictEqual([
+			{ allowed: true },
+			{ allowed: true },
+			{ allowed: false, reason: 'PLAN_REQUIRED' },
+		])
 	})
 
 	it('should pass on the server’s answer for one unit of a meter', () => {
@@ -53,7 +60,10 @@ describe('gate', () => {
 			actions: { render: { ...available, code: 'QUOTA_EXHAUSTED', dailyRemaining: 0 } },
 		})
 		// When / Then: the gate says the same
-		expect(gate(used, { meter: 'render' })).toStrictEqual({ allowed: false, reason: 'QUOTA_EXHAUSTED' })
+		expect(gate(used, { meter: 'render' })).toStrictEqual({
+			allowed: false,
+			reason: 'QUOTA_EXHAUSTED',
+		})
 	})
 
 	it('should check several units against today’s limit, the allowance and the credits', () => {

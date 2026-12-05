@@ -23,7 +23,11 @@ const { BillingProvider, useBillingAccount } = createBillingHooks(async () => ok
 
 function Status() {
 	const { billing } = useBillingAccount()
-	return createElement('p', null, billing === undefined ? 'loading' : `currency ${billing.catalog.currency}`)
+	return createElement(
+		'p',
+		null,
+		billing === undefined ? 'loading' : `currency ${billing.catalog.currency}`,
+	)
 }
 
 describe('BillingProvider', () => {
@@ -31,7 +35,9 @@ describe('BillingProvider', () => {
 		// Given: a snapshot the server already read
 		const initial = ok(snapshot)
 		// When: the page renders on the server with it, and without one
-		const seeded = renderToString(createElement(BillingProvider, { initial }, createElement(Status)))
+		const seeded = renderToString(
+			createElement(BillingProvider, { initial }, createElement(Status)),
+		)
 		const unseeded = renderToString(createElement(BillingProvider, null, createElement(Status)))
 		// Then: the seeded page shows billing at once; the other waits for its load
 		expect([seeded, unseeded]).toStrictEqual(['<p>currency usd</p>', '<p>loading</p>'])

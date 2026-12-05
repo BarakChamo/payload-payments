@@ -55,9 +55,7 @@ export async function testPayload(
 	return payload
 }
 
-/**
- * @description Destroys a test boot, closes its database connections and removes its database.
- */
+/** @description Destroys a test boot, closes its database connections and removes its database. */
 export async function closeTestPayload(payload: Payload): Promise<void> {
 	await payload.destroy()
 	await releaseConnections(payload.db)

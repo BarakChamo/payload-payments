@@ -40,7 +40,11 @@ export interface PricedPlan {
 export function priceLabel(
 	amount: number,
 	currency: string,
-	options: { readonly interval?: Interval; readonly labels?: LabelWords; readonly locale?: string } = {},
+	options: {
+		readonly interval?: Interval
+		readonly labels?: LabelWords
+		readonly locale?: string
+	} = {},
 ): string {
 	const word = words(options.labels)[options.interval ?? 'month']
 	return `${formatMoney(amount, currency, options.locale)}/${word}`

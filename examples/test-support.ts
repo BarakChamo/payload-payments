@@ -1,8 +1,8 @@
 /**
  * @description Test-only helpers the example suites share, and nothing an example's own code needs:
- * booting an example's config on the throwaway database `TEST_DB` selects, closing it cleanly, and a
- * `fetch` that answers from the booted Payload's endpoints, so `createBillingClient` and HTTP calls
- * run exactly as they would against a deployment.
+ * booting an example's config on the throwaway database `TEST_DB` selects, closing it cleanly, and
+ * a `fetch` that answers from the booted Payload's endpoints, so `createBillingClient` and HTTP
+ * calls run exactly as they would against a deployment.
  */
 
 import { getPayload, handleEndpoints } from 'payload'

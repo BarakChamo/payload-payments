@@ -54,7 +54,11 @@ Call the plugin's routes through Payload's own request handling, with the test h
 ```ts
 import { handleEndpoints } from 'payload'
 
-const user = await payload.create({ collection: 'users', data: { name: 'Ada' }, overrideAccess: true })
+const user = await payload.create({
+	collection: 'users',
+	data: { name: 'Ada' },
+	overrideAccess: true,
+})
 
 const response = await handleEndpoints({
 	config: payload.config,
@@ -125,7 +129,12 @@ Sign a notice body with `hmac('sha256', 'test-gateway-secret', body)` and send i
 import { hmac } from 'payload-payments/gateway'
 import { TEST_SIGNATURE_HEADER } from 'payload-payments/gateway/testing'
 
-const body = JSON.stringify({ type: 'subscribed', account: accountId, reference: 'sub_1', plan: 'pro' })
+const body = JSON.stringify({
+	type: 'subscribed',
+	account: accountId,
+	reference: 'sub_1',
+	plan: 'pro',
+})
 const headers = {
 	'content-type': 'application/json',
 	[TEST_SIGNATURE_HEADER]: hmac('sha256', 'test-gateway-secret', body),

@@ -41,8 +41,8 @@ export interface StripeSettings {
 	readonly webhookSecret: string
 	/**
 	 * @description Has Stripe Tax add tax on top of every price at Checkout, for packs and
-	 * subscriptions. Needs Stripe Tax set up: a head office address and a registration wherever tax is
-	 * collected. Off by default.
+	 * subscriptions. Needs Stripe Tax set up: a head office address and a registration wherever tax
+	 * is collected. Off by default.
 	 */
 	readonly automaticTax?: boolean | undefined
 }
@@ -59,7 +59,10 @@ function priceResolver(stripe: Stripe) {
 	return async (lookupKey: string) => {
 		const prices = await stripe.prices.list({ active: true, limit: 1, lookup_keys: [lookupKey] })
 		const [price] = prices.data
-		invariant(price !== undefined, `Missing Stripe price ${lookupKey}; sync the catalog to Stripe with syncStripeCatalog first.`)
+		invariant(
+			price !== undefined,
+			`Missing Stripe price ${lookupKey}; sync the catalog to Stripe with syncStripeCatalog first.`,
+		)
 		return price.id
 	}
 }

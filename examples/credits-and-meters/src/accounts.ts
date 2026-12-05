@@ -5,9 +5,9 @@
  * built with `roleAccess` from the users' `role` field.
  */
 
+import type { Payload } from 'payload'
 import { roleAccess } from 'payload-payments/plugin'
 import type { Account, BillingAccounts, BillingRule } from 'payload-payments/plugin'
-import type { Payload } from 'payload'
 import { z } from 'zod'
 
 const id = z.union([z.number(), z.string()]).transform(String)

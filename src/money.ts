@@ -10,8 +10,8 @@ import { err, ok } from '@tenets/result'
 import type { Result } from '@tenets/result'
 import { z } from 'zod'
 
-import type { BillingCatalog } from './catalog.js'
 import type { CreditPack } from './catalog-types.js'
+import type { BillingCatalog } from './catalog.js'
 
 /**
  * @description A currency as billing stores it: the ISO code in lower case. Input may be in any

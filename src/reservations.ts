@@ -1,9 +1,9 @@
 /**
  * @description Reservations in the pure model. A reservation holds what a debit drew until its work
- * ends: success keeps all of it or part (a capture), and failure keeps what its policy says, nothing
- * by default (a release, which refunds). A reservation that lapses has failed. Every ending is one
- * outcome entry under `outcome:<reservation>`, and an extension moves the expiry under `extend:`.
- * Nothing here reads or writes storage.
+ * ends: success keeps all of it or part (a capture), and failure keeps what its policy says,
+ * nothing by default (a release, which refunds). A reservation that lapses has failed. Every ending
+ * is one outcome entry under `outcome:<reservation>`, and an extension moves the expiry under
+ * `extend:`. Nothing here reads or writes storage.
  */
 
 import { invariant } from '@tenets/invariant'
@@ -12,10 +12,10 @@ import type { Result } from '@tenets/result'
 
 import type { BillingCatalog } from './catalog.js'
 import { roundCredits } from './credits.js'
-import { applyEntry } from './ledger.js'
-import type { FoldCatalog } from './ledger.js'
 import { EXTENSION, OUTCOME } from './ledger-types.js'
 import type { BalanceState, Draw, FailurePolicy, Hold, LedgerEntry } from './ledger-types.js'
+import { applyEntry } from './ledger.js'
+import type { FoldCatalog } from './ledger.js'
 import { releaseEntry } from './reversal.js'
 
 /** @description Minutes a reservation lasts when neither the call nor its meter says. */
@@ -155,7 +155,11 @@ export function withSettled(
 	// Bounded by the account's open reservations.
 	for (const hold of holds) {
 		const kept = keptOnFailure(hold, hold.onFailure)
-		current = applyEntry(catalog, current, outcomeEntry(catalog, hold, kept, current.sequence + 1, at))
+		current = applyEntry(
+			catalog,
+			current,
+			outcomeEntry(catalog, hold, kept, current.sequence + 1, at),
+		)
 	}
 	return current
 }

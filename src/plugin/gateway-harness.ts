@@ -11,7 +11,14 @@ import { z } from 'zod'
 
 import type { PaymentGateway } from '../gateway/index.js'
 import { testGateway } from '../gateway/testing/index.js'
-import { catalog, origin, packs, referenceOf, testPayload, testUser } from './credits-test-support.js'
+import {
+	catalog,
+	origin,
+	packs,
+	referenceOf,
+	testPayload,
+	testUser,
+} from './credits-test-support.js'
 import { DEFAULT_SLUGS } from './slugs.js'
 import { TEST_SUBSCRIPTIONS, testSubscriptions } from './testing/subscriptions.js'
 

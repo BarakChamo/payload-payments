@@ -12,7 +12,12 @@ import { z } from 'zod'
 
 import type { BillingCatalog } from '../index.js'
 import { ChangeUnavailableError, customerRefOf } from '../plugin/index.js'
-import type { ChangeInput, ChangeOutcome, PlanChanges, SubscriptionRecord } from '../plugin/index.js'
+import type {
+	ChangeInput,
+	ChangeOutcome,
+	PlanChanges,
+	SubscriptionRecord,
+} from '../plugin/index.js'
 import { planLookupKey } from './catalog.js'
 import { PROVIDER } from './customers.js'
 import { planItem } from './subscriptions.js'

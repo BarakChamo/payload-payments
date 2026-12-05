@@ -86,5 +86,6 @@ jobs:
           node-version: 26
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      - run: npm run format:check
       - run: npm run build
       - run: npm pack --dry-run

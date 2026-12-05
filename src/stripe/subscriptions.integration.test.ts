@@ -2,7 +2,8 @@
  * @description Stripe as billing's subscription provider, on the plugin's test host with a fake
  * Stripe transport (the emulator has no subscriptions): subscription Checkout parameters and the
  * account's new customer, subscription and schedule events recorded through the signed webhook for
- * the account of the subscription's customer (never the account its metadata names), and paid invoices recorded as paid periods once across failures and replays.
+ * the account of the subscription's customer (never the account its metadata names), and paid
+ * invoices recorded as paid periods once across failures and replays.
  */
 
 import type { Payload } from 'payload'

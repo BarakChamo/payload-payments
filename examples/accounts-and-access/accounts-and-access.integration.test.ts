@@ -49,7 +49,10 @@ async function person(email: string, staffRole: string, membership?: 'owner' | '
 			overrideAccess: true,
 		})
 	}
-	const { token } = await payload.login({ collection: 'users', data: { email, password: PASSWORD } })
+	const { token } = await payload.login({
+		collection: 'users',
+		data: { email, password: PASSWORD },
+	})
 	invariant(token !== undefined, 'Payload returns a token on login.')
 	const fetcher = endpointFetch(payload, { authorization: `JWT ${token}` })
 	return {
@@ -106,28 +109,31 @@ describe('who sees an organization’s billing', () => {
 
 describe('who changes an organization’s credits', () => {
 	// Payload 3 on MongoDB: a known adapter issue with this sequence; see TESTING.md.
-	it.skipIf(payload3OnMongo())('should let finance adjust credits and refuse the same adjustment from support', async () => {
-		// Given: finance, support, and an owner watching the organization's balance
-		const finance = await person('finance@example.com', 'finance')
-		const support = await person('support-2@example.com', 'support')
-		const owner = await person('owner-2@example.com', 'none', 'owner')
-		const adjustment = { account: organization.id, credits: 25, reason: 'goodwill' }
-		// When: support, then finance, add 25 goodwill credits
-		const bySupport = payload.create({
-			collection: SLUGS.ledger,
-			data: adjustment,
-			overrideAccess: false,
-			user: support.user,
-		})
-		await expect(bySupport).rejects.toThrow()
-		await payload.create({
-			collection: SLUGS.ledger,
-			data: adjustment,
-			overrideAccess: false,
-			user: finance.user,
-		})
-		// Then: the organization holds the 25 credits finance added, once
-		const read = await owner.client.getAccounts()
-		expect(read.ok && read.value.accounts[0]?.spendableCredits).toBe(25)
-	})
+	it.skipIf(payload3OnMongo())(
+		'should let finance adjust credits and refuse the same adjustment from support',
+		async () => {
+			// Given: finance, support, and an owner watching the organization's balance
+			const finance = await person('finance@example.com', 'finance')
+			const support = await person('support-2@example.com', 'support')
+			const owner = await person('owner-2@example.com', 'none', 'owner')
+			const adjustment = { account: organization.id, credits: 25, reason: 'goodwill' }
+			// When: support, then finance, add 25 goodwill credits
+			const bySupport = payload.create({
+				collection: SLUGS.ledger,
+				data: adjustment,
+				overrideAccess: false,
+				user: support.user,
+			})
+			await expect(bySupport).rejects.toThrow()
+			await payload.create({
+				collection: SLUGS.ledger,
+				data: adjustment,
+				overrideAccess: false,
+				user: finance.user,
+			})
+			// Then: the organization holds the 25 credits finance added, once
+			const read = await owner.client.getAccounts()
+			expect(read.ok && read.value.accounts[0]?.spendableCredits).toBe(25)
+		},
+	)
 })

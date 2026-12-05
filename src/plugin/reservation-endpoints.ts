@@ -114,7 +114,9 @@ export function reservationEndpoints(input: BillingEndpointInput): Endpoint[] {
 					current !== undefined &&
 					((await allows(input.access.usage, request)) ||
 						(await membershipIn(request.payload, user.id, current.account)) !== undefined)
-				return visible ? Response.json(wire(current)) : fail(404, 'NOT_FOUND', 'Reservation missing.')
+				return visible
+					? Response.json(wire(current))
+					: fail(404, 'NOT_FOUND', 'Reservation missing.')
 			},
 		},
 		endingRoute(input, 'capture', captureRequestSchema, (body) => ({
@@ -143,7 +145,12 @@ export function reservationEndpoints(input: BillingEndpointInput): Endpoint[] {
 			method: 'post',
 			path: '/release',
 			handler: async (request) => {
-				const refused = await privilegedRefusal(input, request, input.access.usage, 'Service key required.')
+				const refused = await privilegedRefusal(
+					input,
+					request,
+					input.access.usage,
+					'Service key required.',
+				)
 				if (refused !== undefined) {
 					return refused
 				}

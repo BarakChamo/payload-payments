@@ -2,10 +2,10 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { applyEntry, project } from './ledger.js'
 import { EMPTY_BALANCE } from './ledger-types.js'
 import type { LedgerEntry } from './ledger-types.js'
 import { catalog, day, entry, packEntry, plain } from './ledger.fixtures.js'
+import { applyEntry, project } from './ledger.js'
 import { spendableLots } from './lots.js'
 
 describe('spendableLots', () => {

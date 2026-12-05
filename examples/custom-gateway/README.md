@@ -33,13 +33,13 @@ notice. The billing plugin is the one adapter that turns any gateway into these:
 
 ## Files
 
-| File                            | What to read it for                                                |
-| ------------------------------- | ------------------------------------------------------------------ |
-| `src/acme-pay.ts`               | The adapter, as a provider package would publish it                |
-| `src/config.ts`                 | Acme installed in billing, with reconcile                          |
-| `fake-acme.ts`                  | Acme's API in memory, and signed notices, for the tests            |
-| `acme-pay.unit.test.ts`         | The gateway contract suite over the fake API, no Payload           |
-| `acme-pay.integration.test.ts`  | Checkout, notices and reconcile through the plugin's routes        |
+| File                           | What to read it for                                         |
+| ------------------------------ | ----------------------------------------------------------- |
+| `src/acme-pay.ts`              | The adapter, as a provider package would publish it         |
+| `src/config.ts`                | Acme installed in billing, with reconcile                   |
+| `fake-acme.ts`                 | Acme's API in memory, and signed notices, for the tests     |
+| `acme-pay.unit.test.ts`        | The gateway contract suite over the fake API, no Payload    |
+| `acme-pay.integration.test.ts` | Checkout, notices and reconcile through the plugin's routes |
 
 `src/config.ts` builds on the plugin's test host (`payload-payments/plugin/testing`), which stands
 in for your app's users and accounts. In your app, the wiring is two options:

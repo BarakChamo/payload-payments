@@ -12,7 +12,10 @@ import { ACME_SIGNATURE } from './src/acme-pay.js'
 
 /** @description Acme's API over an in-memory store, with controls for what Acme does next. */
 export function fakeAcme() {
-	const checkouts = new Map<string, { id: string; amount: number; currency: string; state: string }>()
+	const checkouts = new Map<
+		string,
+		{ id: string; amount: number; currency: string; state: string }
+	>()
 	const respond: typeof fetch = async (input, init) => {
 		const url = new URL(input instanceof Request ? input.url : input)
 		if (init?.method === 'POST' && url.pathname === '/checkouts') {

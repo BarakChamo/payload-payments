@@ -3,8 +3,9 @@
  * number of days at a credit price) is paid like any product-priced debit, and its access grant is
  * written in the same transaction under a key derived from the debit, so on a transactional
  * database (Postgres, a MongoDB replica set) a purchase leaves both or neither. On a database
- * without transactions (such as SQLite) a failed grant leaves the debit, and replaying the key writes the missing grant. Buying an offer
- * again while its access is active extends it from the current expiry.
+ * without transactions (such as SQLite) a failed grant leaves the debit, and replaying the key
+ * writes the missing grant. Buying an offer again while its access is active extends it from the
+ * current expiry.
  */
 
 import { err, ok } from '@tenets/result'

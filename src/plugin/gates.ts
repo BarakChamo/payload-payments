@@ -16,18 +16,22 @@ import type { Result } from '@tenets/result'
 import type { PayloadRequest } from 'payload'
 
 import type { BillingCatalog } from '../index.js'
-import { meterAvailability } from './account-reads.js'
 import { accountEntitlements } from './access-grants.js'
+import { meterAvailability } from './account-reads.js'
 import { resolvePayer } from './accounts.js'
 import type { Account } from './accounts.js'
 import { fail } from './endpoint-support.js'
 import { balanceOf } from './ledger.js'
 import { accountsOf, subscriptionsOf } from './ports.js'
-import { planOf } from './subscription.js'
 import { subscriptionOf } from './subscription-records.js'
+import { planOf } from './subscription.js'
 
 /** @description What a gate asks of the payer: a feature, one of some plans, or units of a meter. */
-export type BillingGate<M extends string = string, P extends string = string, F extends string = string> =
+export type BillingGate<
+	M extends string = string,
+	P extends string = string,
+	F extends string = string,
+> =
 	| { readonly feature: F }
 	| { readonly plan: readonly P[] }
 	| { readonly meter: M; readonly quantity?: number | undefined }
@@ -212,12 +216,21 @@ function accessFor(catalog: BillingCatalog, gate: BillingGate) {
 		(await admit(catalog, req, [gate])).ok
 }
 
-/** @description Payload access admitting the session's payer when its plan or grants carry `feature`. */
-export function requireFeature<F extends string>(catalog: BillingCatalog<string, string, string, F>, feature: F) {
+/**
+ * @description Payload access admitting the session's payer when its plan or grants carry
+ * `feature`.
+ */
+export function requireFeature<F extends string>(
+	catalog: BillingCatalog<string, string, string, F>,
+	feature: F,
+) {
 	return accessFor(catalog, { feature })
 }
 
-/** @description Payload access admitting the session's payer on one of `plans`, directly or by grant. */
+/**
+ * @description Payload access admitting the session's payer on one of `plans`, directly or by
+ * grant.
+ */
 export function requirePlan<P extends string>(
 	catalog: BillingCatalog<string, P>,
 	plans: readonly P[],
@@ -230,11 +243,7 @@ export function requirePlan<P extends string>(
  * `meter` now: its plan unlocks the meter, today's limit has room, and its allowance, credits or
  * overage billing pay. It does not charge; the write that follows does.
  */
-export function requireMeter<M extends string>(
-	catalog: BillingCatalog<M>,
-	meter: M,
-	quantity = 1,
-) {
+export function requireMeter<M extends string>(catalog: BillingCatalog<M>, meter: M, quantity = 1) {
 	return accessFor(catalog, { meter, quantity })
 }
 

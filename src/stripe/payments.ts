@@ -125,7 +125,10 @@ const DISPUTE_STATES: Readonly<Record<string, 'opened' | 'won' | 'lost'>> = {
 	lost: 'lost',
 }
 
-/** @description The dispute state a dispute's status reports, or null for a status billing does not know. */
+/**
+ * @description The dispute state a dispute's status reports, or null for a status billing does not
+ * know.
+ */
 const disputeState = (dispute: Stripe.Dispute): 'opened' | 'won' | 'lost' | null =>
 	DISPUTE_STATES[dispute.status] ?? null
 
@@ -223,8 +226,8 @@ function refundAmount(
 
 /**
  * @description A succeeded refund in billing's pre-tax units. One billing asked for carries its
- * amount; one made elsewhere, such as in the Dashboard, is converted by the charge's ratio. A failed
- * lookup throws, so the notice is answered as unreadable and Stripe delivers it again.
+ * amount; one made elsewhere, such as in the Dashboard, is converted by the charge's ratio. A
+ * failed lookup throws, so the notice is answered as unreadable and Stripe delivers it again.
  */
 async function refundedBeforeTax(stripe: Stripe, refund: Stripe.Refund): Promise<number> {
 	const asked = refundMetadataSchema.safeParse(refund.metadata)

@@ -25,7 +25,9 @@ export interface StripeExampleOptions {
 /** @description Billing's Stripe options: the card gateway and the subscription provider. */
 export function stripeOptions(settings: StripeSettings, client?: Stripe) {
 	const stripe =
-		client === undefined ? stripeBilling(catalog, settings) : stripeBilling(catalog, settings, client)
+		client === undefined
+			? stripeBilling(catalog, settings)
+			: stripeBilling(catalog, settings, client)
 	return { payments: [stripe.payments], subscriptions: stripe.subscriptions }
 }
 

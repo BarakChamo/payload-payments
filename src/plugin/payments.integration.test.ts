@@ -9,7 +9,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { balanceOf } from './balance.js'
-
 import { bootCredits, catalog, origin, referenceOf } from './credits-test-support.js'
 import type { CreditsHarness } from './credits-test-support.js'
 import { paymentByReference } from './payments.js'
@@ -141,7 +140,11 @@ describe('payments staff record by hand', () => {
 		const second = await harness.person('other-payee')
 		await record({ accountId: first.account, pack: 'coins', key: 'transfer-883' })
 		// When: the key is sent for another account, then for another pack
-		const otherAccount = await record({ accountId: second.account, pack: 'coins', key: 'transfer-883' })
+		const otherAccount = await record({
+			accountId: second.account,
+			pack: 'coins',
+			key: 'transfer-883',
+		})
 		const otherPack = await record({ accountId: first.account, pack: 'chest', key: 'transfer-883' })
 		// Then: both are refused as conflicts, and the second person was granted nothing
 		for (const answer of [otherAccount, otherPack]) {

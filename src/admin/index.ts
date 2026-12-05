@@ -6,9 +6,9 @@
  * the full lists and to record an adjustment. React server component; needs `react` and Payload 4.
  */
 
+import type { Payload, PayloadRequest } from 'payload'
 import { createElement } from 'react'
 import type { ReactNode } from 'react'
-import type { Payload, PayloadRequest } from 'payload'
 
 import { accountOverview } from '../plugin/account-overview.js'
 import type { AccountOverview } from '../plugin/account-overview.js'
@@ -40,11 +40,17 @@ function table(headers: readonly string[], rows: readonly (readonly ReactNode[])
 	return h(
 		'table',
 		{ className: 'table', style: { width: '100%' } },
-		h('thead', null, h('tr', null, ...headers.map((header) => h('th', { key: header, align: 'left' }, header)))),
+		h(
+			'thead',
+			null,
+			h('tr', null, ...headers.map((header) => h('th', { key: header, align: 'left' }, header))),
+		),
 		h(
 			'tbody',
 			null,
-			...rows.map((row, index) => h('tr', { key: index }, ...row.map((cell, column) => h('td', { key: column }, cell)))),
+			...rows.map((row, index) =>
+				h('tr', { key: index }, ...row.map((cell, column) => h('td', { key: column }, cell))),
+			),
 		),
 	)
 }
@@ -65,7 +71,11 @@ function overviewOf(
 		{ className: 'gutter--left gutter--right', style: { paddingTop: '1.5rem' } },
 		section(
 			'Plan',
-			h('p', null, `${overview.plan} (${overview.status}), period ends ${when(overview.periodEnd)}`),
+			h(
+				'p',
+				null,
+				`${overview.plan} (${overview.status}), period ends ${when(overview.periodEnd)}`,
+			),
 			subscription === null
 				? h('p', null, 'No subscription.')
 				: h(
@@ -84,12 +94,22 @@ function overviewOf(
 				overview.balances.map((entry) => [
 					entry.type,
 					String(entry.credits),
-					entry.nextExpiry === null ? '—' : `${String(entry.nextExpiry.credits)} on ${when(entry.nextExpiry.at)}`,
+					entry.nextExpiry === null
+						? '—'
+						: `${String(entry.nextExpiry.credits)} on ${when(entry.nextExpiry.at)}`,
 				]),
 				'No credits.',
 			),
-			h('p', null, `Spendable ${String(overview.purchased)} · held ${String(overview.heldCredits)} · debt ${String(overview.debt)}`),
-			h('p', null, link(`${routes.admin}/collections/${slugs.ledger}/create`, 'Record an adjustment')),
+			h(
+				'p',
+				null,
+				`Spendable ${String(overview.purchased)} · held ${String(overview.heldCredits)} · debt ${String(overview.debt)}`,
+			),
+			h(
+				'p',
+				null,
+				link(`${routes.admin}/collections/${slugs.ledger}/create`, 'Record an adjustment'),
+			),
 		),
 		section(
 			'Held reservations',
@@ -130,7 +150,9 @@ function overviewOf(
 					when(payment.createdAt),
 					payment.label,
 					`${String(payment.amount)} ${payment.currency.toUpperCase()}`,
-					payment.dispute === 'none' ? payment.status : `${payment.status}, dispute ${payment.dispute}`,
+					payment.dispute === 'none'
+						? payment.status
+						: `${payment.status}, dispute ${payment.dispute}`,
 					String(payment.refunded),
 					link(list(slugs.payments, 'reference', payment.reference), 'Open'),
 				]),
@@ -141,14 +163,16 @@ function overviewOf(
 	)
 }
 
-/**
- * @description The account billing tab: the overview for staff, a refusal for anyone else.
- */
+/** @description The account billing tab: the overview for staff, a refusal for anyone else. */
 export async function AccountBillingView(props: AccountBillingViewProps) {
 	const { payload } = props
 	const req = props.initPageResult?.req
 	if (req === undefined || !(await allows(accessOf(payload).read, req))) {
-		return h('p', { className: 'gutter--left gutter--right' }, 'You cannot view billing for this account.')
+		return h(
+			'p',
+			{ className: 'gutter--left gutter--right' },
+			'You cannot view billing for this account.',
+		)
 	}
 	const id = props.id ?? props.doc?.['id']
 	const overview =

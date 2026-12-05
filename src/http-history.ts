@@ -46,7 +46,10 @@ export const historyEntrySchema = z.object({
 	 * A capture's row is bookkeeping (`false`): its reservation's row already took the credits.
 	 */
 	activity: z.boolean(),
-	/** @description The row's label and the credits it moved, rounded, as the balance's `history` shows them. */
+	/**
+	 * @description The row's label and the credits it moved, rounded, as the balance's `history`
+	 * shows them.
+	 */
 	display: z.object({ label: z.string(), credits: z.number() }),
 })
 export type HistoryEntry = z.infer<typeof historyEntrySchema>

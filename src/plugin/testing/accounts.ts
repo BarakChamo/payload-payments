@@ -94,7 +94,11 @@ export const testAccounts: BillingAccounts = {
 			})
 			await payload.create({
 				collection: 'account-members',
-				data: { account: account.id, user: relationIdFor(payload, 'users', user.id), role: 'owner' },
+				data: {
+					account: account.id,
+					user: relationIdFor(payload, 'users', user.id),
+					role: 'owner',
+				},
 				overrideAccess: true,
 			})
 			return toAccount(account)

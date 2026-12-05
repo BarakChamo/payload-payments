@@ -62,7 +62,10 @@ describe('refunds through a gateway', () => {
 		const reference = await pending(person)
 		wallet.pay(reference)
 		await notify('wallet', wallet.notice({ type: 'payment', reference }))
-		await call(`/payments/${reference}/refund`, { headers: staff.headers, body: { amount: 187_500 } })
+		await call(`/payments/${reference}/refund`, {
+			headers: staff.headers,
+			body: { amount: 187_500 },
+		})
 		await notify(
 			'wallet',
 			wallet.notice({
@@ -77,7 +80,9 @@ describe('refunds through a gateway', () => {
 		await call(`/payments/${reference}/refund`, { headers: staff.headers, body: {} })
 		// Then: the second request asks for the rest and says how much was refunded before it, which
 		// a gateway that charged more than billing quoted, such as for tax, converts from
-		expect(wallet.refunds.filter((refund) => refund.providerRef === `pi_${reference}`)).toStrictEqual([
+		expect(
+			wallet.refunds.filter((refund) => refund.providerRef === `pi_${reference}`),
+		).toStrictEqual([
 			{ providerRef: `pi_${reference}`, amount: 187_500, refunded: 0 },
 			{ providerRef: `pi_${reference}`, amount: 562_500, refunded: 187_500 },
 		])

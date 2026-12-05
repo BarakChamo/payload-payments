@@ -22,10 +22,10 @@ billingPlugin({
 
 `settings`:
 
-| Setting         | Description                                                                                     |
-| --------------- | ----------------------------------------------------------------------------------------------- |
-| `secretKey`     | Your Stripe secret key.                                                                         |
-| `webhookSecret` | The signing secret of the webhook endpoint (see [Setup](#setup)).                               |
+| Setting         | Description                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `secretKey`     | Your Stripe secret key.                                                                                                  |
+| `webhookSecret` | The signing secret of the webhook endpoint (see [Setup](#setup)).                                                        |
 | `automaticTax`  | Has Stripe Tax add tax on top of every price at Checkout, for packs and subscriptions. Default `false`. See [Tax](#tax). |
 
 `stripeBilling(catalog, settings, client?)` returns:
@@ -46,8 +46,8 @@ either provider alone.
    `syncStripeCatalog` from an operator script, after each catalog change:
 
    ```ts
-   import Stripe from 'stripe'
    import { syncStripeCatalog } from 'payload-payments/stripe'
+   import Stripe from 'stripe'
 
    const plan = await syncStripeCatalog(new Stripe(process.env.STRIPE_SECRET_KEY!), catalog)
    console.log(plan) // { meters, products, prices, taxExclusive } it wrote
@@ -123,16 +123,16 @@ A Checkout session billing did not start (no `billingPayment` metadata) is ignor
 
 ## The payment gateway
 
-| Behavior     | Detail                                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| Currencies   | Any (`currencies: []`).                                                                                                       |
-| Expiry       | Checkout sessions close 31 to 1439 minutes after creation; the quote's expiry is fitted into that range.                    |
-| Checkout     | A hosted Checkout session in `payment` mode with one inline, tax-exclusive line item (the quote), `metadata.billingPayment` and `metadata.billingAccount`. With `automaticTax`, Stripe Tax adds tax on top. |
-| Customers    | The account's Stripe customer, created on its first checkout and kept in `billing-customers`; subscriptions are matched to accounts through it.    |
-| Lookup       | Retrieves the session with its payment intent: `expired`, or `complete` with a cancelled or failed payment intent, is `failed`; not yet `complete` is `open`; `complete` and `unpaid` is `pending`; paid is `paid`, for the session's subtotal (the amount before tax). |
-| `providerRef`| The payment intent id.                                                                                                         |
-| Refunds      | `refunds.create` on the payment intent, with billing's idempotency key and the amount billing asked for in `metadata.billingRefund`. A refund of everything left sends no amount, so Stripe refunds the rest of the charge; a partial one is converted to the charge (see [Tax](#tax)). Credits are reversed when a refund event reports the refund succeeded. |
-| Disputes     | Each `charge.dispute.*` event is decided by the dispute's current state, read from Stripe, so events arriving out of order apply correctly. An open dispute or inquiry freezes the payment's credits; a won dispute, a closed inquiry (`warning_closed`) or a `prevented` dispute releases them; a lost one charges back. |
+| Behavior      | Detail                                                                                                                                                                                                                                                                                                                                                         |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Currencies    | Any (`currencies: []`).                                                                                                                                                                                                                                                                                                                                        |
+| Expiry        | Checkout sessions close 31 to 1439 minutes after creation; the quote's expiry is fitted into that range.                                                                                                                                                                                                                                                       |
+| Checkout      | A hosted Checkout session in `payment` mode with one inline, tax-exclusive line item (the quote), `metadata.billingPayment` and `metadata.billingAccount`. With `automaticTax`, Stripe Tax adds tax on top.                                                                                                                                                    |
+| Customers     | The account's Stripe customer, created on its first checkout and kept in `billing-customers`; subscriptions are matched to accounts through it.                                                                                                                                                                                                                |
+| Lookup        | Retrieves the session with its payment intent: `expired`, or `complete` with a cancelled or failed payment intent, is `failed`; not yet `complete` is `open`; `complete` and `unpaid` is `pending`; paid is `paid`, for the session's subtotal (the amount before tax).                                                                                        |
+| `providerRef` | The payment intent id.                                                                                                                                                                                                                                                                                                                                         |
+| Refunds       | `refunds.create` on the payment intent, with billing's idempotency key and the amount billing asked for in `metadata.billingRefund`. A refund of everything left sends no amount, so Stripe refunds the rest of the charge; a partial one is converted to the charge (see [Tax](#tax)). Credits are reversed when a refund event reports the refund succeeded. |
+| Disputes      | Each `charge.dispute.*` event is decided by the dispute's current state, read from Stripe, so events arriving out of order apply correctly. An open dispute or inquiry freezes the payment's credits; a won dispute, a closed inquiry (`warning_closed`) or a `prevented` dispute releases them; a lost one charges back.                                      |
 
 ### Adaptive Pricing
 
@@ -202,14 +202,14 @@ rare.
 
 ## The subscription provider
 
-| Feature         | Implementation                                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------------------------------- |
-| Checkout        | A Checkout session in `subscription` mode with the plan's price and every overage price, trial days when due. With `automaticTax`, Stripe Tax adds tax to the subscription's invoices. |
-| Portal          | A Stripe billing portal session for the account's customer.                                                    |
+| Feature         | Implementation                                                                                                                                                                                                                                                            |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Checkout        | A Checkout session in `subscription` mode with the plan's price and every overage price, trial days when due. With `automaticTax`, Stripe Tax adds tax to the subscription's invoices.                                                                                    |
+| Portal          | A Stripe billing portal session for the account's customer.                                                                                                                                                                                                               |
 | Plan changes    | Prices an immediate change from Stripe's prorated invoice preview, then updates the subscription; schedules a renewal change through a subscription schedule; cancels at period end. Undo releases the schedule or the cancellation. Every write is idempotent per quote. |
-| Paid periods    | Each catalog plan line of a paid invoice (`invoice.paid`) is recorded as a paid period, once per line.        |
-| Overage         | `reportUsage` sends a meter event (`<catalog.id>_<meter>`) with the ledger key as Stripe's idempotency identifier. |
-| Account renames | Updates the Stripe customer's name when the host calls `accountRenamed`.                                     |
+| Paid periods    | Each catalog plan line of a paid invoice (`invoice.paid`) is recorded as a paid period, once per line.                                                                                                                                                                    |
+| Overage         | `reportUsage` sends a meter event (`<catalog.id>_<meter>`) with the ledger key as Stripe's idempotency identifier.                                                                                                                                                        |
+| Account renames | Updates the Stripe customer's name when the host calls `accountRenamed`.                                                                                                                                                                                                  |
 
 Prices are found by lookup key when needed. A missing price throws, naming the lookup key: run
 `syncStripeCatalog`.

@@ -12,7 +12,11 @@ import { z } from 'zod'
 
 const ROLES = ['user', 'admin', 'service'] as const
 
-const userDoc = z.object({ id: z.union([z.number(), z.string()]).transform(String), name: z.string().nullish(), role: z.string().nullish() })
+const userDoc = z.object({
+	id: z.union([z.number(), z.string()]).transform(String),
+	name: z.string().nullish(),
+	role: z.string().nullish(),
+})
 
 /** @description Users with email and password auth and a billing role. */
 export const Users: CollectionConfig = {
@@ -21,7 +25,14 @@ export const Users: CollectionConfig = {
 	auth: true,
 	fields: [
 		{ name: 'name', type: 'text' },
-		{ name: 'role', type: 'select', options: [...ROLES], defaultValue: 'user', required: true, saveToJWT: true },
+		{
+			name: 'role',
+			type: 'select',
+			options: [...ROLES],
+			defaultValue: 'user',
+			required: true,
+			saveToJWT: true,
+		},
 	],
 }
 
@@ -54,11 +65,15 @@ export const devAccounts: BillingAccounts = {
 			return undefined
 		}
 		const parsed = userDoc.parse(user)
-		return { user: { id: parsed.id, name: parsed.name ?? '' }, activeAccountId: headers.get('x-billing-account') }
+		return {
+			user: { id: parsed.id, name: parsed.name ?? '' },
+			activeAccountId: headers.get('x-billing-account'),
+		}
 	},
 }
 
-const roleOf = (req: PayloadRequest) => (req.user === null ? undefined : userDoc.safeParse(req.user).data?.role)
+const roleOf = (req: PayloadRequest) =>
+	req.user === null ? undefined : userDoc.safeParse(req.user).data?.role
 
 /** @description Staff are admins and services; only admins change the catalog and adjust balances. */
 export const devAccess: BillingAccess = roleAccess({

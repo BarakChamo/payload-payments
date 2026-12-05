@@ -12,7 +12,13 @@ import { err, ok } from '@tenets/result'
 import type { Result } from '@tenets/result'
 import type { Payload, PayloadRequest } from 'payload'
 
-import { actionAccess, allocate, allocateCredits, reservationTerms, roundCredits } from '../index.js'
+import {
+	actionAccess,
+	allocate,
+	allocateCredits,
+	reservationTerms,
+	roundCredits,
+} from '../index.js'
 import type {
 	Allocation,
 	BillingCatalog,
@@ -113,7 +119,8 @@ async function attemptKey(
 		// Reading the reservation fails it under its policy if it lapsed. Only one that ended keeping
 		// nothing frees the operation for a new reservation; any other is replayed.
 		const current = await reservationOf(payload, catalog, last.key, new Date(), request.req)
-		const refunded = current !== undefined && current.status !== 'held' && current.capturedQuantity === 0
+		const refunded =
+			current !== undefined && current.status !== 'held' && current.capturedQuantity === 0
 		if (!refunded) {
 			return last.key
 		}

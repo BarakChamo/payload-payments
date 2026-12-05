@@ -28,7 +28,11 @@ const toAccount = (document: unknown): Account => {
 
 const toMembership = (document: unknown): AccountMembership => {
 	const member = memberDoc.parse(document)
-	return { account: toAccount(member.organization), role: member.role, canManage: member.role === 'owner' }
+	return {
+		account: toAccount(member.organization),
+		role: member.role,
+		canManage: member.role === 'owner',
+	}
 }
 
 async function membersWhere(payload: Payload, where: Record<string, { equals: string }>) {

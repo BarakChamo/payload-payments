@@ -20,9 +20,7 @@ describe('allowedOrigin', () => {
 		// Given: a local stack whose proxy runs without TLS
 		// When: purchases come from its portless name or a localhost port
 		// Then: both are accepted with their scheme kept for the return URL
-		expect(allowedOrigin('http://shop.localhost', hosts)).toBe(
-			'http://shop.localhost',
-		)
+		expect(allowedOrigin('http://shop.localhost', hosts)).toBe('http://shop.localhost')
 		expect(allowedOrigin('http://localhost:3000', hosts)).toBe('http://localhost:3000')
 	})
 

@@ -56,28 +56,28 @@ interface SubscriptionProvider {
 }
 ```
 
-| Member           | Called when                                                                                                      |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `startCheckout`  | A manager subscribes (`POST <basePath>/subscriptions/checkout`). Return the hosted checkout's URL.             |
-| `openPortal`     | A manager opens the billing portal. Without it, the portal route answers `BILLING_DISABLED`.                   |
-| `changes`        | A manager previews, confirms or undoes a plan change. Without it, the plan-change route answers `BILLING_DISABLED`. |
+| Member           | Called when                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `startCheckout`  | A manager subscribes (`POST <basePath>/subscriptions/checkout`). Return the hosted checkout's URL.                                |
+| `openPortal`     | A manager opens the billing portal. Without it, the portal route answers `BILLING_DISABLED`.                                      |
+| `changes`        | A manager previews, confirms or undoes a plan change. Without it, the plan-change route answers `BILLING_DISABLED`.               |
 | `reportUsage`    | A debit's overage could not be covered by credits and the meter bills overage. A failure is logged; the ledger keeps the overage. |
-| `receiveNotice`  | A notice reaches `<basePath>/providers/<name>/webhook` that no payment gateway of the same name recognised. Verify it yourself. |
-| `accountRenamed` | The host calls `accountRenamed(payload, accountId)` from `payload-payments/plugin`.                           |
+| `receiveNotice`  | A notice reaches `<basePath>/providers/<name>/webhook` that no payment gateway of the same name recognised. Verify it yourself.   |
+| `accountRenamed` | The host calls `accountRenamed(payload, accountId)` from `payload-payments/plugin`.                                               |
 
 ### Reporting back
 
 A provider writes billing's records only through these exports of `payload-payments/plugin`:
 
-| Function                                                  | Records                                                                                                  |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `recordSubscription(payload, record, req?)`               | A subscription as the provider reports it. Keyed by provider and reference; the latest report wins.     |
-| `recordPaidPeriod(payload, catalog, period)`              | A paid stretch of a subscription, once per `key` (such as an invoice line id). It grants the plan's access and credits for that time. |
-| `saveCustomerRef(payload, provider, accountId, reference)`| The account's customer at the provider.                                                                  |
-| `customerRefOf(payload, provider, accountId)`             | Reads it back.                                                                                           |
-| `accountOfCustomer(payload, provider, reference)`         | The account a customer belongs to.                                                                       |
-| `subscriptionOf(payload, accountId, statuses?)`           | The account's latest subscription in `statuses` (`LIVE_STATUSES` by default).                           |
-| `subscriptionByReference(payload, provider, reference)`   | A subscription by its provider id.                                                                       |
+| Function                                                   | Records                                                                                                                               |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `recordSubscription(payload, record, req?)`                | A subscription as the provider reports it. Keyed by provider and reference; the latest report wins.                                   |
+| `recordPaidPeriod(payload, catalog, period)`               | A paid stretch of a subscription, once per `key` (such as an invoice line id). It grants the plan's access and credits for that time. |
+| `saveCustomerRef(payload, provider, accountId, reference)` | The account's customer at the provider.                                                                                               |
+| `customerRefOf(payload, provider, accountId)`              | Reads it back.                                                                                                                        |
+| `accountOfCustomer(payload, provider, reference)`          | The account a customer belongs to.                                                                                                    |
+| `subscriptionOf(payload, accountId, statuses?)`            | The account's latest subscription in `statuses` (`LIVE_STATUSES` by default).                                                         |
+| `subscriptionByReference(payload, provider, reference)`    | A subscription by its provider id.                                                                                                    |
 
 `SubscriptionRecord` has `account`, `provider`, `reference`, `plan`, `status` (`incomplete`,
 `trialing`, `active`, `past_due`, `unpaid` or `canceled`), `annual`, `periodStart`, `periodEnd`,
@@ -110,7 +110,12 @@ subscription no longer matches `binding`, so a confirmation never applies a stal
 interface PlanChanges {
 	readonly price: (input: ChangeInput & { at: Date }) => Promise<ChangePrice>
 	readonly apply: (
-		input: ChangeInput & { pricedAt: Date; amountDue: number; binding: ChangePrice['binding']; key: string },
+		input: ChangeInput & {
+			pricedAt: Date
+			amountDue: number
+			binding: ChangePrice['binding']
+			key: string
+		},
 	) => Promise<ChangeOutcome>
 	readonly undo: (input: Omit<ChangeInput, 'change'>) => Promise<void>
 }

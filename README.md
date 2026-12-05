@@ -152,13 +152,13 @@ That's a working billing setup. The sections below explain each part.
 `defineBilling` checks your catalog when it loads and types everything by its own keys. A misspelled
 meter, plan or feature fails at compile time in the client, the hooks and the server API.
 
-| Part             | What it declares                                                         |
-| ---------------- | ------------------------------------------------------------------------ |
-| **Meters**       | A metered action, its unit and its credit cost per unit                  |
-| **Plans**        | Credits granted each period, limits, features, daily caps, price, trial  |
-| **Credit types** | Kinds of credits, each with a spending priority and an optional expiry   |
-| **Credit packs** | Credits sold for money                                                   |
-| **Offers**       | Access to a plan for a number of days, sold for credits                  |
+| Part             | What it declares                                                        |
+| ---------------- | ----------------------------------------------------------------------- |
+| **Meters**       | A metered action, its unit and its credit cost per unit                 |
+| **Plans**        | Credits granted each period, limits, features, daily caps, price, trial |
+| **Credit types** | Kinds of credits, each with a spending priority and an optional expiry  |
+| **Credit packs** | Credits sold for money                                                  |
+| **Offers**       | Access to a plan for a number of days, sold for credits                 |
 
 → [Concepts: the catalog](docs/concepts.md#the-catalog) ·
 [Configuration](docs/configuration.md#the-catalog)
@@ -265,11 +265,11 @@ A server component that already read `getAccounts` through `forwardingFetch` pas
 
 ## What the plugin adds
 
-| Adds            | Details                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------ |
-| **Collections** | Ledger, balances, payments, credit packs, paid periods, access grants, customers, subscriptions |
+| Adds            | Details                                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Collections** | Ledger, balances, payments, credit packs, paid periods, access grants, customers, subscriptions                             |
 | **Endpoints**   | Catalog, accounts, debits, reservations, checkout, offers, refunds, plan changes, webhooks, reconcile, under `/api/billing` |
-| **A boot step** | Seeds admin-managed starter packs after your own `onInit`                                       |
+| **A boot step** | Seeds admin-managed starter packs after your own `onInit`                                                                   |
 
 Every collection can be renamed and overridden, and the base path and admin group are configurable.
 Your own collections, endpoints, `onInit` and `custom` settings are kept.
@@ -278,9 +278,9 @@ Your own collections, endpoints, `onInit` and `custom` settings are kept.
 
 ## Compatibility
 
-| Payload            | Databases                 | Node.js                   |
-| ------------------ | ------------------------- | ------------------------- |
-| 3.94+ and 4 (beta) | Postgres, SQLite, MongoDB | 22.23+, 24.22+ or 26.13+  |
+| Payload            | Databases                 | Node.js                  |
+| ------------------ | ------------------------- | ------------------------ |
+| 3.94+ and 4 (beta) | Postgres, SQLite, MongoDB | 22.23+, 24.22+ or 26.13+ |
 
 Offers and concurrent spends are atomic on databases with transactions (Postgres, or a MongoDB
 replica set). On SQLite, replaying the same key completes a step that failed partway. CI runs every
@@ -288,19 +288,19 @@ suite on Payload 3 and 4 against all three databases.
 
 ## Documentation
 
-| Guide                                                        | Covers                                                     |
-| ------------------------------------------------------------ | ---------------------------------------------------------- |
-| [Concepts](docs/concepts.md)                                 | The ledger, lots, reservations, reversals, currencies      |
-| [Configuration](docs/configuration.md)                       | Every plugin option, collections, accounts and access      |
-| [Entry points](docs/entry-points.md)                         | What each subpackage is for and what it needs              |
-| [HTTP API](docs/http-api.md)                                 | Every route, with auth, requests and responses             |
-| [Client and React](docs/client.md)                           | `createBillingClient` and `createBillingHooks`             |
-| [Subscriptions](docs/subscriptions.md)                       | The provider contract, plan changes, overage               |
-| [Payment gateways](docs/gateways.md)                         | Writing and testing a gateway                              |
-| [Stripe](docs/stripe.md)                                     | Setup, webhooks, Adaptive Pricing, catalog sync, tax       |
+| Guide                                                        | Covers                                                           |
+| ------------------------------------------------------------ | ---------------------------------------------------------------- |
+| [Concepts](docs/concepts.md)                                 | The ledger, lots, reservations, reversals, currencies            |
+| [Configuration](docs/configuration.md)                       | Every plugin option, collections, accounts and access            |
+| [Entry points](docs/entry-points.md)                         | What each subpackage is for and what it needs                    |
+| [HTTP API](docs/http-api.md)                                 | Every route, with auth, requests and responses                   |
+| [Client and React](docs/client.md)                           | `createBillingClient` and `createBillingHooks`                   |
+| [Subscriptions](docs/subscriptions.md)                       | The provider contract, plan changes, overage                     |
+| [Payment gateways](docs/gateways.md)                         | Writing and testing a gateway                                    |
+| [Stripe](docs/stripe.md)                                     | Setup, webhooks, Adaptive Pricing, catalog sync, tax             |
 | [Scheduling reconcile](docs/scheduling.md)                   | Cron setups for Vercel, GitHub Actions, Kubernetes, Payload jobs |
-| [Testing your integration](docs/testing-your-integration.md) | The test host, test gateway and test subscription provider |
-| [API reference](docs/api.md)                                 | Every export, by entry point                               |
+| [Testing your integration](docs/testing-your-integration.md) | The test host, test gateway and test subscription provider       |
+| [API reference](docs/api.md)                                 | Every export, by entry point                                     |
 
 Self-contained, tested examples are in [examples/](examples/README.md).
 

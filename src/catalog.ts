@@ -9,7 +9,13 @@
 import { invariant } from '@tenets/invariant'
 import { z } from 'zod'
 
-import { ACCOUNT_TYPES, CREDITS, DEFAULT_QUOTE_MINUTES, KEY_PATTERN, keysOf } from './catalog-types.js'
+import {
+	ACCOUNT_TYPES,
+	CREDITS,
+	DEFAULT_QUOTE_MINUTES,
+	KEY_PATTERN,
+	keysOf,
+} from './catalog-types.js'
 import type { AccountType, BillingCatalog, CatalogInput } from './catalog-types.js'
 import { BUILT_IN_REASONS, DEFAULT_CREDIT_TYPE, creditProblems, defaultTypeOf } from './credits.js'
 import { currencyCode } from './money.js'

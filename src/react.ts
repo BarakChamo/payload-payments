@@ -3,13 +3,24 @@
 
 import { invariant } from '@tenets/invariant'
 import type { Result } from '@tenets/result'
-import { createContext, createElement, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+	createContext,
+	createElement,
+	useContext,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from 'react'
 import type { ReactNode } from 'react'
 
 import type { AccountsResponse } from './http.js'
 import { snapshotReader } from './snapshot.js'
 
-/** @description An account read as the provider holds it: the accounts, or why they could not be read. */
+/**
+ * @description An account read as the provider holds it: the accounts, or why they could not be
+ * read.
+ */
 export type BillingSnapshot<T extends AccountsResponse> = Result<T, { readonly message: string }>
 interface BillingState<T extends AccountsResponse> {
 	readonly snapshot: BillingSnapshot<T> | undefined

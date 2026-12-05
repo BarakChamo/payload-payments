@@ -9,13 +9,13 @@ are exported from `payload-payments/http` (and `payload-payments/changes` for pl
 
 Routes authenticate in one of these ways:
 
-| Kind          | How                                                                                                                             |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Public**    | No authentication.                                                                                                              |
-| **Session**   | The caller signed in through Payload (`req.user`). `GET <base>/accounts` reads the caller through `BillingAccounts.session` instead. |
-| **Manager**   | A session whose user `canManage` the account named in the body, from a browser on one of the plugin's `hosts` (the `Origin` header). |
-| **Capability**| A request that passes one of the `BillingAccess` rules, such as `usage` for the service account or `payments` for staff. A request that carries cookies and no `Authorization` header must also come from one of the `hosts`, or it is refused with `400 INVALID_REQUEST`. |
-| **Signed**    | Verified by the provider's gateway or the reconcile secret.                                                                     |
+| Kind           | How                                                                                                                                                                                                                                                                        |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Public**     | No authentication.                                                                                                                                                                                                                                                         |
+| **Session**    | The caller signed in through Payload (`req.user`). `GET <base>/accounts` reads the caller through `BillingAccounts.session` instead.                                                                                                                                       |
+| **Manager**    | A session whose user `canManage` the account named in the body, from a browser on one of the plugin's `hosts` (the `Origin` header).                                                                                                                                       |
+| **Capability** | A request that passes one of the `BillingAccess` rules, such as `usage` for the service account or `payments` for staff. A request that carries cookies and no `Authorization` header must also come from one of the `hosts`, or it is refused with `400 INVALID_REQUEST`. |
+| **Signed**     | Verified by the provider's gateway or the reconcile secret.                                                                                                                                                                                                                |
 
 Errors have one shape:
 
@@ -27,37 +27,37 @@ Errors have one shape:
 
 Common refusals on manager routes:
 
-| Status | Code              | Why                                                                       |
-| ------ | ----------------- | ------------------------------------------------------------------------- |
-| 401    | `UNAUTHENTICATED` | No signed-in user.                                                        |
+| Status | Code              | Why                                                                      |
+| ------ | ----------------- | ------------------------------------------------------------------------ |
+| 401    | `UNAUTHENTICATED` | No signed-in user.                                                       |
 | 400    | `INVALID_REQUEST` | The body is invalid, or the `Origin` is not one of the plugin's `hosts`. |
-| 403    | `FORBIDDEN`       | The user does not manage the account, or its type is not billed.          |
+| 403    | `FORBIDDEN`       | The user does not manage the account, or its type is not billed.         |
 
 ## Routes
 
-| Method       | Path                                     | Auth                       | Purpose                                             |
-| ------------ | ---------------------------------------- | -------------------------- | --------------------------------------------------- |
-| `GET`        | `<base>/catalog`                         | Public                     | The public catalog and packs on sale                |
-| `GET`        | `<base>/accounts`                        | Session                    | The caller's accounts, balances and access          |
-| `GET`        | `<base>/accounts/:id/ledger`             | Member, `read`             | The account's ledger, newest first                  |
-| `GET`        | `<base>/accounts/:id/payments`           | Member, `read`             | The account's payments, newest first                |
-| `GET`        | `<base>/accounts/:id/subscription`       | Member, `read`             | The account's subscription                          |
-| `POST`       | `<base>/debit`                           | `usage`                    | Charge an account for work                          |
-| `GET`        | `<base>/reservations/:id`                | Session (member), `usage`  | A reservation now                                   |
-| `POST`       | `<base>/reservations/:id/capture`        | `usage`                    | Keep all or part of a reservation                   |
-| `POST`       | `<base>/reservations/:id/release`        | `usage` or `adjust`        | Refund a reservation                                |
-| `POST`       | `<base>/reservations/:id/fail`           | `usage`                    | End a reservation under its failure policy          |
-| `POST`       | `<base>/reservations/:id/extend`         | `usage`                    | Move a reservation's expiry                         |
-| `POST`       | `<base>/release`                         | `usage`                    | Refund a reservation (the original route)           |
-| `POST`       | `<base>/credit-packs/checkout`           | Manager                    | Start a credit-pack checkout                        |
-| `POST`       | `<base>/offers/purchase`                 | Manager                    | Buy an offer with credits                           |
-| `POST`       | `<base>/payments`                        | `payments`                 | Record a payment taken outside the app              |
-| `POST`       | `<base>/payments/:reference/refund`      | `payments`                 | Refund a payment                                    |
-| `POST`       | `<base>/subscriptions/checkout`          | Manager                    | Start a subscription checkout                       |
-| `POST`       | `<base>/subscriptions/portal`            | Manager                    | Open the provider's billing portal                  |
-| `POST`       | `<base>/plan-change`                     | Manager                    | Preview, confirm or undo a plan change              |
-| `POST`       | `<base>/providers/:name/webhook`         | Signed                     | A provider's notices                                |
-| `GET`/`POST` | `<base>/payments/reconcile`              | Bearer secret              | Settle pending payments (with `reconcile` only)     |
+| Method       | Path                                | Auth                      | Purpose                                         |
+| ------------ | ----------------------------------- | ------------------------- | ----------------------------------------------- |
+| `GET`        | `<base>/catalog`                    | Public                    | The public catalog and packs on sale            |
+| `GET`        | `<base>/accounts`                   | Session                   | The caller's accounts, balances and access      |
+| `GET`        | `<base>/accounts/:id/ledger`        | Member, `read`            | The account's ledger, newest first              |
+| `GET`        | `<base>/accounts/:id/payments`      | Member, `read`            | The account's payments, newest first            |
+| `GET`        | `<base>/accounts/:id/subscription`  | Member, `read`            | The account's subscription                      |
+| `POST`       | `<base>/debit`                      | `usage`                   | Charge an account for work                      |
+| `GET`        | `<base>/reservations/:id`           | Session (member), `usage` | A reservation now                               |
+| `POST`       | `<base>/reservations/:id/capture`   | `usage`                   | Keep all or part of a reservation               |
+| `POST`       | `<base>/reservations/:id/release`   | `usage` or `adjust`       | Refund a reservation                            |
+| `POST`       | `<base>/reservations/:id/fail`      | `usage`                   | End a reservation under its failure policy      |
+| `POST`       | `<base>/reservations/:id/extend`    | `usage`                   | Move a reservation's expiry                     |
+| `POST`       | `<base>/release`                    | `usage`                   | Refund a reservation (the original route)       |
+| `POST`       | `<base>/credit-packs/checkout`      | Manager                   | Start a credit-pack checkout                    |
+| `POST`       | `<base>/offers/purchase`            | Manager                   | Buy an offer with credits                       |
+| `POST`       | `<base>/payments`                   | `payments`                | Record a payment taken outside the app          |
+| `POST`       | `<base>/payments/:reference/refund` | `payments`                | Refund a payment                                |
+| `POST`       | `<base>/subscriptions/checkout`     | Manager                   | Start a subscription checkout                   |
+| `POST`       | `<base>/subscriptions/portal`       | Manager                   | Open the provider's billing portal              |
+| `POST`       | `<base>/plan-change`                | Manager                   | Preview, confirm or undo a plan change          |
+| `POST`       | `<base>/providers/:name/webhook`    | Signed                    | A provider's notices                            |
+| `GET`/`POST` | `<base>/payments/reconcile`         | Bearer secret             | Settle pending payments (with `reconcile` only) |
 
 With `disabled: true`, none of these are mounted.
 
@@ -188,18 +188,18 @@ first result with `replayed: true`.
 }
 ```
 
-| Status | Code                   | Why                                                        |
-| ------ | ---------------------- | ---------------------------------------------------------- |
-| 400    | `INVALID_REQUEST`      | Invalid body, or a reserved key prefix.                    |
-| 400    | `UNKNOWN_METER`        | The meter is not in the catalog.                           |
-| 400    | `INVALID_RESERVATION`  | `ttlMinutes` is too long, or a partial policy is priced.   |
-| 402    | `INSUFFICIENT_CREDITS` | The account cannot cover it; `required` and `available`.   |
-| 403    | `FEATURE_LOCKED`       | The plan lacks the feature the meter requires.             |
-| 403    | `NOT_A_MEMBER`         | The user does not belong to `accountId`.                   |
-| 404    | `NO_BILLING_ACCOUNT`   | No such user or account.                                   |
-| 409    | `KEY_CONFLICT`         | The key already paid for a different request.              |
-| 429    | `QUOTA_EXHAUSTED`      | The meter's daily limit is used up.                        |
-| 503    | `BILLING_BUSY`         | The account stayed contended; retry with the same key.     |
+| Status | Code                   | Why                                                      |
+| ------ | ---------------------- | -------------------------------------------------------- |
+| 400    | `INVALID_REQUEST`      | Invalid body, or a reserved key prefix.                  |
+| 400    | `UNKNOWN_METER`        | The meter is not in the catalog.                         |
+| 400    | `INVALID_RESERVATION`  | `ttlMinutes` is too long, or a partial policy is priced. |
+| 402    | `INSUFFICIENT_CREDITS` | The account cannot cover it; `required` and `available`. |
+| 403    | `FEATURE_LOCKED`       | The plan lacks the feature the meter requires.           |
+| 403    | `NOT_A_MEMBER`         | The user does not belong to `accountId`.                 |
+| 404    | `NO_BILLING_ACCOUNT`   | No such user or account.                                 |
+| 409    | `KEY_CONFLICT`         | The key already paid for a different request.            |
+| 429    | `QUOTA_EXHAUSTED`      | The meter's daily limit is used up.                      |
+| 503    | `BILLING_BUSY`         | The account stayed contended; retry with the same key.   |
 
 `DEBIT_ERROR_CODES` lists these codes.
 
@@ -237,12 +237,12 @@ policy says. Repeating the ending that ended it answers it again; a different en
 
 Requires `access.usage`. `{ ttlMinutes }` from now, within the same limit as a new reservation.
 
-| Status | Code                  | Why                                                             |
-| ------ | --------------------- | --------------------------------------------------------------- |
-| 400    | `INVALID_RESERVATION` | A quantity outside the reservation, or a lifetime too long.     |
-| 404    | `UNKNOWN_RESERVATION` | No such reservation.                                            |
-| 409    | `RESERVATION_ENDED`   | It ended another way, or lapsed.                                |
-| 503    | `BILLING_BUSY`        | The account stayed contended; retry.                            |
+| Status | Code                  | Why                                                         |
+| ------ | --------------------- | ----------------------------------------------------------- |
+| 400    | `INVALID_RESERVATION` | A quantity outside the reservation, or a lifetime too long. |
+| 404    | `UNKNOWN_RESERVATION` | No such reservation.                                        |
+| 409    | `RESERVATION_ENDED`   | It ended another way, or lapsed.                            |
+| 503    | `BILLING_BUSY`        | The account stayed contended; retry.                        |
 
 `RESERVATION_ERROR_CODES` lists these codes.
 
@@ -262,14 +262,14 @@ first that charges in the currency.
 `200 { url }`: send the browser there. After paying, the buyer returns to
 `<origin>/?billing=<pack>`.
 
-| Status | Code                   | Why                                                      |
-| ------ | ---------------------- | -------------------------------------------------------- |
-| 409    | `BILLING_DISABLED`     | No gateways are configured.                              |
+| Status | Code                   | Why                                                        |
+| ------ | ---------------------- | ---------------------------------------------------------- |
+| 409    | `BILLING_DISABLED`     | No gateways are configured.                                |
 | 400    | `UNSUPPORTED_PROVIDER` | No gateway (or not the one named) charges in the currency. |
-| 400    | `UNKNOWN_PACK`         | No pack on sale has the key.                             |
-| 400    | `UNSUPPORTED_CURRENCY` | The pack is not sold in the currency.                    |
-| 503    | `RATE_UNAVAILABLE`     | The rate source has no rate for the currency.            |
-| 502    | a `GatewayError` code  | The gateway did not start the checkout.                  |
+| 400    | `UNKNOWN_PACK`         | No pack on sale has the key.                               |
+| 400    | `UNSUPPORTED_CURRENCY` | The pack is not sold in the currency.                      |
+| 503    | `RATE_UNAVAILABLE`     | The rate source has no rate for the currency.              |
+| 502    | a `GatewayError` code  | The gateway did not start the checkout.                    |
 
 ### `POST <base>/offers/purchase`
 
@@ -278,13 +278,13 @@ and a repeat replays the first purchase.
 
 `200 { grant: { plan, expiresAt }, credits, replayed }`.
 
-| Status | Code                   | Why                                                 |
-| ------ | ---------------------- | --------------------------------------------------- |
-| 400    | `UNKNOWN_OFFER`        | No such offer.                                      |
-| 402    | `INSUFFICIENT_CREDITS` | The account cannot cover it.                        |
+| Status | Code                   | Why                                                   |
+| ------ | ---------------------- | ----------------------------------------------------- |
+| 400    | `UNKNOWN_OFFER`        | No such offer.                                        |
+| 402    | `INSUFFICIENT_CREDITS` | The account cannot cover it.                          |
 | 403    | `OFFER_UNAVAILABLE`    | The offer's plan is not offered to this account type. |
-| 409    | `KEY_CONFLICT`         | The key was used for a different purchase.          |
-| 503    | `BILLING_BUSY`         | Retry with the same key.                            |
+| 409    | `KEY_CONFLICT`         | The key was used for a different purchase.            |
+| 503    | `BILLING_BUSY`         | Retry with the same key.                              |
 
 ### `POST <base>/payments`
 
@@ -322,11 +322,11 @@ All three answer `409 BILLING_DISABLED` without a subscription provider.
 `{ accountId, plan, annual?: boolean, returnUrl? }`. `returnUrl` is a path or URL on the calling
 origin, defaulting to `/?billing=open`. `200 { url }`.
 
-| Status | Code                  | Why                                                                         |
-| ------ | --------------------- | --------------------------------------------------------------------------- |
+| Status | Code                  | Why                                                                                                |
+| ------ | --------------------- | -------------------------------------------------------------------------------------------------- |
 | 400    | `PLAN_UNAVAILABLE`    | The plan has no price (or no annual price), is invite-only, or is not offered to the account type. |
-| 409    | `SUBSCRIPTION_EXISTS` | The account already has a live subscription.                                |
-| 502    | a `GatewayError` code | The provider did not start the checkout.                                     |
+| 409    | `SUBSCRIPTION_EXISTS` | The account already has a live subscription.                                                       |
+| 502    | a `GatewayError` code | The provider did not start the checkout.                                                           |
 
 A plan's trial is included only if the account never had one.
 
@@ -341,13 +341,19 @@ A plan's trial is included only if the account never had one.
 One route, three operations (schemas in `payload-payments/changes`):
 
 ```ts
-{ operation: 'preview', accountId, plan }
+{
+	operation: ('preview', accountId, plan)
+}
 // 200: { kind, plan, currency, amountDue, additionalCredits, effectiveAt, expiresAt, token }
 
-{ operation: 'confirm', accountId, token }
+{
+	operation: ('confirm', accountId, token)
+}
 // 200: { status: 'applied' | 'scheduled' | 'pending_payment', url: string | null }
 
-{ operation: 'undo', accountId }
+{
+	operation: ('undo', accountId)
+}
 // 200: { status: 'restored', url: null }
 ```
 
@@ -362,11 +368,11 @@ allowed now (the message says why), `502 BILLING_UNAVAILABLE` when the provider 
 One route per gateway and subscription provider name. The body is passed raw to the gateway's
 `readNotice`, or to the subscription provider's `receiveNotice` when no gateway has the name.
 
-| Answer                         | When                                                                   |
-| ------------------------------ | ---------------------------------------------------------------------- |
-| The gateway's `acknowledgement()` | Applied, ignored, or unrelated and not forwarded.                   |
-| `400 BAD_SIGNATURE` / `MALFORMED` | The notice could not be verified or read; nothing changed.          |
-| `503 RETRY`                    | Billing or the provider was busy or unavailable; deliver it again.     |
+| Answer                            | When                                                               |
+| --------------------------------- | ------------------------------------------------------------------ |
+| The gateway's `acknowledgement()` | Applied, ignored, or unrelated and not forwarded.                  |
+| `400 BAD_SIGNATURE` / `MALFORMED` | The notice could not be verified or read; nothing changed.         |
+| `503 RETRY`                       | Billing or the provider was busy or unavailable; deliver it again. |
 
 See [Payment gateways](gateways.md#the-flow-the-plugin-runs).
 

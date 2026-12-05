@@ -1,6 +1,4 @@
-/**
- * @description Proves which errors count as a write that lost a race to a concurrent transaction.
- */
+/** @description Proves which errors count as a write that lost a race to a concurrent transaction. */
 
 import { describe, expect, it } from 'vitest'
 

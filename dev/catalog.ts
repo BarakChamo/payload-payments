@@ -22,7 +22,13 @@ export const catalog = defineBilling({
 	meters: { export: { credits: 5, label: 'Exports', unit: 'export' } },
 	plans: {
 		free: { label: 'Free', grants: { credits: 0 }, limits: {} },
-		pro: { label: 'Pro', price: { monthly: 1500 }, features: ['exports'], grants: { credits: 500 }, limits: {} },
+		pro: {
+			label: 'Pro',
+			price: { monthly: 1500 },
+			features: ['exports'],
+			grants: { credits: 500 },
+			limits: {},
+		},
 	},
 })
 

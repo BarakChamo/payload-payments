@@ -92,7 +92,9 @@ export async function createTestDatabase(kind: TestDB = testDB()): Promise<TestD
 		await pg.createDatabase('payments')
 		return {
 			adapter: postgresAdapter({
-				pool: { connectionString: `postgres://postgres:postgres@127.0.0.1:${String(port)}/payments` },
+				pool: {
+					connectionString: `postgres://postgres:postgres@127.0.0.1:${String(port)}/payments`,
+				},
 				push: true,
 			}),
 			cleanup: async () => {
@@ -161,8 +163,8 @@ const DRAIN_STEP_MS = 100
 
 /**
  * @description Closes a destroyed boot's Postgres connections before its server stops. Payload 3's
- * `destroy` leaves the pool open, and Payload 4's ends it without waiting; stopping the server under
- * a live connection raises an unhandled admin-shutdown error (57P01) from that connection.
+ * `destroy` leaves the pool open, and Payload 4's ends it without waiting; stopping the server
+ * under a live connection raises an unhandled admin-shutdown error (57P01) from that connection.
  */
 export async function releaseConnections(db: unknown): Promise<void> {
 	const { pool } = db as PooledAdapter

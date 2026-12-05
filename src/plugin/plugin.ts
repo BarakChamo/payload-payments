@@ -15,12 +15,12 @@ import type { BillingCatalog } from '../catalog.js'
 import type { PaymentGateway } from '../gateway/index.js'
 import type { CreditPackInput } from '../packs.js'
 import { accessGrantCollection } from './access-grants.js'
+import { chargedCollection } from './charges.js'
+import type { CollectionCharge } from './charges.js'
 import { balancesCollection, ledgerCollection } from './collection.js'
 import { customersCollection } from './customers.js'
 import type { ReconcileOptions } from './endpoint-support.js'
 import { billingEndpoints } from './endpoints.js'
-import { chargedCollection } from './charges.js'
-import type { CollectionCharge } from './charges.js'
 import { creditPackBoot } from './pack-seed.js'
 import { creditPacksCollection } from './packs.js'
 import { paidPeriodsCollection } from './paid-periods.js'
@@ -143,7 +143,7 @@ const billingLast = <H>(host: readonly H[] | undefined, billing: readonly H[]): 
  * host's whatever the override did with them, so what is stored is what billing checked.
  *
  * @throws { InvariantError } When the override changes the slug, drops a billing field (moving it
- * into a named group or tab counts), or removes a unique constraint billing relies on.
+ *   into a named group or tab counts), or removes a unique constraint billing relies on.
  */
 function overridden(
 	name: BillingCollection,
@@ -251,7 +251,10 @@ function withBillingTab(collection: CollectionConfig): CollectionConfig {
 	const components = admin.components ?? {}
 	const views = components.views ?? {}
 	const edit = views.edit ?? {}
-	invariant(!('root' in edit && edit.root !== undefined), 'The accounts collection replaces its document view; add the billing tab yourself.')
+	invariant(
+		!('root' in edit && edit.root !== undefined),
+		'The accounts collection replaces its document view; add the billing tab yourself.',
+	)
 	return {
 		...collection,
 		admin: {

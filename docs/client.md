@@ -11,11 +11,11 @@ import { createBillingClient } from 'payload-payments/client'
 const client = createBillingClient(catalog) // same-origin, under /api/billing
 ```
 
-| Argument  | Default                     | Description                                                                                              |
-| --------- | --------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `catalog` | (required)                  | Your catalog, which types plan, meter, limit and feature keys and validates responses against them.     |
-| `fetch`   | the global `fetch`          | The transport. Supply your own to add credentials, set a base URL, or route through a service binding. |
-| `options` | `{ base: '/api/billing' }`  | `base` is the billing routes' path or URL: Payload's API route plus the plugin's `basePath`.            |
+| Argument  | Default                    | Description                                                                                            |
+| --------- | -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `catalog` | (required)                 | Your catalog, which types plan, meter, limit and feature keys and validates responses against them.    |
+| `fetch`   | the global `fetch`         | The transport. Supply your own to add credentials, set a base URL, or route through a service binding. |
+| `options` | `{ base: '/api/billing' }` | `base` is the billing routes' path or URL: Payload's API route plus the plugin's `basePath`.           |
 
 Requests are sent with `cache: 'no-store'` and `credentials: 'same-origin'`. Every method resolves
 to a `Result`, never throws: `{ ok: true, value }`, or `{ ok: false, error: { code, message,
@@ -24,20 +24,20 @@ the response does not match your catalog.
 
 ### Signed-in calls (browser)
 
-| Method                                               | Route                                  |
-| ---------------------------------------------------- | -------------------------------------- |
-| `getCatalog()`                                       | `GET catalog`                          |
-| `getAccounts()`                                      | `GET accounts`                         |
-| `buyPack(accountId, pack, { currency?, provider? })` | `POST credit-packs/checkout` → `{ url }` |
-| `buyOffer(accountId, offer, key)`                    | `POST offers/purchase`                 |
-| `checkoutPlan(accountId, plan, annual, returnUrl?)`  | `POST subscriptions/checkout` → `{ url }` |
-| `openPortal(accountId, returnUrl?)`                  | `POST subscriptions/portal` → `{ url }` |
-| `previewChange(accountId, plan)`                     | `POST plan-change` (preview)           |
-| `changePlan({ accountId, operation: 'confirm', token })` or `changePlan({ accountId, operation: 'undo' })` | `POST plan-change` |
-| `reservation(id)`                                    | `GET reservations/:id` → status, expiry, `released` |
-| `ledger(accountId, { cursor?, limit? })`             | `GET accounts/:id/ledger`              |
-| `payments(accountId, { cursor?, limit? })`           | `GET accounts/:id/payments`            |
-| `subscription(accountId)`                            | `GET accounts/:id/subscription`        |
+| Method                                                                                                     | Route                                               |
+| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `getCatalog()`                                                                                             | `GET catalog`                                       |
+| `getAccounts()`                                                                                            | `GET accounts`                                      |
+| `buyPack(accountId, pack, { currency?, provider? })`                                                       | `POST credit-packs/checkout` → `{ url }`            |
+| `buyOffer(accountId, offer, key)`                                                                          | `POST offers/purchase`                              |
+| `checkoutPlan(accountId, plan, annual, returnUrl?)`                                                        | `POST subscriptions/checkout` → `{ url }`           |
+| `openPortal(accountId, returnUrl?)`                                                                        | `POST subscriptions/portal` → `{ url }`             |
+| `previewChange(accountId, plan)`                                                                           | `POST plan-change` (preview)                        |
+| `changePlan({ accountId, operation: 'confirm', token })` or `changePlan({ accountId, operation: 'undo' })` | `POST plan-change`                                  |
+| `reservation(id)`                                                                                          | `GET reservations/:id` → status, expiry, `released` |
+| `ledger(accountId, { cursor?, limit? })`                                                                   | `GET accounts/:id/ledger`                           |
+| `payments(accountId, { cursor?, limit? })`                                                                 | `GET accounts/:id/payments`                         |
+| `subscription(accountId)`                                                                                  | `GET accounts/:id/subscription`                     |
 
 `ledger` and `payments` answer a page with `nextCursor`; pass it back as `cursor` for the next one.
 
@@ -109,15 +109,15 @@ await billing.capture(reserved.value.reservation, { quantity: 1 })
 await billing.fail(reserved.value.reservation)
 ```
 
-| Method                               | Route                              |
-| ------------------------------------ | ---------------------------------- |
-| `charge(request)`                    | `POST debit`                       |
-| `reserve(request)`                   | `POST debit` with `reserve: true`  |
-| `capture(id, { quantity? })`         | `POST reservations/:id/capture`    |
-| `release(id)`                        | `POST reservations/:id/release`    |
-| `fail(id)`                           | `POST reservations/:id/fail`       |
-| `extend(id, ttlMinutes)`             | `POST reservations/:id/extend`     |
-| `reservation(id)`                    | `GET reservations/:id`             |
+| Method                       | Route                             |
+| ---------------------------- | --------------------------------- |
+| `charge(request)`            | `POST debit`                      |
+| `reserve(request)`           | `POST debit` with `reserve: true` |
+| `capture(id, { quantity? })` | `POST reservations/:id/capture`   |
+| `release(id)`                | `POST reservations/:id/release`   |
+| `fail(id)`                   | `POST reservations/:id/fail`      |
+| `extend(id, ttlMinutes)`     | `POST reservations/:id/extend`    |
+| `reservation(id)`            | `GET reservations/:id`            |
 
 Errors carry `kind`: `'payer'` for the codes in `PAYER_CODES`, the payer's own situation
 (`INSUFFICIENT_CREDITS`, `FEATURE_LOCKED`, `QUOTA_EXHAUSTED`, `KEY_CONFLICT`, `NOT_A_MEMBER` and
@@ -156,16 +156,16 @@ checks on the server, use the [gates](api.md#gates) in `payload-payments/plugin`
 
 Pure functions over the account snapshot, also exported from `payload-payments/client`:
 
-| Function                                  | Returns                                                                                     |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `sellingCurrencies(snapshot)`             | The catalog currencies some gateway sells packs in, primary first.                         |
-| `packPrice(snapshot, pack, currency)`     | `{ kind: 'fixed', amount }`, `{ kind: 'converted' }` (priced at checkout), or `undefined`. |
-| `formatMoney(amount, currency, locale?)`  | Minor units formatted by the currency's own digits: cents, or whole yen.                   |
-| `packContents(grants, locale?)`           | What a pack issues, such as `1,500 Credits + 250 Bonus credits (expire after 90 days)`.    |
-| `planPriceLabel(plan, { annual, currency, labels?, locale? })` | `Pro · $9.00/month`, `Pro · monthly only` without an annual price, or `Pro` without a price. |
-| `packLotsLabel(pack, { labels? })`        | ` (100 credits + 50 bonus, 30-day)`, or `''` for a single lot that never expires.         |
-| `priceLabel(amount, currency, { interval?, labels?, locale? })` | `$9.00/month`.                                                       |
-| `creditsPerPeriodLabel(credits, { interval?, labels? })` | `· 500 credits/month`.                                                   |
+| Function                                                        | Returns                                                                                      |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `sellingCurrencies(snapshot)`                                   | The catalog currencies some gateway sells packs in, primary first.                           |
+| `packPrice(snapshot, pack, currency)`                           | `{ kind: 'fixed', amount }`, `{ kind: 'converted' }` (priced at checkout), or `undefined`.   |
+| `formatMoney(amount, currency, locale?)`                        | Minor units formatted by the currency's own digits: cents, or whole yen.                     |
+| `packContents(grants, locale?)`                                 | What a pack issues, such as `1,500 Credits + 250 Bonus credits (expire after 90 days)`.      |
+| `planPriceLabel(plan, { annual, currency, labels?, locale? })`  | `Pro · $9.00/month`, `Pro · monthly only` without an annual price, or `Pro` without a price. |
+| `packLotsLabel(pack, { labels? })`                              | ` (100 credits + 50 bonus, 30-day)`, or `''` for a single lot that never expires.            |
+| `priceLabel(amount, currency, { interval?, labels?, locale? })` | `$9.00/month`.                                                                               |
+| `creditsPerPeriodLabel(credits, { interval?, labels? })`        | `· 500 credits/month`.                                                                       |
 
 The `labels` bag replaces the words (`month`, `year`, `monthlyOnly`, `day`, `credits`) for
 translation. Calls to action such as `Review …` and `Invitation only` stay your app's strings.
@@ -193,8 +193,13 @@ import { createBillingHooks } from 'payload-payments/react'
 
 const client = createBillingClient(catalog)
 
-export const { BillingProvider, useBillingAccount, useBillingAction, useBillingFeature, useBillingLimit } =
-	createBillingHooks(client.getAccounts, ['export'] as const)
+export const {
+	BillingProvider,
+	useBillingAccount,
+	useBillingAction,
+	useBillingFeature,
+	useBillingLimit,
+} = createBillingHooks(client.getAccounts, ['export'] as const)
 ```
 
 Mount one `BillingProvider` per signed-in session. It loads the snapshot, reloads it when the
@@ -202,19 +207,23 @@ window regains focus, and reloads it when the next date in it passes (a period e
 grant expiry, a daily limit reset). Given `initial`, a snapshot read on the server, it renders that
 first and skips the load on mount; focus and dates still reload it.
 
-| Hook                       | Returns                                                                                              |
-| -------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `useBillingAccount()`      | `{ snapshot, refresh, billing, payer, credits }`. `snapshot` is `undefined` while loading, then a `Result`. |
-| `useBillingAction(meter)`  | `{ meter, access }`: the meter's catalog entry and the payer's `actions[meter]` (`code`, `message`, `dailyRemaining`, `resetsAt`). |
-| `useBillingFeature(key)`   | Whether the payer has the feature. `false` until loaded.                                             |
-| `useBillingLimit(key)`     | The payer's limit, or `undefined` until loaded.                                                      |
+| Hook                      | Returns                                                                                                                            |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `useBillingAccount()`     | `{ snapshot, refresh, billing, payer, credits }`. `snapshot` is `undefined` while loading, then a `Result`.                        |
+| `useBillingAction(meter)` | `{ meter, access }`: the meter's catalog entry and the payer's `actions[meter]` (`code`, `message`, `dailyRemaining`, `resetsAt`). |
+| `useBillingFeature(key)`  | Whether the payer has the feature. `false` until loaded.                                                                           |
+| `useBillingLimit(key)`    | The payer's limit, or `undefined` until loaded.                                                                                    |
 
 ```tsx
 function ExportButton() {
 	const { access } = useBillingAction('export')
 	const { refresh } = useBillingAccount()
 	return (
-		<button disabled={access?.code !== 'AVAILABLE'} title={access?.message} onClick={() => runExport().then(refresh)}>
+		<button
+			disabled={access?.code !== 'AVAILABLE'}
+			title={access?.message}
+			onClick={() => runExport().then(refresh)}
+		>
 			Export
 		</button>
 	)

@@ -21,17 +21,23 @@ export type GateReason =
 	| 'NO_ACCOUNT'
 
 /** @description A gate's answer. */
-export type GateResult = { readonly allowed: true } | { readonly allowed: false; readonly reason: GateReason }
+export type GateResult =
+	| { readonly allowed: true }
+	| { readonly allowed: false; readonly reason: GateReason }
 
 /** @description The parts of the account snapshot a gate reads. */
 export interface GateSnapshot {
 	readonly payerId: string | null
-	readonly catalog: { readonly meters: readonly { readonly key: string; readonly credits: number }[] }
+	readonly catalog: {
+		readonly meters: readonly { readonly key: string; readonly credits: number }[]
+	}
 	readonly accounts: readonly {
 		readonly id: string
 		readonly plan: string
 		readonly features?: Readonly<Record<string, boolean>> | undefined
-		readonly accessGrants?: readonly { readonly plan: string; readonly expiresAt: string }[] | undefined
+		readonly accessGrants?:
+			| readonly { readonly plan: string; readonly expiresAt: string }[]
+			| undefined
 		readonly actions: Readonly<
 			Record<string, { readonly code: string; readonly dailyRemaining: number | null }>
 		>
@@ -52,9 +58,7 @@ const SERVER_REASONS: ReadonlySet<string> = new Set([
 /** @description Whether a server availability code is one a gate reports as it is. */
 const isServerReason = (code: string): code is GateReason => SERVER_REASONS.has(code)
 
-/**
- * @description Whether the account (the payer by default) may do what `check` asks, at `now`.
- */
+/** @description Whether the account (the payer by default) may do what `check` asks, at `now`. */
 export function gate(
 	snapshot: GateSnapshot,
 	check: GateCheck,
@@ -87,5 +91,7 @@ export function gate(
 		return refused('QUOTA_EXHAUSTED')
 	}
 	const beyondAllowance = Math.max(0, quantity - (account.remaining.meters[check.meter] ?? 0))
-	return beyondAllowance * meter.credits > account.spendableCredits ? refused('INSUFFICIENT_CREDITS') : allowed
+	return beyondAllowance * meter.credits > account.spendableCredits
+		? refused('INSUFFICIENT_CREDITS')
+		: allowed
 }

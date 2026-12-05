@@ -3,13 +3,14 @@
  * delivered to billing's notice route and a fake Stripe transport answering lookups: a refund is
  * keyed by the refund (its created and updated events apply once), a lost dispute charges back into
  * debt, an inquiry closed in the merchant's favour releases the credits it froze, a dispute is
- * decided from Stripe's current answer so a late `created` event cannot reopen a won one, a dispute or
- * refund on a charge billing did not sell and an early fraud warning are logged for an operator, a completed Checkout session confirms its payment through a lookup in the quoted currency
- * (also when Adaptive Pricing showed the shopper another one) and by its price before tax, an
- * expired one fails it, refunds of a taxed pack return its share of the tax and reverse its pre-tax
- * share (also when made in the Dashboard or converted by Adaptive Pricing), and an unsigned event
- * is refused. The Stripe emulator has no refunds or disputes, so events are built
- * here and signed with the webhook secret.
+ * decided from Stripe's current answer so a late `created` event cannot reopen a won one, a dispute
+ * or refund on a charge billing did not sell and an early fraud warning are logged for an operator,
+ * a completed Checkout session confirms its payment through a lookup in the quoted currency (also
+ * when Adaptive Pricing showed the shopper another one) and by its price before tax, an expired one
+ * fails it, refunds of a taxed pack return its share of the tax and reverse its pre-tax share (also
+ * when made in the Dashboard or converted by Adaptive Pricing), and an unsigned event is refused.
+ * The Stripe emulator has no refunds or disputes, so events are built here and signed with the
+ * webhook secret.
  */
 
 import { invariant } from '@tenets/invariant'
@@ -81,7 +82,10 @@ async function paidPack(name: string, intent: string) {
 }
 
 /** @description Stripe now holds the dispute in `status`; returns it as an event carries it. */
-function disputeHolds(dispute: Readonly<Record<string, unknown>> & { readonly id: string }, status: string) {
+function disputeHolds(
+	dispute: Readonly<Record<string, unknown>> & { readonly id: string },
+	status: string,
+) {
 	const current = { ...dispute, status }
 	serve({ [`GET /v1/disputes/${dispute.id}`]: () => current })
 	return current
@@ -177,7 +181,7 @@ describe('Stripe reversal webhooks', () => {
 		})
 	})
 
-	it('should release credits an inquiry froze when it closes in the merchant\'s favour', async () => {
+	it("should release credits an inquiry froze when it closes in the merchant's favour", async () => {
 		// Given: a Stripe-paid pack with 60 credits spent, and a card-network inquiry against it
 		const { account, reference } = await paidPack('inquiry', 'pi_inquiry')
 		await spend(account, 60)
@@ -197,7 +201,7 @@ describe('Stripe reversal webhooks', () => {
 		})
 	})
 
-	it('should keep credits released when a won dispute\'s created event arrives late', async () => {
+	it("should keep credits released when a won dispute's created event arrives late", async () => {
 		// Given: a Stripe-paid pack with 60 credits spent, and a dispute Stripe already decided as won
 		const { account, reference } = await paidPack('late', 'pi_late')
 		await spend(account, 60)
@@ -364,7 +368,14 @@ function taxedCharge(intent: string, tax: number) {
 			object: 'list',
 			data:
 				call.body.get('payment_intent') === intent
-					? [{ id: `cs_${intent}`, object: 'checkout.session', amount_subtotal: 1000, amount_total: 1000 + tax }]
+					? [
+							{
+								id: `cs_${intent}`,
+								object: 'checkout.session',
+								amount_subtotal: 1000,
+								amount_total: 1000 + tax,
+							},
+						]
 					: [],
 			has_more: false,
 		}),

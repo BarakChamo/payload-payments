@@ -71,7 +71,11 @@ export function serviceBillingClient(options: ServiceClientOptions) {
 	const root = `${options.baseUrl.replace(/\/$/u, '')}${(options.base ?? '/api/billing').replace(/\/$/u, '')}`
 	const fetcher = options.fetch ?? (async (input, init) => fetch(input, init))
 	const headers = { [options.header ?? 'x-api-key']: options.apiKey }
-	async function call<T>(path: string, schema: z.ZodType<T>, body?: unknown): Promise<Result<T, ServiceError>> {
+	async function call<T>(
+		path: string,
+		schema: z.ZodType<T>,
+		body?: unknown,
+	): Promise<Result<T, ServiceError>> {
 		const result = await callBilling(fetcher, {
 			url: `${root}/${path}`,
 			schema,
@@ -102,7 +106,10 @@ export function serviceBillingClient(options: ServiceClientOptions) {
 		fail: async (id: string): Promise<Result<ReservationResponse, ServiceError>> =>
 			call(route(id, 'fail'), reservationSchema, {}),
 		/** @description Moves a held reservation's expiry to `ttlMinutes` from now. */
-		extend: async (id: string, ttlMinutes: number): Promise<Result<ReservationResponse, ServiceError>> =>
+		extend: async (
+			id: string,
+			ttlMinutes: number,
+		): Promise<Result<ReservationResponse, ServiceError>> =>
 			call(route(id, 'extend'), reservationSchema, { ttlMinutes }),
 		/** @description A reservation now; one that lapsed has met its failure policy. */
 		reservation: async (id: string): Promise<Result<ReservationResponse, ServiceError>> =>

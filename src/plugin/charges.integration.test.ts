@@ -82,7 +82,9 @@ async function withReservation(name: string, job: string, quantity = 3) {
 
 /** @description The reservation's status and units kept, as the service reads it. */
 async function standing(reservation: string) {
-	const read = await harness.call(`/billing/reservations/${reservation}`, { headers: harness.service.headers })
+	const read = await harness.call(`/billing/reservations/${reservation}`, {
+		headers: harness.service.headers,
+	})
 	return [read.body['status'], read.body['capturedQuantity']]
 }
 
@@ -151,7 +153,10 @@ describe.skipIf(payload3OnMongo())('a reservation-mode collection', () => {
 			body: {},
 		})
 		// When: the service saves a render without one, then with the released one
-		const missing = await harness.call('/renders', { headers: harness.service.headers, body: { job: 'f1' } })
+		const missing = await harness.call('/renders', {
+			headers: harness.service.headers,
+			body: { job: 'f1' },
+		})
 		const ended = await harness.call('/renders', {
 			headers: harness.service.headers,
 			body: { job: 'f1', billingReservation: reservation },
@@ -168,8 +173,14 @@ describe.skipIf(payload3OnMongo())('a debit-mode collection', () => {
 		const buyer = await harness.person('gus')
 		await harness.recordPack(buyer.account)
 		// When: they save a four-page export, then save the same job again
-		const first = await harness.call('/exports', { headers: buyer.headers, body: { job: 'g1', pages: 4 } })
-		const again = await harness.call('/exports', { headers: buyer.headers, body: { job: 'g1', pages: 4 } })
+		const first = await harness.call('/exports', {
+			headers: buyer.headers,
+			body: { job: 'g1', pages: 4 },
+		})
+		const again = await harness.call('/exports', {
+			headers: buyer.headers,
+			body: { job: 'g1', pages: 4 },
+		})
 		// Then: both are stored and four coins are charged once
 		expect([first.status, again.status]).toStrictEqual([201, 201])
 		expect((await buyer.current()).purchased).toBe(116)
@@ -180,10 +191,18 @@ describe.skipIf(payload3OnMongo())('a debit-mode collection', () => {
 		const buyer = await harness.person('hal')
 		await harness.recordPack(buyer.account)
 		// When: they save a 500-page export
-		const saved = await harness.call('/exports', { headers: buyer.headers, body: { job: 'h1', pages: 500 } })
+		const saved = await harness.call('/exports', {
+			headers: buyer.headers,
+			body: { job: 'h1', pages: 500 },
+		})
 		// Then: it is refused as unaffordable and nothing is stored or held
-		const stored = await harness.payload.count({ collection: 'exports', where: { job: { equals: 'h1' } } })
-		expect([saved.status, stored.totalDocs, (await buyer.current()).purchased]).toStrictEqual([402, 0, 120])
+		const stored = await harness.payload.count({
+			collection: 'exports',
+			where: { job: { equals: 'h1' } },
+		})
+		expect([saved.status, stored.totalDocs, (await buyer.current()).purchased]).toStrictEqual([
+			402, 0, 120,
+		])
 	})
 
 	it('should charge the account the collection names when the service writes', async () => {
@@ -209,7 +228,10 @@ describe.skipIf(payload3OnMongo())('a debit-mode collection', () => {
 		const buyer = await harness.person('jon')
 		await harness.recordPack(buyer.account)
 		// When: they save it
-		const saved = await harness.call('/exports', { headers: buyer.headers, body: { job: 'boom', pages: 5 } })
+		const saved = await harness.call('/exports', {
+			headers: buyer.headers,
+			body: { job: 'boom', pages: 5 },
+		})
 		// Then: the write fails and the five coins come back
 		const snapshot = await harness.call('/billing/accounts', { headers: buyer.headers })
 		const account = z

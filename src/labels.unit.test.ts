@@ -16,21 +16,29 @@ describe('planPriceLabel', () => {
 
 	it('should say a plan is monthly only when it has no annual price', () => {
 		// Given / When: a plan without an annual price, labelled annually
-		const label = planPriceLabel({ label: 'Lite', price: { monthly: 500 } }, { annual: true, currency: 'usd' })
+		const label = planPriceLabel(
+			{ label: 'Lite', price: { monthly: 500 } },
+			{ annual: true, currency: 'usd' },
+		)
 		// Then: it says so
 		expect(label).toBe('Lite · monthly only')
 	})
 
 	it('should show only the label of a plan without a price', () => {
 		// Given / When / Then: a free plan shows its label alone
-		expect(planPriceLabel({ label: 'Free', price: null }, { annual: false, currency: 'usd' })).toBe('Free')
+		expect(planPriceLabel({ label: 'Free', price: null }, { annual: false, currency: 'usd' })).toBe(
+			'Free',
+		)
 	})
 
 	it('should take its words from the labels bag', () => {
 		// Given / When: the words in Spanish
 		const labels = { month: 'mes', year: 'año', monthlyOnly: 'solo mensual' }
 		const monthly = planPriceLabel(pro, { annual: false, currency: 'usd', labels })
-		const only = planPriceLabel({ label: 'Lite', price: { monthly: 500 } }, { annual: true, currency: 'usd', labels })
+		const only = planPriceLabel(
+			{ label: 'Lite', price: { monthly: 500 } },
+			{ annual: true, currency: 'usd', labels },
+		)
 		// Then: the words change and the shape stays
 		expect([monthly, only]).toStrictEqual(['Pro · $9.00/mes', 'Lite · solo mensual'])
 	})
@@ -51,12 +59,16 @@ describe('packLotsLabel', () => {
 
 	it('should show nothing for a pack of one lot that never expires', () => {
 		// Given / When / Then: a single non-expiring lot needs no breakdown
-		expect(packLotsLabel({ grants: [{ label: 'credits', credits: 100, expiresAfterDays: null }] })).toBe('')
+		expect(
+			packLotsLabel({ grants: [{ label: 'credits', credits: 100, expiresAfterDays: null }] }),
+		).toBe('')
 	})
 
 	it('should still show a single lot that expires', () => {
 		// Given / When / Then: the expiry is worth saying
-		expect(packLotsLabel({ grants: [{ label: 'bonus', credits: 20, expiresAfterDays: 7 }] })).toBe(' (20 bonus, 7-day)')
+		expect(packLotsLabel({ grants: [{ label: 'bonus', credits: 20, expiresAfterDays: 7 }] })).toBe(
+			' (20 bonus, 7-day)',
+		)
 	})
 })
 

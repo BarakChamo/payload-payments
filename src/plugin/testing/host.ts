@@ -9,12 +9,12 @@ import { buildConfig } from 'payload'
 import type { Config, CollectionConfig, PayloadRequest, SanitizedConfig } from 'payload'
 import { z } from 'zod'
 
+import { withoutAuthorship } from '../authorship.js'
 import { billingPlugin } from '../plugin.js'
 import type { BillingPluginOptions } from '../plugin.js'
 import { roleAccess } from '../ports.js'
 import type { BillingAccess } from '../ports.js'
 import { USER_HEADER, testAccounts } from './accounts.js'
-import { withoutAuthorship } from '../authorship.js'
 
 const ROLES = ['user', 'admin', 'service', 'finance'] as const
 

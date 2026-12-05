@@ -121,7 +121,11 @@ async function recentActivity(
 		.map((document) => ledgerRow.parse(document))
 		.filter(isActivity)
 		.slice(0, HISTORY)
-		.map((row) => ({ id: row.key, date: row.createdAt.toISOString(), ...activityOf(catalog, row, state) }))
+		.map((row) => ({
+			id: row.key,
+			date: row.createdAt.toISOString(),
+			...activityOf(catalog, row, state),
+		}))
 }
 
 /**

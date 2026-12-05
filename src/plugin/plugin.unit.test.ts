@@ -127,9 +127,10 @@ describe('billingPlugin', () => {
 	it('should accept an override that only lays billing fields out in tabs, rows and collapsibles', async () => {
 		// Given: an override that moves every ledger field into a collapsible inside an unnamed tab,
 		// with the account in a row of its own
-		const [first, ...rest] = (await billingPlugin(options)(hostConfig())).collections?.find(
-			(collection) => collection.slug === 'billing-ledger',
-		)?.fields ?? []
+		const [first, ...rest] =
+			(await billingPlugin(options)(hostConfig())).collections?.find(
+				(collection) => collection.slug === 'billing-ledger',
+			)?.fields ?? []
 		if (first === undefined) {
 			throw new Error('The ledger has fields.')
 		}
@@ -141,7 +142,9 @@ describe('billingPlugin', () => {
 						{ type: 'row', fields: [first] },
 						{
 							type: 'tabs',
-							tabs: [{ label: 'Entry', fields: [{ type: 'collapsible', label: 'All', fields: rest }] }],
+							tabs: [
+								{ label: 'Entry', fields: [{ type: 'collapsible', label: 'All', fields: rest }] },
+							],
 						},
 					],
 				}),
@@ -164,7 +167,10 @@ describe('billingPlugin', () => {
 					}
 					return {
 						...withoutField(defaults, 'key'),
-						fields: [...withoutField(defaults, 'key').fields, { name: 'meta', type: 'group', fields: [key] }],
+						fields: [
+							...withoutField(defaults, 'key').fields,
+							{ name: 'meta', type: 'group', fields: [key] },
+						],
 					}
 				},
 			},

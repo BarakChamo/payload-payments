@@ -35,7 +35,12 @@ export function ReleaseButton({ url }: ReleaseButtonProps) {
 		null,
 		createElement(
 			'button',
-			{ type: 'button', className: 'btn btn--style-secondary btn--size-small', disabled: state === 'busy', onClick: release },
+			{
+				type: 'button',
+				className: 'btn btn--style-secondary btn--size-small',
+				disabled: state === 'busy',
+				onClick: release,
+			},
 			state === 'busy' ? 'Releasing…' : 'Release',
 		),
 		state === 'failed' ? createElement('span', { role: 'alert' }, ' Release refused.') : null,

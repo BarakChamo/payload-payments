@@ -6,8 +6,8 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { createBillingClient, forwardingFetch, serviceBillingClient } from './client.js'
 import { defineBilling } from './catalog.js'
+import { createBillingClient, forwardingFetch, serviceBillingClient } from './client.js'
 
 interface Sent {
 	readonly url: string
@@ -73,7 +73,14 @@ describe('serviceBillingClient', () => {
 		expect(sent[0]).toMatchObject({
 			url: 'https://cms.example.com/api/billing/debit',
 			method: 'POST',
-			body: { userId: 7, key: 'render:1', meter: 'render', quantity: 4, ttlMinutes: 20, reserve: true },
+			body: {
+				userId: 7,
+				key: 'render:1',
+				meter: 'render',
+				quantity: 4,
+				ttlMinutes: 20,
+				reserve: true,
+			},
 		})
 		expect(sent[0]?.headers.get('x-api-key')).toBe('secret')
 	})
@@ -91,7 +98,11 @@ describe('serviceBillingClient', () => {
 		// Then: both answer the captured reservation, from its routes
 		expect([captured.ok, read.ok]).toStrictEqual([true, true])
 		expect(sent.map((call) => [call.method, call.url, call.body])).toStrictEqual([
-			['POST', 'https://cms.example.com/api/billing/reservations/hold%3A1/capture', { quantity: 1 }],
+			[
+				'POST',
+				'https://cms.example.com/api/billing/reservations/hold%3A1/capture',
+				{ quantity: 1 },
+			],
 			['GET', 'https://cms.example.com/api/billing/reservations/hold%3A1', undefined],
 		])
 	})
@@ -107,7 +118,9 @@ describe('serviceBillingClient', () => {
 		// When: the service charges twice
 		const results = [await client.charge(charge), await client.charge(charge)]
 		// Then: both are the payer's to fix, not billing being unavailable
-		expect(results.map((result) => (result.ok ? undefined : [result.error.kind, result.error.code]))).toStrictEqual([
+		expect(
+			results.map((result) => (result.ok ? undefined : [result.error.kind, result.error.code])),
+		).toStrictEqual([
 			['payer', 'NOT_A_MEMBER'],
 			['payer', 'NO_BILLING_ACCOUNT'],
 		])
@@ -116,7 +129,12 @@ describe('serviceBillingClient', () => {
 	it('should tell the payer’s situation from billing being unavailable', async () => {
 		// Given: a refusal for credits, an unknown meter, an outage and an unreachable server
 		const { fetcher } = fakeFetch([
-			{ status: 402, body: { error: { code: 'INSUFFICIENT_CREDITS', message: 'No.', required: 4, available: 1 } } },
+			{
+				status: 402,
+				body: {
+					error: { code: 'INSUFFICIENT_CREDITS', message: 'No.', required: 4, available: 1 },
+				},
+			},
 			{ status: 400, body: { error: { code: 'UNKNOWN_METER', message: 'No meter.' } } },
 			{ status: 503, body: { error: { code: 'BILLING_BUSY', message: 'Busy.' } } },
 		])
@@ -135,7 +153,9 @@ describe('serviceBillingClient', () => {
 			await unreachable.charge(charge),
 		]
 		// Then: only the credits refusal is the payer's; the rest are billing being unavailable
-		expect(results.map((result) => (result.ok ? undefined : [result.error.kind, result.error.code]))).toStrictEqual([
+		expect(
+			results.map((result) => (result.ok ? undefined : [result.error.kind, result.error.code])),
+		).toStrictEqual([
 			['payer', 'INSUFFICIENT_CREDITS'],
 			['unavailable', 'UNKNOWN_METER'],
 			['unavailable', 'BILLING_BUSY'],
@@ -186,7 +206,10 @@ describe('createBillingClient', () => {
 		// Given: a server answering a ledger page
 		const { fetcher, sent } = fakeFetch([{ status: 200, body: { entries: [], nextCursor: null } }])
 		// When: the client asks for 20 rows after position 40
-		const page = await createBillingClient(catalog, fetcher).ledger('7', { cursor: '40', limit: 20 })
+		const page = await createBillingClient(catalog, fetcher).ledger('7', {
+			cursor: '40',
+			limit: 20,
+		})
 		// Then: it asked with both and parsed the page
 		expect(page).toStrictEqual({ ok: true, value: { entries: [], nextCursor: null } })
 		expect(sent[0]?.url).toBe('/api/billing/accounts/7/ledger?cursor=40&limit=20')
@@ -196,7 +219,11 @@ describe('createBillingClient', () => {
 describe('forwardingFetch', () => {
 	it('should forward the incoming session and origin, and not follow redirects', async () => {
 		// Given: an incoming request with a session cookie, an origin and other headers
-		const incoming = new Headers({ cookie: 'session=1', origin: 'https://app.example.com', 'user-agent': 'x' })
+		const incoming = new Headers({
+			cookie: 'session=1',
+			origin: 'https://app.example.com',
+			'user-agent': 'x',
+		})
 		let seen: RequestInit | undefined
 		const base: typeof fetch = async (_input, init) => {
 			seen = init
@@ -208,12 +235,12 @@ describe('forwardingFetch', () => {
 		})
 		// Then: the cookie and origin go along, other incoming headers do not, and redirects stay manual
 		const headers = new Headers(seen?.headers)
-		expect([headers.get('cookie'), headers.get('origin'), headers.get('user-agent'), seen?.redirect]).toStrictEqual([
-			'session=1',
-			'https://app.example.com',
-			null,
-			'manual',
-		])
+		expect([
+			headers.get('cookie'),
+			headers.get('origin'),
+			headers.get('user-agent'),
+			seen?.redirect,
+		]).toStrictEqual(['session=1', 'https://app.example.com', null, 'manual'])
 		expect(headers.get('content-type')).toBe('application/json')
 	})
 })

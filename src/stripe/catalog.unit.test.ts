@@ -131,15 +131,17 @@ describe('planStripeChanges and tax behavior', () => {
 		// Given: the monthly price at the right amount but with tax included in it
 		const existing = {
 			...matching,
-			taxBehaviors: new Map([['sample_plan_pro_month', { price: 'price_month', behavior: 'inclusive' }]]),
+			taxBehaviors: new Map([
+				['sample_plan_pro_month', { price: 'price_month', behavior: 'inclusive' }],
+			]),
 		}
 		// When: the sync is planned
 		const plan = planStripeChanges(desired, existing)
 		// Then: a tax-exclusive price takes over its lookup key
-		expect([plan.taxExclusive, plan.prices.map((price) => [price.lookupKey, price.replaces])]).toStrictEqual([
-			[],
-			[['sample_plan_pro_month', true]],
-		])
+		expect([
+			plan.taxExclusive,
+			plan.prices.map((price) => [price.lookupKey, price.replaces]),
+		]).toStrictEqual([[], [['sample_plan_pro_month', true]]])
 	})
 })
 
@@ -176,7 +178,9 @@ describe('syncStripeCatalog', () => {
 		// Then: the annual and overage prices are created tax-exclusive, and the monthly price is
 		// marked tax-exclusive rather than replaced
 		const bodies = posted().map((body) => Object.fromEntries(body))
-		expect(plan.taxExclusive).toStrictEqual([{ lookupKey: 'sample_plan_pro_month', price: 'price_month' }])
+		expect(plan.taxExclusive).toStrictEqual([
+			{ lookupKey: 'sample_plan_pro_month', price: 'price_month' },
+		])
 		expect(bodies.filter((body) => body['lookup_key'] !== undefined)).toStrictEqual([
 			expect.objectContaining({ lookup_key: 'sample_plan_pro_year', tax_behavior: 'exclusive' }),
 			expect.objectContaining({ lookup_key: 'sample_overage_token', tax_behavior: 'exclusive' }),

@@ -8,10 +8,10 @@ import { invariant } from '@tenets/invariant'
 
 import type { BillingCatalog } from './catalog.js'
 import { roundCredits } from './credits.js'
-import { applyEntry } from './ledger.js'
-import type { FoldCatalog } from './ledger.js'
 import { OUTCOME } from './ledger-types.js'
 import type { BalanceState, Draw, Hold, LedgerEntry } from './ledger-types.js'
+import { applyEntry } from './ledger.js'
+import type { FoldCatalog } from './ledger.js'
 import { drawFrom, spendableLots } from './lots.js'
 
 /** @description The entry that releases a reservation: everything it took, returned. */
