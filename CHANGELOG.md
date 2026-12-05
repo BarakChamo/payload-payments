@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1 (unreleased)
+
+### Fixed
+
+- A 0.4.0 client reads a payment summary from an older server, which sends no `review`, as
+  `review: 'none'` instead of refusing the page as an incompatible response. A rolling upgrade or a
+  pinned app build keeps working.
+- `PlanOptionPlan.enrollment` accepts any string, so plans from a host that types it loosely (a
+  GraphQL `String`) fit `planOptions` and keep their own fields. Only `'invite'` changes a plan's
+  state, as before.
+
 ## 0.4.0 (2026-12-05)
 
 ### Upgrading

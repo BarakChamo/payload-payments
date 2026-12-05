@@ -53,6 +53,22 @@ describe('planOptions', () => {
 		])
 	})
 
+	it('should accept plans whose enrollment is typed as a plain string and keep their fields', () => {
+		// Given: plans as a GraphQL layer types them, enrollment a string, with an extra field
+		const loose: readonly { key: string; accounts: string[]; enrollment: string; title: string }[] =
+			[
+				{ key: 'pro', accounts: ['team'], enrollment: 'self_serve', title: 'Pro' },
+				{ key: 'partner', accounts: ['team'], enrollment: 'invite', title: 'Partner' },
+			]
+		// When: the options are listed
+		const options = planOptions({ ...account, eligiblePlans: ['pro', 'partner'] }, { plans: loose })
+		// Then: only 'invite' changes the state, and the host's own fields come through
+		expect(options.map((o) => [o.plan.title, o.state])).toStrictEqual([
+			['Pro', 'available'],
+			['Partner', 'invite'],
+		])
+	})
+
 	it('should mark an eligible plan available', () => {
 		// Given: a team on free
 		// When: the options are listed

@@ -6,11 +6,14 @@
  * Pure, safe in a browser or on a React Native background thread.
  */
 
-/** @description The catalog plan fields `planOptions` reads. */
+/**
+ * @description The catalog plan fields `planOptions` reads. `enrollment` is any string so a host
+ * that types it loosely (a GraphQL `String`) still fits; only `'invite'` changes the state.
+ */
 export interface PlanOptionPlan {
 	readonly key: string
 	readonly accounts: readonly string[]
-	readonly enrollment?: 'invite' | 'self_serve' | null | undefined
+	readonly enrollment?: string | null | undefined
 }
 
 /** @description The account fields `planOptions` reads. */
