@@ -36,7 +36,10 @@ export interface Balance {
 	readonly state: BalanceState
 	readonly plan: PlanState
 	readonly period: Period
-	/** @description Period credits left, and units left of each meter's allowance. */
+	/**
+	 * @description Period credits left, and units left of each meter's allowance. `meters` holds only
+	 * the meters the plan includes units of.
+	 */
 	readonly remaining: {
 		readonly credits: number
 		readonly meters: Readonly<Record<string, number>>

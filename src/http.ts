@@ -64,7 +64,16 @@ const accountType = z.enum(['personal', 'team'])
 
 const counts = z.record(z.string(), z.number())
 const priceSchema = z.object({ annual: z.number().optional(), monthly: z.number() })
-const remainingSchema = z.object({ credits: z.number(), meters: counts })
+const remainingSchema = z.object({
+	credits: z.number(),
+	/**
+	 * @description Units left of each meter's included allowance. Only meters the account's plan
+	 * includes units of appear: a meter missing here has no allowance (every use costs credits), so a
+	 * free plan that includes none sends `{}`. Read a meter as possibly absent, never as always
+	 * present.
+	 */
+	meters: counts,
+})
 
 const planSchema = z.object({
 	enrollment: z.enum(['invite', 'self_serve']).optional(),
