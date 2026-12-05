@@ -1,5 +1,86 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+### Upgrading
+
+- **Migration.** Generate and run one after upgrading:
+  - payments (`billing-payments` by default) gain a required `review` select (`none`, `flagged`,
+    `held`, `released`; default `none`). Existing payments read as `none`.
+  - the ledger (`billing-ledger`) gains a `review` kind on `kind`, and a nullable `review` select
+    (`held`, `released`). On Postgres that is a new enum value and a new enum type.
+  - balance snapshots need no change: they gain `reviewing`, and older snapshots read it as empty.
+- **Timeouts are on by default.** `createBillingClient` and `serviceBillingClient` give up after
+  15 s (before, they waited indefinitely). The Stripe client billing builds times out after 20 s and
+  retries once (before, the SDK's 80 s timeout and its default retries). A client you pass to
+  `stripeBilling` keeps its own settings.
+- **Custom gateways:** `NoticeHint` has a new `fraudWarning` variant; an exhaustive `switch` over
+  `hint.kind` must handle it.
+- **Stripe:** `radar.early_fraud_warning.created` is now read by the payment gateway. Subscribe to
+  it if you set `fraudWarnings` to `flag` or `hold`.
+- Payment summaries (`GET <base>/accounts/:id/payments`, `PaymentSummary`) include `review`.
+
+### Added
+
+- **Plan choices** in `payload-payments/client`. These pure helpers take only the fields they
+  read, and their optional fields accept `null`, so a snapshot parsed through GraphQL works as well
+  as the REST one:
+  - `planOptions(account, catalog)` lists the catalog's plans for the account's type, in catalog
+    order, each with a `state` and `choosable` (`state` is `available` and the viewer can manage
+    the account). The states are `current`, `scheduled`, `available`, `invite` and `blocked`.
+    `blocked` follows the server's `eligiblePlans`; on older servers that send none, every other
+    plan is `available`. Types: `PlanOption`, `PlanOptionPlan`, `PlanOptionsAccount`,
+    `PlanOptionState`.
+  - `canUndoChange(account)` (type `UndoAccount`): a manager, with a scheduled change or a
+    cancellation to undo.
+  - `pendingChange(account)` (types `PendingAccount`, `PendingChange`):
+    `{ kind: 'switch', plan, at }`, `{ kind: 'cancel', at }` or `null`. A scheduled switch wins
+    over a cancellation.
+- **Timeouts:** `timeoutMs` on `createBillingClient` (third argument) and `serviceBillingClient`,
+  default `15000`. A call that outlasts it fails as `UNAVAILABLE` with "Billing did not answer in
+  time." (`kind: 'unavailable'` on the service client); other network failures keep "The billing
+  service is unreachable."
+- **Stripe client:** `stripeClient({ secretKey, timeoutMs?, maxNetworkRetries? })` in
+  `payload-payments/stripe` builds the client billing uses (defaults: `timeoutMs` `20000`,
+  `maxNetworkRetries` `1`), for scripts such as `syncStripeCatalog(stripeClient({ secretKey }),
+  catalog)`. `StripeSettings` gains `timeoutMs`, `maxNetworkRetries` and `portalConfiguration`.
+- **Customer portal:** `syncStripeCatalog(stripe, catalog, { portal? })` creates or updates billing's
+  portal configuration, found by `metadata.billing_catalog`. It turns plan switching off, payment
+  method updates and invoice history on, and allows cancellation at period end.
+  - `portal: { cancellation: 'at_period_end' | 'off' }`, default `'at_period_end'`; `portal: false`
+    skips the step. Nothing is deleted.
+  - `StripeSyncPlan.portalConfiguration` is the configuration's id, or `null` when skipped. Type
+    `StripePortalOptions`.
+  - `openPortal` passes that configuration: `StripeSettings.portalConfiguration` if set, otherwise
+    the one found by metadata, looked up once. With none, it warns once and Stripe's default
+    applies; a failed lookup never blocks the portal.
+- **Webhook setup:**
+  - `STRIPE_WEBHOOK_EVENTS` (`required`, `optional`) lists the events billing handles; the optional
+    one is `radar.early_fraud_warning.created`.
+  - `stripeWebhookUrl(origin, basePath = '/api/billing')` builds the webhook URL.
+  - `checkStripeWebhook(stripe, url, { fix?, optional? })` (type `StripeWebhookCheck`) reports
+    `found`, `endpoint`, `enabled`, `missing` and `missingOptional`. With `fix` it adds the missing
+    events to the endpoint and reports them in `added`, never removing any. It never creates or
+    deletes endpoints.
+- **Early fraud warnings:** the plugin option `fraudWarnings: 'log' | 'flag' | 'hold'`, default
+  `'log'` (type `FraudWarnings`). `flag` marks the payment the warning names for staff review;
+  `hold` also freezes its unspent pack credits, as an open dispute does, until staff release or
+  refund it. A warning about a charge billing did not sell is only logged. Replays are idempotent,
+  and a payment staff released is not reviewed again.
+  - The payment `review` field, shown in payment summaries and on the account Billing tab, which
+    also has a Release button.
+  - `POST <base>/payments/:reference/release-review` (`access.payments`) answers the payment
+    summary. It fails with `NOT_UNDER_REVIEW` (409) when the payment is not under review.
+  - `createAccountAccess(...).payments.review` and `.releaseReview`.
+  - A `review` ledger kind, and `BalanceState.reviewing`.
+  - The gateway notice hint `{ kind: 'fraudWarning', providerRef, warningRef }`, which Stripe maps
+    from `radar.early_fraud_warning.created`. The test gateway can raise it.
+
+### Docs
+
+- `remaining.meters` holds only the meters the plan includes units of; a free plan with none sends
+  `{}`.
+
 ## 0.3.3 (2026-12-05)
 
 ### Fixed
