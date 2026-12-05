@@ -92,11 +92,9 @@ function priceResolver(stripe: Stripe) {
  * idempotency keys, so a retry is safe. Use it for scripts too:
  * `syncStripeCatalog(stripeClient({ secretKey }), catalog)`.
  */
-export function stripeClient(settings: {
-	readonly secretKey: string
-	readonly timeoutMs?: number | undefined
-	readonly maxNetworkRetries?: number | undefined
-}): Stripe {
+export function stripeClient(
+	settings: Pick<StripeSettings, 'secretKey' | 'timeoutMs' | 'maxNetworkRetries'>,
+): Stripe {
 	const { secretKey, timeoutMs = 20_000, maxNetworkRetries = 1 } = settings
 	return new Stripe(secretKey, {
 		httpClient: Stripe.createFetchHttpClient(async (input, init) => globalThis.fetch(input, init)),

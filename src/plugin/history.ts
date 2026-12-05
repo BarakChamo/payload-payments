@@ -17,6 +17,7 @@ import type {
 import type { BalanceState, BillingCatalog } from '../index.js'
 import { activityOf, isActivity } from './balance.js'
 import { stateOf } from './entries.js'
+import { paymentReviewSchema } from './payment-records.js'
 import { slugsOf } from './ports.js'
 import { ledgerRow } from './rows.js'
 import type { LedgerRow } from './rows.js'
@@ -33,10 +34,7 @@ const paymentRow = z.object({
 	amount: z.number(),
 	refunded: z.number().nullish(),
 	dispute: z.enum(['none', 'open', 'won', 'lost']),
-	review: z
-		.enum(['none', 'flagged', 'held', 'released'])
-		.nullish()
-		.transform((value) => value ?? 'none'),
+	review: paymentReviewSchema,
 	credits: z.number(),
 	createdAt: z.coerce.date(),
 	confirmedAt: z.coerce.date().nullish(),

@@ -103,6 +103,15 @@ const optionalText = z
 	.nullish()
 	.transform((value) => value ?? undefined)
 
+/**
+ * @description A payment's staff review state as stored; rows written before reviews existed have
+ * none.
+ */
+export const paymentReviewSchema = z
+	.enum(['none', 'flagged', 'held', 'released'])
+	.nullish()
+	.transform((value) => value ?? 'none')
+
 const paymentDocument = z.object({
 	id: z.union([z.string(), z.number()]),
 	reference: z.string(),
@@ -116,11 +125,7 @@ const paymentDocument = z.object({
 		.nullish()
 		.transform((value) => value ?? 0),
 	dispute: z.enum(['none', 'open', 'won', 'lost']),
-	// Rows written before reviews existed have none.
-	review: z
-		.enum(['none', 'flagged', 'held', 'released'])
-		.nullish()
-		.transform((value) => value ?? 'none'),
+	review: paymentReviewSchema,
 	pack: z.string(),
 	label: z.string(),
 	currency: z.string(),
