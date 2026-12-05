@@ -12,6 +12,8 @@ import { Stripe } from 'stripe'
 
 import { keysOf } from '../catalog.js'
 import type { BillingCatalog } from '../catalog.js'
+import { syncPortalConfiguration } from './portal.js'
+import type { StripePortalOptions } from './portal.js'
 
 type Interval = 'month' | 'year'
 
@@ -126,6 +128,11 @@ export interface StripeSyncPlan {
 	readonly prices: readonly (DesiredPrice & { readonly replaces: boolean })[]
 	/** @description Prices at the right amount with no tax behavior, marked tax-exclusive in place. */
 	readonly taxExclusive: readonly { readonly lookupKey: string; readonly price: string }[]
+	/**
+	 * @description The id of the portal configuration the sync created or updated; `null` when the
+	 * portal step was skipped. Always `null` from `planStripeChanges`, which makes no writes.
+	 */
+	readonly portalConfiguration: string | null
 }
 
 /** @description Compares desired and existing state; an in-sync catalog plans no writes. */
@@ -164,6 +171,7 @@ export function planStripeChanges(
 				? []
 				: [{ lookupKey: price.lookupKey, price: existingTax.price }]
 		}),
+		portalConfiguration: null,
 	}
 }
 
@@ -221,11 +229,15 @@ async function readExisting(
 /**
  * @description Creates what the catalog needs in Stripe and reports what it wrote. Running it twice
  * writes nothing the second time. Stripe errors propagate: this runs as an operator command, where
- * the SDK's message is the useful answer.
+ * the SDK's message is the useful answer. It also keeps billing's customer portal configuration
+ * (found by its `billing_catalog` metadata, created when missing): `options.portal` is
+ * `{ cancellation: 'at_period_end' | 'off' }` (default `'at_period_end'`), or `false` to leave the
+ * portal alone.
  */
 export async function syncStripeCatalog(
 	stripe: Stripe,
 	catalog: BillingCatalog,
+	options: { readonly portal?: StripePortalOptions | undefined } = {},
 ): Promise<StripeSyncPlan> {
 	const desired = desiredStripeCatalog(catalog)
 	const existing = await readExisting(stripe, desired)
@@ -277,5 +289,10 @@ export async function syncStripeCatalog(
 			})
 		}),
 	)
-	return plan
+	const { portal = {} } = options
+	const portalConfiguration =
+		portal === false
+			? null
+			: await syncPortalConfiguration(stripe, catalog, portal.cancellation ?? 'at_period_end')
+	return { ...plan, portalConfiguration }
 }
