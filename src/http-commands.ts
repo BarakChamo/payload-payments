@@ -38,22 +38,43 @@ export const DEBIT_ERROR_CODES = [
 	'NO_BILLING_ACCOUNT',
 	'KEY_CONFLICT',
 	'BILLING_BUSY',
+	'INVALID_RESERVATION',
 ] as const
 export type DebitErrorCode = (typeof DEBIT_ERROR_CODES)[number]
 
 /**
+ * @description What a reservation keeps if it fails or lapses: nothing (`release`), everything
+ * (`capture`), or that many units of a metered reservation.
+ */
+export const failurePolicySchema = z.union([
+	z.enum(['release', 'capture']),
+	z.object({ capture: z.number().positive() }),
+])
+export type FailurePolicy = z.infer<typeof failurePolicySchema>
+
+/** @description A reservation's terms: how long it lasts and what it keeps on failure. */
+export interface ReservationTerms {
+	/** @description Minutes until it lapses; its meter's `reservation.ttlMinutes`, or 10. */
+	readonly ttlMinutes?: number | undefined
+	/** @description What it keeps if it fails or lapses; its meter's, or `release`. */
+	readonly onFailure?: FailurePolicy | undefined
+}
+
+/**
  * @description `POST <base>/debit`: what the service account charges, to whom, under which key. A
- * metered debit names the meter and quantity (and may reserve until captured); a product-priced
- * one names the credits and a label.
+ * metered debit names the meter and quantity; a product-priced one names the credits and a label.
+ * Either may reserve until it is captured, under its own terms.
  */
 export type DebitRequest = {
 	readonly userId: string | number
 	readonly accountId?: string | number | undefined
 	readonly key: string
-} & (
-	| { readonly meter: string; readonly quantity: number; readonly reserve?: boolean }
-	| { readonly credits: number; readonly label: string }
-)
+	readonly reserve?: boolean
+} & ReservationTerms &
+	(
+		| { readonly meter: string; readonly quantity: number }
+		| { readonly credits: number; readonly label: string }
+	)
 
 /** @description `POST <base>/release`: whether the reservation was released. */
 export const releaseResponseSchema = z.object({ released: z.boolean() })
@@ -69,8 +90,44 @@ export const billingErrorResponseSchema = z.object({
 })
 export type BillingErrorResponse = z.infer<typeof billingErrorResponseSchema>
 
-/** @description `GET <base>/reservations/:id`: whether a reservation has been released. */
+/** @description Where a reservation stands. */
+export const RESERVATION_STATUSES = ['held', 'captured', 'released', 'expired'] as const
+
+/**
+ * @description `GET <base>/reservations/:id` and each `POST <base>/reservations/:id/*`: the
+ * reservation now. `released` is true once it ended keeping nothing, as before `status` existed.
+ */
+export const reservationSchema = z.object({
+	id: z.string(),
+	account: z.string(),
+	operation: z.string(),
+	meter: z.string().optional(),
+	quantity: z.number(),
+	credits: z.number(),
+	status: z.enum(RESERVATION_STATUSES),
+	capturedQuantity: z.number(),
+	expiresAt: z.iso.datetime(),
+	onFailure: failurePolicySchema,
+	released: z.boolean(),
+})
+export type ReservationResponse = z.infer<typeof reservationSchema>
+
+/** @description The `released` flag alone, for callers written before `reservationSchema`. */
 export const reservationStatusSchema = z.object({ released: z.boolean() })
+
+/** @description `POST <base>/reservations/:id/capture`: all of it, or `quantity` units. */
+export const captureRequestSchema = z.object({ quantity: z.number().positive().optional() })
+
+/** @description `POST <base>/reservations/:id/extend`: the new lifetime from now. */
+export const extendRequestSchema = z.object({ ttlMinutes: z.int().positive() })
+
+/** @description Why ending or extending a reservation was refused. */
+export const RESERVATION_ERROR_CODES = [
+	'UNKNOWN_RESERVATION',
+	'RESERVATION_ENDED',
+	'INVALID_RESERVATION',
+	'BILLING_BUSY',
+] as const
 
 /** @description `POST <base>/credit-packs/checkout`: where to send the browser. */
 export const checkoutResponseSchema = z.object({ url: z.url() })

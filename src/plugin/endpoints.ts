@@ -1,7 +1,7 @@
 /**
  * @description Billing's HTTP surface under the host's Payload API (`<api>/billing/*` by default):
- * the caller's accounts and balances, debits from the service account (metered or
- * priced by the product) and reservations, plus the subscription endpoints
+ * the caller's accounts and balances and debits from the service account (metered or priced by the
+ * product), plus the reservation endpoints (`reservation-endpoints.ts`), the subscription endpoints
  * (`subscription-endpoints.ts`) and the commerce endpoints (`commerce-endpoints.ts`). Each handler
  * authenticates, parses, calls one operation and maps its result.
  */
@@ -9,15 +9,18 @@
 import type { Endpoint, Payload } from 'payload'
 import { z } from 'zod'
 
+import { failurePolicySchema } from '../http-commands.js'
+
 import { accountReads } from './account-reads.js'
-import { membershipIn, resolvePayer } from './accounts.js'
+import { resolvePayer } from './accounts.js'
 import type { Account } from './accounts.js'
 import { commerceEndpoints } from './commerce-endpoints.js'
-import { RESERVED_KEYS, bodyOf, fail, privilegedRefusal, signedIn } from './endpoint-support.js'
+import { RESERVED_KEYS, bodyOf, fail, privilegedRefusal } from './endpoint-support.js'
 import type { BillingEndpointInput } from './endpoint-support.js'
 import { debit } from './ledger.js'
 import { accountsOf } from './ports.js'
-import { endReservation, ledgerEntry, reservationOf } from './reservations.js'
+import { historyEndpoints } from './history-endpoints.js'
+import { reservationEndpoints } from './reservation-endpoints.js'
 import { subscriptionEndpoints } from './subscription-endpoints.js'
 import { subscriptionOf } from './subscription-records.js'
 import type { SubscriptionRecord } from './subscription-records.js'
@@ -32,10 +35,12 @@ const debitBase = z.object({
 		.max(200)
 		.refine((key) => !RESERVED_KEYS.test(key)),
 	userId: z.union([z.string(), z.number()]).transform(String),
+	reserve: z.boolean().default(false),
+	ttlMinutes: z.int().positive().optional(),
+	onFailure: failurePolicySchema.optional(),
 })
 const debitSchema = z.union([
 	debitBase.extend({
-		reserve: z.boolean().default(false),
 		meter: z.string().min(1),
 		quantity: z.number().positive(),
 	}),
@@ -121,14 +126,13 @@ function routes(input: BillingEndpointInput): Endpoint[] {
 				const billed = await overageSubscription(input, payload, payer.value)
 				const charge =
 					'meter' in body.data
-						? {
-								meter: body.data.meter,
-								quantity: body.data.quantity,
-								reserve: body.data.reserve,
-							}
+						? { meter: body.data.meter, quantity: body.data.quantity }
 						: { credits: body.data.credits, label: body.data.label }
 				const result = await debit(payload, catalog, {
 					...charge,
+					reserve: body.data.reserve,
+					ttlMinutes: body.data.ttlMinutes,
+					onFailure: body.data.onFailure,
 					account: payer.value,
 					key: body.data.key,
 					overageBilling: billed !== undefined,
@@ -165,60 +169,8 @@ function routes(input: BillingEndpointInput): Endpoint[] {
 			method: 'post',
 			path: '/debit',
 		},
-		{
-			method: 'get',
-			path: '/reservations/:id',
-			handler: async (request) => {
-				const user = signedIn(request)
-				if (!user) {
-					return fail(401, 'UNAUTHENTICATED', 'Sign in to view a reservation.')
-				}
-				const row = await ledgerEntry(request.payload, String(request.routeParams?.['id']))
-				if (
-					!row ||
-					typeof row.operation !== 'string' ||
-					!(await membershipIn(request.payload, user.id, row.account))
-				) {
-					return fail(404, 'NOT_FOUND', 'Reservation missing.')
-				}
-				// Reading it fails a lapsed reservation under its policy.
-				const current = await reservationOf(request.payload, input.catalog, row.key)
-				const released = current !== undefined && current.status !== 'held' && current.capturedQuantity === 0
-				return Response.json({ released })
-			},
-		},
-		{
-			method: 'post',
-			path: '/release',
-			handler: async (request) => {
-				const refused = await privilegedRefusal(
-					input,
-					request,
-					input.access.usage,
-					'Service key required.',
-				)
-				if (refused !== undefined) {
-					return refused
-				}
-				const body = z
-					.object({ reservation: z.string().startsWith('hold:') })
-					.safeParse(await bodyOf(request))
-				if (!body.success) {
-					return fail(400, 'INVALID_REQUEST', 'Reservation required.')
-				}
-				const released = await endReservation(request.payload, input.catalog, {
-					reservation: body.data.reservation,
-					ending: { kind: 'release' },
-				})
-				if (!released.ok && released.error.code === 'UNKNOWN_RESERVATION') {
-					return fail(404, 'UNKNOWN_RESERVATION', 'Reservation missing.')
-				}
-				if (!released.ok && released.error.code === 'BILLING_BUSY') {
-					return fail(503, 'BILLING_BUSY', released.error.message)
-				}
-				return Response.json({ released: released.ok })
-			},
-		},
+		...reservationEndpoints(input),
+		...historyEndpoints(input),
 		...commerceEndpoints(input),
 	]
 }

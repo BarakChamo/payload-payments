@@ -39,9 +39,16 @@ Common refusals on manager routes:
 | ------------ | ---------------------------------------- | -------------------------- | --------------------------------------------------- |
 | `GET`        | `<base>/catalog`                         | Public                     | The public catalog and packs on sale                |
 | `GET`        | `<base>/accounts`                        | Session                    | The caller's accounts, balances and access          |
+| `GET`        | `<base>/accounts/:id/ledger`             | Member, `read`             | The account's ledger, newest first                  |
+| `GET`        | `<base>/accounts/:id/payments`           | Member, `read`             | The account's payments, newest first                |
+| `GET`        | `<base>/accounts/:id/subscription`       | Member, `read`             | The account's subscription                          |
 | `POST`       | `<base>/debit`                           | `usage`                    | Charge an account for work                          |
-| `POST`       | `<base>/release`                         | `usage`                    | Release a reservation                               |
-| `GET`        | `<base>/reservations/:id`                | Session (member)           | Whether a reservation was released                  |
+| `GET`        | `<base>/reservations/:id`                | Session (member), `usage`  | A reservation now                                   |
+| `POST`       | `<base>/reservations/:id/capture`        | `usage`                    | Keep all or part of a reservation                   |
+| `POST`       | `<base>/reservations/:id/release`        | `usage`                    | Refund a reservation                                |
+| `POST`       | `<base>/reservations/:id/fail`           | `usage`                    | End a reservation under its failure policy          |
+| `POST`       | `<base>/reservations/:id/extend`         | `usage`                    | Move a reservation's expiry                         |
+| `POST`       | `<base>/release`                         | `usage`                    | Refund a reservation (the original route)           |
 | `POST`       | `<base>/credit-packs/checkout`           | Manager                    | Start a credit-pack checkout                        |
 | `POST`       | `<base>/offers/purchase`                 | Manager                    | Buy an offer with credits                           |
 | `POST`       | `<base>/payments`                        | `payments`                 | Record a payment taken outside the app              |
@@ -96,6 +103,50 @@ Each `BillingAccount` has:
 Parse it with `billingSchemas(catalog).accounts`, which types plan, meter, limit and feature keys
 by your catalog.
 
+## History
+
+Any member of an account reads its history; a caller `access.read` allows (staff) reads any
+account's. Anyone else gets `403 FORBIDDEN`, and a caller who is not signed in `401
+UNAUTHENTICATED`.
+
+### `GET <base>/accounts/:id/ledger?cursor&limit`
+
+The account's ledger rows, newest first, `limit` at a time (50 by default, at most 200). Pass
+`nextCursor` back as `cursor` for the next page; it is `null` on the last. Parse it with
+`historyPageSchema`:
+
+```ts
+{
+	entries: [{
+		id, sequence, kind, createdAt,
+		operation?, meter?, quantity,
+		included, periodCredits, purchasedCredits, overage, // what usage and spends drew
+		credits, // what purchases and adjustments added (negative to remove)
+		debt, reason?, label?, offer?, payment?, note?,
+		counted, // false for backfilled rows that never counted toward the balance
+	}],
+	nextCursor: string | null,
+}
+```
+
+Members see only the rows that count toward the balance. Rows a backfill placed at a non-positive
+`sequence` never counted: staff also see them, after the rest, with `counted: false`.
+
+A reservation, its outcome and any extension are rows here like any other: the hold carries the
+debit's key as `operation`, and its outcome is keyed `outcome:<reservation>`.
+
+### `GET <base>/accounts/:id/payments?cursor&limit`
+
+The account's payments, newest first, paged the same way: `{ payments, nextCursor }`, each
+`{ reference, provider, status, pack, label, currency, amount, refunded, dispute, credits,
+createdAt, confirmedAt }` with amounts in minor units. Parse it with `paymentsPageSchema`.
+
+### `GET <base>/accounts/:id/subscription`
+
+`{ subscription }`: the account's live subscription, else its latest, else `null`. Each has
+`provider, plan, status, annual, periodStart, periodEnd, trialEnd, cancelAt, scheduledChange`.
+Parse it with `subscriptionResponseSchema`.
+
 ## Usage
 
 ### `POST <base>/debit`
@@ -103,11 +154,17 @@ by your catalog.
 The service account charges for work. Requires `access.usage`.
 
 ```ts
-// Metered: the meter's price, optionally reserved until captured or released.
-{ userId, accountId?, key, meter, quantity, reserve?: boolean }
+// Metered: the meter's price.
+{ userId, accountId?, key, meter, quantity, reserve?, ttlMinutes?, onFailure? }
 // Priced by your code.
-{ userId, accountId?, key, credits, label }
+{ userId, accountId?, key, credits, label, reserve?, ttlMinutes?, onFailure? }
 ```
+
+With `reserve: true` the debit is held until it is captured, released or failed, or it lapses.
+`ttlMinutes` is how long it lasts: the meter's `reservation.ttlMinutes`, or 10, by default, and at
+most the meter's `reservation.maxTtlMinutes`, or 1440 (a day). `onFailure` is what it keeps if it
+fails or lapses: `'release'` (nothing, the default), `'capture'` (everything) or `{ capture: n }`
+(n units, metered only). **A reservation that lapses has failed:** its policy applies.
 
 `userId` is who did the work. `accountId` is the account that pays; without it, the user's
 personal account. `key` (up to 200 characters) makes the debit happen once: a repeat answers the
@@ -127,6 +184,7 @@ first result with `replayed: true`.
 | ------ | ---------------------- | ---------------------------------------------------------- |
 | 400    | `INVALID_REQUEST`      | Invalid body, or a reserved key prefix.                    |
 | 400    | `UNKNOWN_METER`        | The meter is not in the catalog.                           |
+| 400    | `INVALID_RESERVATION`  | `ttlMinutes` is too long, or a partial policy is priced.   |
 | 402    | `INSUFFICIENT_CREDITS` | The account cannot cover it; `required` and `available`.   |
 | 403    | `FEATURE_LOCKED`       | The plan lacks the feature the meter requires.             |
 | 403    | `NOT_A_MEMBER`         | The user does not belong to `accountId`.                   |
@@ -137,17 +195,53 @@ first result with `replayed: true`.
 
 `DEBIT_ERROR_CODES` lists these codes.
 
-### `POST <base>/release`
+### Reservations
 
-`{ reservation: 'hold:…' }`. Requires `access.usage`. Returns a reservation's credits to the lots
-it drew from, unless it was captured. Answers `{ released: boolean }`, or `404
-UNKNOWN_RESERVATION`.
+Every reservation route answers the reservation as `reservationSchema` parses it:
 
-### `GET <base>/reservations/:id`
+```ts
+{
+	id: 'hold:…',
+	account, operation, // the debit's key
+	meter?, quantity, credits,
+	status: 'held' | 'captured' | 'released' | 'expired',
+	capturedQuantity, // units its ending kept
+	expiresAt, // ISO 8601
+	onFailure: 'release' | 'capture' | { capture: n },
+	released: boolean, // ended keeping nothing
+}
+```
 
-For a member of the reservation's account: `{ released: boolean }`. A reservation older than ten
-minutes and never captured is released by this read. `404 NOT_FOUND` when it does not exist or the
-caller is not a member.
+A reservation that lapsed is failed under its policy when it is next read, and reads `expired`.
+
+#### `GET <base>/reservations/:id`
+
+For a member of the reservation's account, or a caller `access.usage` allows. `404 NOT_FOUND` when
+it does not exist or the caller cannot see it.
+
+#### `POST <base>/reservations/:id/capture | release | fail`
+
+Requires `access.usage`. `capture` keeps everything, or `{ quantity }` units of a metered
+reservation, and returns the rest. `release` refunds it whatever its policy. `fail` keeps what its
+policy says. Repeating the ending that ended it answers it again; a different ending is refused.
+
+#### `POST <base>/reservations/:id/extend`
+
+Requires `access.usage`. `{ ttlMinutes }` from now, within the same limit as a new reservation.
+
+| Status | Code                  | Why                                                             |
+| ------ | --------------------- | --------------------------------------------------------------- |
+| 400    | `INVALID_RESERVATION` | A quantity outside the reservation, or a lifetime too long.     |
+| 404    | `UNKNOWN_RESERVATION` | No such reservation.                                            |
+| 409    | `RESERVATION_ENDED`   | It ended another way, or lapsed.                                |
+| 503    | `BILLING_BUSY`        | The account stayed contended; retry.                            |
+
+`RESERVATION_ERROR_CODES` lists these codes.
+
+#### `POST <base>/release`
+
+The original release route, kept as it was: `{ reservation: 'hold:…' }` answers `{ released:
+boolean }`, or `404 UNKNOWN_RESERVATION`.
 
 ## Commerce
 
