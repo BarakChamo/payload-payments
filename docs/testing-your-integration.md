@@ -134,6 +134,22 @@ const headers = {
 
 A `subscribed` notice may also carry `annual`, `trialDays` and `at` (when it started).
 
+## Moving the clock
+
+Billing reads the time with `new Date()`: reservation expiry, offer and grant expiry, credit lot
+expiry and billing periods. A spy on `Date.now` alone does not move them. Fake `Date` instead:
+
+```ts
+vi.useFakeTimers({ toFake: ['Date'] })
+vi.setSystemTime(new Date('2026-12-05T12:00:00Z'))
+// ...reserve, then jump past the reservation's lifetime
+vi.setSystemTime(new Date('2026-12-05T12:30:00Z'))
+// reading it now fails the lapsed reservation under its onFailure policy
+vi.useRealTimers()
+```
+
+Faking only `Date` leaves real timers running, so database drivers and Payload keep working.
+
 ## Testing your own gateway
 
 Run `describeGatewayContract` against your gateway and a recorded or in-memory provider API; see
