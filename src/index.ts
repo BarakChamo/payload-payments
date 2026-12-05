@@ -43,16 +43,29 @@ export type {
 	BalanceState,
 	Draw,
 	EntryKind,
+	FailurePolicy,
 	Hold,
 	IssuedLot,
 	LedgerEntry,
 	Lot,
 	PeriodTotals,
 } from './ledger-types.js'
-export { balanceStateSchema, foldFingerprint } from './ledger-schema.js'
+export { balanceStateSchema, failurePolicySchema, foldFingerprint } from './ledger-schema.js'
 export { balancesByType, drawFrom, dueExpiries, issueLots, spendableLots } from './lots.js'
 export type { TypeBalance } from './lots.js'
 export { releaseEntry, reversalOf, withReleased } from './reversal.js'
+export {
+	MAX_RESERVATION_MINUTES,
+	RESERVATION_MINUTES,
+	extensionEntry,
+	holdExpired,
+	holdExpiresAt,
+	keptOnFailure,
+	outcomeEntry,
+	reservationTerms,
+	withSettled,
+} from './reservations.js'
+export type { InvalidReservation, OutcomeCatalog } from './reservations.js'
 export type { Reversal } from './reversal.js'
 export {
 	currencyCode,

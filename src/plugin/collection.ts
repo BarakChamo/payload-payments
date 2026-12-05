@@ -75,6 +75,9 @@ export function ledgerCollection(
 			{ name: 'sequence', type: 'number', required: true, admin: { readOnly: true } },
 			{ name: 'revision', type: 'text', required: true, unique: true, admin: { readOnly: true } },
 			{ name: 'operation', type: 'text', index: true },
+			// A reservation's expiry and failure policy; an extension's new expiry.
+			{ name: 'reservedUntil', type: 'date', admin: { readOnly: true } },
+			{ name: 'onFailure', type: 'text', admin: { readOnly: true } },
 			{ name: 'meter', type: 'text' },
 			{ name: 'quantity', type: 'number', defaultValue: 0 },
 			{ name: 'period', type: 'text', index: true },

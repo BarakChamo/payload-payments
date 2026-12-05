@@ -12,15 +12,22 @@ import { err, ok } from '@tenets/result'
 import type { Result } from '@tenets/result'
 import type { Payload } from 'payload'
 
-import { actionAccess, allocate, allocateCredits, roundCredits } from '../index.js'
-import type { Allocation, BillingCatalog, InsufficientCredits } from '../index.js'
+import { actionAccess, allocate, allocateCredits, reservationTerms, roundCredits } from '../index.js'
+import type {
+	Allocation,
+	BillingCatalog,
+	FailurePolicy,
+	InsufficientCredits,
+	InvalidReservation,
+} from '../index.js'
 import type { Account } from './accounts.js'
 import { balanceOf } from './balance.js'
 import type { Balance } from './balance.js'
 import { APPEND_ATTEMPTS, insertAt, ledgerEntry, ledgerRow } from './entries.js'
 import type { LedgerRow, RowData } from './entries.js'
 import { slugsOf } from './ports.js'
-import { expired, outcomeKey, releaseReservation } from './reservations.js'
+import { reservationOf } from './reservations.js'
+import { policyText } from './rows.js'
 
 export { balanceOf } from './balance.js'
 
@@ -42,8 +49,12 @@ export type DebitRequest = (MeterCharge | PricedCharge) & {
 	readonly account: Account
 	/** @description The caller's idempotency key; a repeat returns the first result. */
 	readonly key: string
-	/** @description Holds a meter debit until it is captured or released. */
+	/** @description Holds the debit until it is captured, released or failed, or it lapses. */
 	readonly reserve?: boolean
+	/** @description A reservation's lifetime; its meter's `reservation.ttlMinutes`, or 10, by default. */
+	readonly ttlMinutes?: number | undefined
+	/** @description What a reservation keeps if it fails or lapses; its meter's, or `release`. */
+	readonly onFailure?: FailurePolicy | undefined
 	/**
 	 * @description Whether the account's subscription provider bills overage for it; it also needs
 	 * paid coverage now.
@@ -60,6 +71,7 @@ export interface DebitResult {
 
 export type DebitError =
 	| InsufficientCredits
+	| InvalidReservation
 	| {
 			readonly code:
 				| 'FEATURE_LOCKED'
@@ -72,7 +84,11 @@ export type DebitError =
 
 const isMeter = (request: DebitRequest): request is DebitRequest & MeterCharge => 'meter' in request
 
-async function attemptKey(payload: Payload, request: DebitRequest): Promise<string> {
+async function attemptKey(
+	payload: Payload,
+	catalog: BillingCatalog,
+	request: DebitRequest,
+): Promise<string> {
 	if (request.reserve !== true) {
 		return request.key
 	}
@@ -87,12 +103,11 @@ async function attemptKey(payload: Payload, request: DebitRequest): Promise<stri
 	})
 	const last = past.docs[0] === undefined ? undefined : ledgerRow.parse(past.docs[0])
 	if (last) {
-		const terminal = await ledgerEntry(payload, outcomeKey(last.key))
-		const released =
-			terminal === undefined && expired(last)
-				? await releaseReservation(payload, last)
-				: terminal?.kind === 'usage'
-		if (!released) {
+		// Reading the reservation fails it under its policy if it lapsed. Only one that ended keeping
+		// nothing frees the operation for a new reservation; any other is replayed.
+		const current = await reservationOf(payload, catalog, last.key)
+		const refunded = current !== undefined && current.status !== 'held' && current.capturedQuantity === 0
+		if (!refunded) {
 			return last.key
 		}
 	}
@@ -200,7 +215,22 @@ async function tryDebit(
 ): Promise<Result<DebitResult, DebitError> | undefined> {
 	const now = new Date()
 	const balance = await balanceOf(payload, catalog, request.account.id, now)
-	const key = await attemptKey(payload, request)
+	const terms =
+		request.reserve === true
+			? reservationTerms(
+					catalog,
+					{
+						meter: isMeter(request) ? request.meter : undefined,
+						ttlMinutes: request.ttlMinutes,
+						onFailure: request.onFailure,
+					},
+					now,
+				)
+			: undefined
+	if (terms !== undefined && !terms.ok) {
+		return terms
+	}
+	const key = await attemptKey(payload, catalog, request)
 	const previous = await ledgerEntry(payload, key)
 	if (previous) {
 		return replay(catalog, previous, request, key)
@@ -219,7 +249,13 @@ async function tryDebit(
 			draws,
 			key,
 			period: balance.period.key,
-			...(request.reserve === true ? { operation: request.key } : {}),
+			...(terms === undefined
+				? {}
+				: {
+						operation: request.key,
+						reservedUntil: terms.value.expiresAt,
+						onFailure: policyText(terms.value.onFailure),
+					}),
 		},
 	})
 	if (written === 'conflict') {

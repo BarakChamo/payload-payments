@@ -11,16 +11,17 @@ import {
 	currentPeriod,
 	dayOf,
 	dueExpiries,
+	holdExpired,
 	roundCredits,
 	spendableLots,
-	withReleased,
+	withSettled,
 } from '../index.js'
 import type { BalanceState, BillingCatalog, Lot, Period } from '../index.js'
 import { accountEntitlements } from './access-grants.js'
-import { insertAt, ledgerEntry, ledgerRow, stateOf } from './entries.js'
+import { insertAt, ledgerRow, stateOf } from './entries.js'
 import type { LedgerRow } from './entries.js'
 import { slugsOf } from './ports.js'
-import { expired, releaseReservation } from './reservations.js'
+import { expireHold } from './reservations.js'
 import { planOf } from './subscription.js'
 import type { PlanState } from './subscription.js'
 
@@ -125,12 +126,10 @@ async function settle(
 	initial: BalanceState,
 	now: Date,
 ): Promise<boolean> {
-	const abandoned = Object.values(initial.holds).filter((hold) => expired(hold))
+	const abandoned = Object.values(initial.holds).filter((hold) => holdExpired(hold, now))
+	// Bounded by the account's open reservations.
 	for (const hold of abandoned) {
-		const row = await ledgerEntry(payload, hold.key)
-		if (row) {
-			await releaseReservation(payload, row)
-		}
+		await expireHold(payload, catalog, hold)
 	}
 	// A returned reservation may refill an expired lot, so expiry reads the state after returns.
 	const state = abandoned.length > 0 ? await stateOf(payload, catalog, accountId) : initial
@@ -172,9 +171,9 @@ export async function balanceOf(
 		recover && (await settle(payload, catalog, accountId, initial, now))
 			? await stateOf(payload, catalog, accountId)
 			: initial
-	// A read that does not settle still counts abandoned reservations as returned.
-	const abandoned = Object.values(settledState.holds).filter((hold) => expired(hold))
-	const state = withReleased(catalog, settledState, abandoned, now)
+	// A read that does not settle still counts lapsed reservations as failed under their policy.
+	const abandoned = Object.values(settledState.holds).filter((hold) => holdExpired(hold, now))
+	const state = withSettled(catalog, settledState, abandoned, now)
 	const period = currentPeriod(now, plan.subscription)
 	const used = state.periods[period.key] ?? { credits: 0, included: {} }
 	const grants = catalog.plans[plan.plan]?.grants ?? {}

@@ -56,6 +56,19 @@ const meterSchema = z.object({
 	credits: amount,
 	label,
 	overage: overageSchema.optional(),
+	reservation: z
+		.object({
+			ttlMinutes: z.int().positive().optional(),
+			maxTtlMinutes: z.int().positive().optional(),
+			onFailure: z
+				.union([z.enum(['release', 'capture']), z.object({ capture: z.int().nonnegative() })])
+				.optional(),
+		})
+		.refine(
+			(terms) => (terms.ttlMinutes ?? 0) <= (terms.maxTtlMinutes ?? Number.POSITIVE_INFINITY),
+			'A meter reservation’s ttlMinutes cannot exceed its maxTtlMinutes.',
+		)
+		.optional(),
 	unit: label,
 })
 const priceSchema = z.object({ annual: z.int().positive().optional(), monthly: z.int().positive() })
