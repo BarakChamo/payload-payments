@@ -45,10 +45,13 @@ const catalog = defineBilling({
 })
 
 /**
- * @description How the database refuses the losing write: Postgres reports the unique position or key
- * as an invalid field, MongoDB a write conflict to retry.
+ * @description How the database refuses the losing write: Postgres reports the unique position or
+ * key as an invalid field, MongoDB a write conflict to retry. Payload 3 on MongoDB may instead end
+ * the transaction with its known transaction-number error (TESTING.md); the write is refused either
+ * way.
  */
-const REFUSED = /following field is invalid|retry your operation/u
+const REFUSED =
+	/following field is invalid|retry your operation|does not match any in-progress transactions/u
 
 let payload: Payload
 const transactional = testDB() !== 'sqlite'
