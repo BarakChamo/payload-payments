@@ -23,6 +23,12 @@ const formatConfig = {
 		'.claude/**',
 		'.openhands/**',
 		'.trail/**',
+		// Agent instruction files trail writes and rewrites.
+		'AGENTS.md',
+		'GEMINI.md',
+		'.github/copilot-instructions.md',
+		'opencode.json',
+		'.gemini/**',
 		'.tmp/**',
 		'dist/**',
 		'CHANGELOG.md',
