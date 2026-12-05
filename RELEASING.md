@@ -3,9 +3,10 @@
 1. Make sure `main` is green in CI.
 2. Update `version` in `package.json`, and give the matching `## x.y.z (date)` section at the top of
    `CHANGELOG.md` its release date.
-3. Run the local checks: `npm run release:check`. It runs typecheck, lint, unit tests and the build,
-   then `npm pack --dry-run`. Check that the file list contains only `dist`, `README.md`,
-   `CHANGELOG.md`, `LICENSE` and `package.json`, and no test files.
+3. Run the local checks: `npm run release:check`. It runs the static checks (format, markdown,
+   unused code, lint, types), unit tests and the build, then `npm pack --dry-run`. Check that the
+   file list contains only `dist`, `README.md`, `CHANGELOG.md`, `LICENSE` and `package.json`, and no
+   test files.
 4. Optionally run the full suites:
    - `npm test`, plus `TEST_DB=postgres npm run test:int` and `TEST_DB=mongodb npm run test:int`;
    - `scripts/test-payload3.sh all`;

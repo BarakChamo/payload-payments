@@ -34,7 +34,7 @@ TEST_DB=mongodb npm run test:int        # integration, MongoDB
 npm test                                # unit + integration
 npm run test:e2e                        # Playwright against the dev app
 npm run test:live                       # Stripe test mode (see below)
-npm run typecheck && npm run lint
+npm run check:static                    # format, markdown, unused code, lint, types
 ```
 
 Integration files run one at a time (`fileParallelism: false`). Each file boots one Payload
@@ -85,9 +85,12 @@ drives it with Playwright (Chromium). Install the browser once with
 
 ## CI
 
-`.github/workflows/ci.yml` runs typecheck, lint, unit and integration tests on Payload 4 and
-Payload 3 across SQLite, Postgres and MongoDB; the e2e suite on both majors; and the build with
-`npm pack --dry-run`.
+`.github/workflows/ci.yml` runs the static checks (`npm run check:static`) once; unit and
+integration tests on Payload 4 and Payload 3 across SQLite, Postgres and MongoDB, with a typecheck
+on Payload 3; the e2e suite on both majors; and the build with `npm pack --dry-run`.
+
+A unit test that needs a browser declares `// @vitest-environment jsdom` on its first line, as
+`src/react-mount.unit.test.ts` does.
 
 ## Known issue: Payload 3 and MongoDB
 

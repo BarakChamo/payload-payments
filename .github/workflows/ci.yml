@@ -20,8 +20,8 @@ jobs:
     env:
       TEST_DB: ${{ matrix.db }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - uses: oven-sh/setup-bun@v2
@@ -29,8 +29,6 @@ jobs:
       - name: Payload 4
         if: matrix.payload == '4'
         run: |
-          npm run typecheck
-          npm run lint
           npm run test:unit
           npm run test:int
       - name: Payload 3
@@ -48,8 +46,8 @@ jobs:
       matrix:
         payload: ['4', '3']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - uses: oven-sh/setup-bun@v2
@@ -69,25 +67,36 @@ jobs:
     env:
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: npm run test:live
 
-  build:
+  # Format, markdown, unused code, lint and types: once, on Payload 4. The Payload 3 legs typecheck
+  # against their own version.
+  quality:
+    name: Quality
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 26
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-      - run: npm run format:check
-      - run: npm run lint:md
-      - run: npm run knip
+      - run: npm run check:static
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
       - run: npm run build
       - run: npm pack --dry-run
