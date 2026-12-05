@@ -19,8 +19,8 @@ const client = createBillingClient(catalog) // same-origin, under /api/billing
 
 Requests are sent with `cache: 'no-store'` and `credentials: 'same-origin'`. Every method resolves
 to a `Result`, never throws: `{ ok: true, value }`, or `{ ok: false, error: { code, message,
-status? } }` with the route's error and HTTP status, `UNAVAILABLE` when billing could not be reached, or `INVALID_RESPONSE` when
-the response does not match your catalog.
+status? } }` with the route's error and HTTP status, `UNAVAILABLE` when billing could not be
+reached, or `INVALID_RESPONSE` when the response does not match your catalog.
 
 ### Signed-in calls (browser)
 
@@ -163,7 +163,7 @@ Pure functions over the account snapshot, also exported from `payload-payments/c
 | `formatMoney(amount, currency, locale?)`                        | Minor units formatted by the currency's own digits: cents, or whole yen.                     |
 | `packContents(grants, locale?)`                                 | What a pack issues, such as `1,500 Credits + 250 Bonus credits (expire after 90 days)`.      |
 | `planPriceLabel(plan, { annual, currency, labels?, locale? })`  | `Pro · $9.00/month`, `Pro · monthly only` without an annual price, or `Pro` without a price. |
-| `packLotsLabel(pack, { labels? })`                              | ` (100 credits + 50 bonus, 30-day)`, or `''` for a single lot that never expires.            |
+| `packLotsLabel(pack, { labels? })`                              | `' (100 credits + 50 bonus, 30-day)'`, or `''` for a single lot that never expires.          |
 | `priceLabel(amount, currency, { interval?, labels?, locale? })` | `$9.00/month`.                                                                               |
 | `creditsPerPeriodLabel(credits, { interval?, labels? })`        | `· 500 credits/month`.                                                                       |
 

@@ -31,6 +31,8 @@ const formatConfig = {
 		'dev/payload-types.ts',
 		'dev/app/(payload)/**',
 		'dev/next-env.d.ts',
+		// Written and re-added by `next dev`.
+		'dev/AGENTS.md',
 	],
 }
 

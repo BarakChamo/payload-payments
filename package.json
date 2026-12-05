@@ -109,14 +109,16 @@
 		"test:live": "vitest run --project live",
 		"test:payload3": "scripts/test-payload3.sh",
 		"prepublishOnly": "npm run build",
-		"release:check": "npm run format:check && npm run typecheck && npm run lint && npm run test:unit && npm run build && npm pack --dry-run",
+		"release:check": "npm run format:check && npm run lint:md && npm run typecheck && npm run lint && npm run test:unit && npm run build && npm pack --dry-run",
 		"dev": "tsx scripts/dev.ts",
 		"dev:payload": "cross-env PAYLOAD_CONFIG_PATH=./dev/payload.config.ts payload",
 		"generate:importmap": "npm run dev:payload generate:importmap",
 		"generate:types": "npm run dev:payload generate:types",
 		"test:e2e": "playwright test",
 		"format": "oxfmt .",
-		"format:check": "oxfmt --check ."
+		"format:check": "oxfmt --check .",
+		"lint:md": "rumdl check --config .config/rumdl.toml .",
+		"lint:md:fix": "rumdl check --fix --config .config/rumdl.toml ."
 	},
 	"dependencies": {
 		"@tenets/invariant": "^0.6.0",
@@ -148,6 +150,7 @@
 		"react": "19.3.1",
 		"react-dom": "19.3.1",
 		"rimraf": "^6.0.1",
+		"rumdl": "0.3.4",
 		"stripe": "23.1.0",
 		"tsx": "4.23.15",
 		"typescript": "6.0.3",
