@@ -177,6 +177,34 @@ function logUnsold(
 }
 
 /**
+ * @description Acts on a fraud warning for a payment billing sold: `log` only tells an operator,
+ * `flag` and `hold` put the payment under staff review.
+ */
+async function applyFraudWarning(
+	payload: Payload,
+	catalog: BillingCatalog,
+	gateway: PaymentGateway,
+	payment: PaymentRecord,
+	input: { readonly warningRef: string; readonly fraudWarnings: FraudWarnings },
+): Promise<Result<NoticeOutcome, SettleError>> {
+	if (input.fraudWarnings === 'log') {
+		payload.logger.warn({
+			provider: gateway.provider,
+			warningRef: input.warningRef,
+			payment: payment.reference,
+			msg: 'The provider raised an early fraud warning; review the charge and consider refunding it.',
+		})
+		return ok('ignored')
+	}
+	const reviewed = await paymentOperations(catalog).review(payload, {
+		reference: payment.reference,
+		warningRef: input.warningRef,
+		mode: input.fraudWarnings,
+	})
+	return reviewed.ok ? ok('reviewed') : reviewed
+}
+
+/**
  * @description Applies a verified notice. A payment notice settles the payment through a lookup; a
  * succeeded refund reverses its share once; a decided dispute state is recorded once; a fraud
  * warning is logged, or flags or holds its payment as `fraudWarnings` says. Notices about
@@ -200,24 +228,13 @@ export async function applyNotice(
 		logUnsold(payload, gateway.provider, hint)
 		return ok('ignored')
 	}
-	const operations = paymentOperations(catalog)
 	if (hint.kind === 'fraudWarning') {
-		if (fraudWarnings === 'log') {
-			payload.logger.warn({
-				provider: gateway.provider,
-				warningRef: hint.warningRef,
-				payment: payment.reference,
-				msg: 'The provider raised an early fraud warning; review the charge and consider refunding it.',
-			})
-			return ok('ignored')
-		}
-		const reviewed = await operations.review(payload, {
-			reference: payment.reference,
+		return applyFraudWarning(payload, catalog, gateway, payment, {
 			warningRef: hint.warningRef,
-			mode: fraudWarnings,
+			fraudWarnings,
 		})
-		return reviewed.ok ? ok('reviewed') : reviewed
 	}
+	const operations = paymentOperations(catalog)
 	if (hint.kind === 'refund') {
 		if (!hint.succeeded) {
 			return ok('ignored')
