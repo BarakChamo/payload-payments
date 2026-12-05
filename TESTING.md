@@ -98,5 +98,7 @@ involved runs its reads and writes strictly in sequence; the same tests pass on 
 MongoDB and on Payload 3 with SQLite and Postgres, and a short pause before the next write usually
 avoids the error, which points at session reuse in the Payload 3 MongoDB adapter. Until it is
 pinned down, the two tests that make that sequence skip themselves when `PAYLOAD_MAJOR=3` (set by
-`scripts/test-payload3.sh`) and `TEST_DB=mongodb`. Every other suite, the transaction suite
-included, runs on that combination.
+`scripts/test-payload3.sh`) and `TEST_DB=mongodb`. The charged-collection suite
+(`charges.integration.test.ts`) hits the same error on most of its writes, which read and write
+billing rows inside the host write's transaction, and skips itself on that combination too. Every
+other suite, the transaction suite included, runs on that combination.

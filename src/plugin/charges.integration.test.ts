@@ -11,6 +11,7 @@ import { z } from 'zod'
 
 import { bootCredits } from './credits-test-support.js'
 import type { CreditsHarness } from './credits-test-support.js'
+import { payload3OnMongo } from './test-db.js'
 
 const open = { create: () => true, read: () => true }
 const renders: CollectionConfig = {
@@ -89,7 +90,8 @@ async function standing(reservation: string) {
 const refusal = (body: Record<string, unknown>) =>
 	z.object({ errors: z.array(z.object({ message: z.string() })) }).parse(body).errors[0]?.message
 
-describe('a reservation-mode collection', () => {
+// Payload 3's MongoDB adapter breaks the session on these writes (TESTING.md, known issue).
+describe.skipIf(payload3OnMongo())('a reservation-mode collection', () => {
 	it('should capture the reservation the service saves a result with', async () => {
 		// Given: a reservation of three renders for job a1
 		const { buyer, reservation } = await withReservation('ada', 'a1')
@@ -160,7 +162,7 @@ describe('a reservation-mode collection', () => {
 	})
 })
 
-describe('a debit-mode collection', () => {
+describe.skipIf(payload3OnMongo())('a debit-mode collection', () => {
 	it('should charge the session payer for the write, once per key', async () => {
 		// Given: a person with 120 coins
 		const buyer = await harness.person('gus')

@@ -241,6 +241,10 @@ failure.
 their session's payer. A write by staff, the service account or server code (no user) is paid by
 the reservation's account, and in debit mode it must name an account. The key check always applies.
 
+Payload 3 with MongoDB is not supported for charged collections: its adapter fails these
+transactional writes with `NoSuchTransaction` (see TESTING.md). Payload 4 with MongoDB, and Payload
+3 with Postgres or SQLite, work.
+
 ## Endpoints
 
 `endpoints.basePath` (default `/billing`) is joined to Payload's API route, so the defaults are
