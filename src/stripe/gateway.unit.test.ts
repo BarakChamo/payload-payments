@@ -161,6 +161,33 @@ describe('Stripe payments.readNotice', () => {
 		expect(read).toMatchObject({ ok: true, value: { kind: 'dispute', state: 'lost' } })
 	})
 
+	it('should read an early fraud warning as a hint naming its payment intent', async () => {
+		// Given: a signed early fraud warning event for a payment intent
+		const warning = {
+			id: 'issfr_hint',
+			object: 'radar.early_fraud_warning',
+			charge: 'ch_risky',
+			payment_intent: 'pi_risky',
+			fraud_type: 'made_with_stolen_card',
+		}
+		// When: the gateway reads it
+		const read = await gateway.readNotice(signedEvent('radar.early_fraud_warning.created', warning))
+		// Then: billing gets the payment intent and the warning's id
+		expect(read).toStrictEqual({
+			ok: true,
+			value: { kind: 'fraudWarning', providerRef: 'pi_risky', warningRef: 'issfr_hint' },
+		})
+	})
+
+	it('should leave an early fraud warning without a payment intent unrelated', async () => {
+		// Given: a warning on a charge with no payment intent
+		const warning = { id: 'issfr_none', object: 'radar.early_fraud_warning', charge: 'ch_old' }
+		// When: the gateway reads it
+		const read = await gateway.readNotice(signedEvent('radar.early_fraud_warning.created', warning))
+		// Then: nothing can be matched to a payment
+		expect(read).toStrictEqual({ ok: true, value: { kind: 'unrelated' } })
+	})
+
 	it('should answer a refund made outside billing as unreadable when Stripe cannot be asked', async () => {
 		// Given: a succeeded refund billing did not ask for, and Stripe answering the session lookup
 		// with an error

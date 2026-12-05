@@ -76,6 +76,7 @@ export const paymentSummarySchema = z.object({
 	amount: z.number(),
 	refunded: z.number(),
 	dispute: z.enum(['none', 'open', 'won', 'lost']),
+	review: z.enum(['none', 'flagged', 'held', 'released']),
 	credits: z.number(),
 	createdAt: z.iso.datetime(),
 	confirmedAt: z.iso.datetime().nullable(),

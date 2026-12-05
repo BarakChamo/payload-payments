@@ -45,4 +45,5 @@ export const ENTRY_KINDS = [
 	'expiry',
 	'reversal',
 	'dispute',
+	'review',
 ] as const

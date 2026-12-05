@@ -25,6 +25,7 @@ import { creditPackBoot } from './pack-seed.js'
 import { creditPacksCollection } from './packs.js'
 import { paidPeriodsCollection } from './paid-periods.js'
 import { paymentsCollection } from './payment-records.js'
+import type { FraudWarnings } from './payment-reviews.js'
 import { BillingContext, CONTEXT_KEY } from './ports.js'
 import type { BillingAccess, BillingAccounts, CollectionPorts } from './ports.js'
 import type { RateSource } from './rates.js'
@@ -92,6 +93,13 @@ export interface BillingPluginOptions {
 	 * `CollectionCharge`.
 	 */
 	readonly charges?: Readonly<Record<string, CollectionCharge>> | undefined
+	/**
+	 * @description What an early fraud warning from a payment gateway does to the payment it names:
+	 * `log` (the default) tells an operator; `flag` also sets the payment's `review` to `flagged` for
+	 * staff; `hold` also freezes the payment's unspent credits until staff release it. A warning
+	 * about a charge billing did not sell is only logged.
+	 */
+	readonly fraudWarnings?: FraudWarnings | undefined
 	/**
 	 * @description Installs the collections (so the schema does not depend on this flag) but no
 	 * endpoints and no pack seeding.
@@ -333,6 +341,7 @@ export function billingPlugin(options: BillingPluginOptions): Plugin {
 						gateways,
 						rates: options.rates,
 						reconcile: options.reconcile,
+						fraudWarnings: options.fraudWarnings,
 					})),
 		],
 		custom: {

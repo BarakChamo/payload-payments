@@ -10,7 +10,7 @@ import { err, ok } from '@tenets/result'
 import type { Result } from '@tenets/result'
 import type { z } from 'zod'
 
-import { callBilling } from './client-transport.js'
+import { DEFAULT_TIMEOUT_MS, callBilling } from './client-transport.js'
 import type { CallFailure } from './client-transport.js'
 import { debitResponseSchema, reservationSchema } from './http-commands.js'
 import type { DebitRequest, DebitResponse, ReservationResponse } from './http-commands.js'
@@ -25,6 +25,11 @@ export interface ServiceClientOptions {
 	readonly header?: string
 	/** @description The billing routes' path on the host; `/api/billing` by default. */
 	readonly base?: string
+	/**
+	 * @description Milliseconds to wait for each call before it fails as unavailable; 15000 by
+	 * default.
+	 */
+	readonly timeoutMs?: number
 	readonly fetch?: typeof fetch
 }
 
@@ -83,6 +88,7 @@ export function serviceBillingClient(options: ServiceClientOptions) {
 			url: `${root}/${path}`,
 			schema,
 			headers,
+			timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
 			...(body === undefined ? {} : { body }),
 		})
 		return result.ok ? ok(result.value) : err(classify(result.error))

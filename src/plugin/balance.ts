@@ -74,6 +74,7 @@ const HISTORY_LABELS: Readonly<Record<LedgerRow['kind'], HistoryLabel>> = {
 	expiry: () => 'Credits expired',
 	reversal: (_catalog, row) => (row.reason === 'chargeback' ? 'Chargeback' : 'Refund'),
 	dispute: (_catalog, row) => (row.dispute === 'opened' ? 'Payment disputed' : 'Dispute closed'),
+	review: (_catalog, row) => (row.review === 'held' ? 'Payment under review' : 'Review closed'),
 }
 
 const drawn = (row: LedgerRow) => (row.draws ?? []).reduce((sum, draw) => sum + draw.credits, 0)
@@ -89,6 +90,7 @@ const HISTORY_CREDITS: Readonly<Record<LedgerRow['kind'], (row: LedgerRow) => nu
 	expiry: (row) => -drawn(row),
 	reversal: (row) => -drawn(row),
 	dispute: () => 0,
+	review: () => 0,
 }
 
 /**

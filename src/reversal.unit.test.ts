@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 
+import { balanceStateSchema } from './ledger-schema.js'
 import { EMPTY_BALANCE } from './ledger-types.js'
 import { catalog, day, entry, packEntry } from './ledger.fixtures.js'
 import { applyEntry, project } from './ledger.js'
@@ -82,6 +83,49 @@ describe('disputes', () => {
 		// Then: nothing is spendable while disputed and everything is again afterwards
 		expect(spendableLots(catalog, opened, day(2))).toStrictEqual([])
 		expect(spendableLots(catalog, won, day(2))).toHaveLength(2)
+	})
+})
+
+describe('reviews', () => {
+	it('should freeze a held payment’s lots until its review is released, whatever a dispute does', () => {
+		// Given: a paid pack, held for review
+		const bought = project(catalog, [packEntry(1, 'pack', 'pay_1')])
+		const held = applyEntry(
+			catalog,
+			bought,
+			entry({ key: 'r1', sequence: 2, kind: 'review', payment: 'pay_1', review: 'held' }),
+		)
+		// When: a dispute opens and is won while it is held, then the review is released
+		const disputed = applyEntry(
+			catalog,
+			applyEntry(
+				catalog,
+				held,
+				entry({ key: 'd1', sequence: 3, kind: 'dispute', payment: 'pay_1', dispute: 'opened' }),
+			),
+			entry({ key: 'd2', sequence: 4, kind: 'dispute', payment: 'pay_1', dispute: 'won' }),
+		)
+		const released = applyEntry(
+			catalog,
+			disputed,
+			entry({ key: 'r2', sequence: 5, kind: 'review', payment: 'pay_1', review: 'released' }),
+		)
+		// Then: the lots stay frozen until the release, and a state without `reviewing` starts empty
+		expect(held.reviewing).toStrictEqual(['pay_1'])
+		expect(spendableLots(catalog, disputed, day(2))).toStrictEqual([])
+		expect(spendableLots(catalog, released, day(2))).toHaveLength(2)
+		expect(released.reviewing).toStrictEqual([])
+	})
+})
+
+describe('stored snapshots', () => {
+	it('should read a snapshot stored before reviews existed as holding none', () => {
+		// Given: a stored state without `reviewing`
+		const { reviewing: _reviewing, ...stored } = EMPTY_BALANCE
+		// When: it is parsed
+		const parsed = balanceStateSchema.parse(structuredClone(stored))
+		// Then: no payment is under review
+		expect(parsed.reviewing).toStrictEqual([])
 	})
 })
 

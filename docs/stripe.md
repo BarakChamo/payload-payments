@@ -22,11 +22,14 @@ billingPlugin({
 
 `settings`:
 
-| Setting         | Description                                                                                                              |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `secretKey`     | Your Stripe secret key.                                                                                                  |
-| `webhookSecret` | The signing secret of the webhook endpoint (see [Setup](#setup)).                                                        |
-| `automaticTax`  | Has Stripe Tax add tax on top of every price at Checkout, for packs and subscriptions. Default `false`. See [Tax](#tax). |
+| Setting               | Description                                                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `secretKey`           | Your Stripe secret key.                                                                                                    |
+| `webhookSecret`       | The signing secret of the webhook endpoint (see [Setup](#setup)).                                                          |
+| `automaticTax`        | Has Stripe Tax add tax on top of every price at Checkout, for packs and subscriptions. Default `false`. See [Tax](#tax).   |
+| `timeoutMs`           | Milliseconds before a Stripe request times out. Default `20000`. See [Timeouts and retries](#timeouts-and-retries).        |
+| `maxNetworkRetries`   | Retries of a request that failed on the network or with a 409 or 5xx. Default `1`.                                         |
+| `portalConfiguration` | The portal configuration `openPortal` uses. Default: the one the catalog sync created. See [the portal](#customer-portal). |
 
 `stripeBilling(catalog, settings, client?)` returns:
 
@@ -37,8 +40,15 @@ billingPlugin({
 | `client`        | The `Stripe` client both use.                                               |
 
 Building them makes no request. The default client uses the web-platform `fetch`, looked up at each
-call. Pass your own `Stripe` client as the third argument to configure it differently. You may use
-either provider alone.
+call. Pass your own `Stripe` client as the third argument to configure it differently (its own
+timeout and retry settings then apply). You may use either provider alone.
+
+## Timeouts and retries
+
+`stripeClient({ secretKey, timeoutMs?, maxNetworkRetries? })` builds the client billing uses by
+default, and is exported for scripts. Requests time out after 20 seconds and retry once: billing's
+writes carry idempotency keys, so a retry is safe. `StripeSettings.timeoutMs` and
+`maxNetworkRetries` set the same options for the client billing builds.
 
 ## Setup
 
@@ -46,11 +56,11 @@ either provider alone.
    `syncStripeCatalog` from an operator script, after each catalog change:
 
    ```ts
-   import { syncStripeCatalog } from 'payload-payments/stripe'
-   import Stripe from 'stripe'
+   import { stripeClient, syncStripeCatalog } from 'payload-payments/stripe'
 
-   const plan = await syncStripeCatalog(new Stripe(process.env.STRIPE_SECRET_KEY!), catalog)
-   console.log(plan) // { meters, products, prices, taxExclusive } it wrote
+   const stripe = stripeClient({ secretKey: process.env.STRIPE_SECRET_KEY! })
+   const plan = await syncStripeCatalog(stripe, catalog)
+   console.log(plan) // { meters, products, prices, taxExclusive, portalConfiguration } it wrote
    ```
 
    It creates:
@@ -68,6 +78,9 @@ either provider alone.
    subscriptions keep their price. Running it twice writes nothing the second time.
    `desiredStripeCatalog` and `planStripeChanges` are its pure parts, for a dry run.
 
+   It also keeps billing's [customer portal configuration](#customer-portal). Pass
+   `syncStripeCatalog(stripe, catalog, { portal: false })` to leave the portal alone.
+
    Credit packs need nothing in Stripe: their checkout charges the quote inline.
 
 2. **Register the webhook.** In the Stripe Dashboard (or with the Stripe CLI), send events to:
@@ -76,7 +89,10 @@ either provider alone.
    https://<your-host>/api/billing/providers/stripe/webhook
    ```
 
-   (`/api` is Payload's API route and `/billing` the plugin's `basePath`.) Subscribe to:
+   (`/api` is Payload's API route and `/billing` the plugin's `basePath`.)
+   `stripeWebhookUrl(origin, basePath = '/api/billing')` composes it; a host that mounts Payload's
+   API elsewhere passes that, such as `stripeWebhookUrl(origin, '/admin/api/billing')`. The events
+   are `STRIPE_WEBHOOK_EVENTS.required` (and `.optional`), exported for scripts. Subscribe to:
 
    - `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
      `checkout.session.async_payment_failed`, `checkout.session.expired`;
@@ -87,8 +103,29 @@ either provider alone.
    - `subscription_schedule.updated`, `subscription_schedule.released`,
      `subscription_schedule.canceled`;
    - `invoice.paid`;
-   - optionally `radar.early_fraud_warning.created`, which billing logs as a warning naming the
-     charge, for an operator to review and refund before it becomes a dispute.
+   - `radar.early_fraud_warning.created`, required unless `fraudWarnings` is `log` (the default),
+     where it is optional. Billing logs a warning naming the charge, for an operator to review and
+     refund before it becomes a dispute. With `fraudWarnings: 'flag'` it also marks the credit-pack
+     payment the warning names (`review: 'flagged'`); with `'hold'` it also freezes that payment's
+     unspent credits until staff release it with `POST <base>/payments/:reference/release-review`
+     or refund it. A warning on a charge billing did not sell, such as a subscription invoice, is
+     only logged.
+
+   `checkStripeWebhook(stripe, url, { fix?, optional? })` checks an existing endpoint against that
+   list, from an operator script:
+
+   ```ts
+   const url = stripeWebhookUrl('https://app.example.com')
+   const check = await checkStripeWebhook(stripe, url, { fix: true })
+   // { found, endpoint, enabled, missing, missingOptional, added }
+   ```
+
+   It matches the endpoint by exact URL; an endpoint enabled for `*` misses nothing. Without `fix`
+   it only reports. With `fix` it adds the missing required events (and the optional one with
+   `optional: true`) to the endpoint, never removing any. It never creates or deletes an endpoint:
+   a new endpoint's signing secret is shown only once, so create it in the Dashboard or with the
+   CLI and store the secret as `webhookSecret`. The optional event is needed when the plugin's
+   `fraudWarnings` option is not `'log'`.
 
    Disputes and refunds of subscription invoices reverse no credits (billing did not sell that
    charge) and are logged; respond to disputes in the Stripe Dashboard.
@@ -98,7 +135,8 @@ either provider alone.
    recorded. Billing's own client uses the Stripe SDK's API version; a client you pass in must use
    `2025-03-31.basil` or later, whose subscription and invoice fields billing reads.
 
-3. **Configure the customer portal** in the Stripe Dashboard if you use `openPortal`.
+3. **Customer portal.** The sync configures it (see [Customer portal](#customer-portal)); there is
+   nothing to set up in the Dashboard.
 
 4. **Set up Stripe Tax** if you turn on `automaticTax` (see [Tax](#tax)).
 
@@ -107,6 +145,21 @@ either provider alone.
 
 For local development, `stripe listen --forward-to <your-local-url>/api/billing/providers/stripe/webhook`
 prints a webhook secret to use.
+
+## Customer portal
+
+`syncStripeCatalog` creates billing's portal configuration, tagged with `metadata.billing_catalog`
+set to the catalog id, or updates the one it finds by that tag. It leaves every other
+configuration alone and deletes nothing. The configuration turns plan switching off (plan changes
+go through billing's quote flow), and turns payment method updates and invoice history on.
+Cancellation is on, at the end of the billing period with no proration, unless you pass
+`{ portal: { cancellation: 'off' } }`. `{ portal: false }` skips the step; the result's
+`portalConfiguration` is the id it wrote, or `null`.
+
+`openPortal` opens the session with `StripeSettings.portalConfiguration` when set. Otherwise it
+looks the configuration up by the same tag, once per `stripeBilling` instance (a failed lookup is
+retried at the next portal). When there is none it logs a warning once and Stripe's default
+configuration applies; a lookup failure never stops the portal opening.
 
 ## One webhook for both providers
 
@@ -123,16 +176,17 @@ A Checkout session billing did not start (no `billingPayment` metadata) is ignor
 
 ## The payment gateway
 
-| Behavior      | Detail                                                                                                                                                                                                                                                                                                                                                         |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Currencies    | Any (`currencies: []`).                                                                                                                                                                                                                                                                                                                                        |
-| Expiry        | Checkout sessions close 31 to 1439 minutes after creation; the quote's expiry is fitted into that range.                                                                                                                                                                                                                                                       |
-| Checkout      | A hosted Checkout session in `payment` mode with one inline, tax-exclusive line item (the quote), `metadata.billingPayment` and `metadata.billingAccount`. With `automaticTax`, Stripe Tax adds tax on top.                                                                                                                                                    |
-| Customers     | The account's Stripe customer, created on its first checkout and kept in `billing-customers`; subscriptions are matched to accounts through it.                                                                                                                                                                                                                |
-| Lookup        | Retrieves the session with its payment intent: `expired`, or `complete` with a cancelled or failed payment intent, is `failed`; not yet `complete` is `open`; `complete` and `unpaid` is `pending`; paid is `paid`, for the session's subtotal (the amount before tax).                                                                                        |
-| `providerRef` | The payment intent id.                                                                                                                                                                                                                                                                                                                                         |
-| Refunds       | `refunds.create` on the payment intent, with billing's idempotency key and the amount billing asked for in `metadata.billingRefund`. A refund of everything left sends no amount, so Stripe refunds the rest of the charge; a partial one is converted to the charge (see [Tax](#tax)). Credits are reversed when a refund event reports the refund succeeded. |
-| Disputes      | Each `charge.dispute.*` event is decided by the dispute's current state, read from Stripe, so events arriving out of order apply correctly. An open dispute or inquiry freezes the payment's credits; a won dispute, a closed inquiry (`warning_closed`) or a `prevented` dispute releases them; a lost one charges back.                                      |
+| Behavior       | Detail                                                                                                                                                                                                                                                                                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Currencies     | Any (`currencies: []`).                                                                                                                                                                                                                                                                                                                                        |
+| Expiry         | Checkout sessions close 31 to 1439 minutes after creation; the quote's expiry is fitted into that range.                                                                                                                                                                                                                                                       |
+| Checkout       | A hosted Checkout session in `payment` mode with one inline, tax-exclusive line item (the quote), `metadata.billingPayment` and `metadata.billingAccount`. With `automaticTax`, Stripe Tax adds tax on top.                                                                                                                                                    |
+| Customers      | The account's Stripe customer, created on its first checkout and kept in `billing-customers`; subscriptions are matched to accounts through it.                                                                                                                                                                                                                |
+| Lookup         | Retrieves the session with its payment intent: `expired`, or `complete` with a cancelled or failed payment intent, is `failed`; not yet `complete` is `open`; `complete` and `unpaid` is `pending`; paid is `paid`, for the session's subtotal (the amount before tax).                                                                                        |
+| `providerRef`  | The payment intent id.                                                                                                                                                                                                                                                                                                                                         |
+| Refunds        | `refunds.create` on the payment intent, with billing's idempotency key and the amount billing asked for in `metadata.billingRefund`. A refund of everything left sends no amount, so Stripe refunds the rest of the charge; a partial one is converted to the charge (see [Tax](#tax)). Credits are reversed when a refund event reports the refund succeeded. |
+| Fraud warnings | An early fraud warning naming a payment intent is applied to the pack payment with that `providerRef`, once per warning, as the `fraudWarnings` option says: logged, flagged for staff review, or held (credits frozen until staff release it).                                                                                                                |
+| Disputes       | Each `charge.dispute.*` event is decided by the dispute's current state, read from Stripe, so events arriving out of order apply correctly. An open dispute or inquiry freezes the payment's credits; a won dispute, a closed inquiry (`warning_closed`) or a `prevented` dispute releases them; a lost one charges back.                                      |
 
 ### Adaptive Pricing
 

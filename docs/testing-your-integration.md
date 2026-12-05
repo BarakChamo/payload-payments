@@ -101,7 +101,8 @@ Other controls:
 - `failNextLookup()`, to simulate an outage;
 - `forged(reference)`, for a badly signed notice;
 - refund and dispute notices (`{ type: 'refund', providerRef, refundRef, amount, succeeded }`,
-  `{ type: 'dispute', providerRef, disputeRef, state }`).
+  `{ type: 'dispute', providerRef, disputeRef, state }`, `{ type: 'fraudWarning', providerRef,
+  warningRef }`).
 
 Leave out the notice to test reconcile: call `GET /api/billing/payments/reconcile` with the bearer
 secret.

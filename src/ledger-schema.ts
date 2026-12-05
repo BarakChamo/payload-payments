@@ -58,6 +58,8 @@ export const balanceStateSchema: z.ZodType<BalanceState> = z.object({
 	lots: z.array(lotSchema),
 	debt: z.number(),
 	disputed: z.array(z.string()),
+	// Snapshots stored before reviews existed have none held.
+	reviewing: z.array(z.string()).default([]),
 	holds: z.record(z.string(), holdSchema),
 	periods: z.record(z.string(), periodSchema),
 	daily: z.record(z.string(), counts),

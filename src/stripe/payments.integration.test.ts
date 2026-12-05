@@ -4,13 +4,14 @@
  * keyed by the refund (its created and updated events apply once), a lost dispute charges back into
  * debt, an inquiry closed in the merchant's favour releases the credits it froze, a dispute is
  * decided from Stripe's current answer so a late `created` event cannot reopen a won one, a dispute
- * or refund on a charge billing did not sell and an early fraud warning are logged for an operator,
- * a completed Checkout session confirms its payment through a lookup in the quoted currency (also
- * when Adaptive Pricing showed the shopper another one) and by its price before tax, an expired one
- * fails it, refunds of a taxed pack return its share of the tax and reverse its pre-tax share (also
- * when made in the Dashboard or converted by Adaptive Pricing), and an unsigned event is refused.
- * The Stripe emulator has no refunds or disputes, so events are built here and signed with the
- * webhook secret.
+ * or refund on a charge billing did not sell is logged for an operator, an early fraud warning
+ * holds the pack it names (and one on a charge billing did not sell is only logged), a completed
+ * Checkout session confirms its payment through a lookup in the quoted currency (also when Adaptive
+ * Pricing showed the shopper another one) and by its price before tax, an expired one fails it,
+ * refunds of a taxed pack return its share of the tax and reverse its pre-tax share (also when made
+ * in the Dashboard or converted by Adaptive Pricing), and an unsigned event is refused. The Stripe
+ * emulator has no refunds or disputes, so events are built here and signed with the webhook
+ * secret.
  */
 
 import { invariant } from '@tenets/invariant'
@@ -107,6 +108,7 @@ beforeAll(async () => {
 	payload = await testPayload(catalog, {
 		payments: [stripe.payments],
 		subscriptions: stripe.subscriptions,
+		fraudWarnings: 'hold',
 	})
 })
 
@@ -564,26 +566,62 @@ describe('Stripe risk events billing has no payment for', () => {
 		)
 	})
 
-	it('should log an early fraud warning with the charge it names', async () => {
-		// Given: a Radar early fraud warning on a charge
-		const warn = vi.spyOn(payload.logger, 'warn')
-		// When: Stripe reports it
-		const status = await deliver('radar.early_fraud_warning.created', {
+	it('should hold the pack an early fraud warning names until it is refunded', async () => {
+		// Given: a paid pack, and a Radar early fraud warning on its payment intent
+		const { account, reference } = await paidPack('warned', 'pi_risky')
+		const warning = {
 			id: 'issfr_1',
 			object: 'radar.early_fraud_warning',
 			charge: 'ch_risky',
 			payment_intent: 'pi_risky',
 			fraud_type: 'made_with_stolen_card',
 			actionable: true,
+		}
+		// When: Stripe reports it, twice
+		const status = await deliver('radar.early_fraud_warning.created', warning)
+		await deliver('radar.early_fraud_warning.created', warning)
+		// Then: the payment is held and its credits cannot be spent
+		expect(status).toBe(200)
+		await expect(paymentByReference(payload, reference)).resolves.toMatchObject({ review: 'held' })
+		await expect(spend(account, 1)).resolves.toMatchObject({
+			ok: false,
+			error: { code: 'INSUFFICIENT_CREDITS' },
 		})
-		// Then: it is acknowledged, and an operator is told which charge to review
+		// When: the held payment is refunded in full
+		await paymentOperations(catalog).reverse(payload, {
+			reference,
+			amount: 1000,
+			cause: 'refund',
+			eventId: 're_risky',
+		})
+		// Then: the frozen credits are reversed without releasing it first
+		await expect(paymentByReference(payload, reference)).resolves.toMatchObject({
+			refunded: 1000,
+		})
+		const left = await balanceOf(payload, catalog, account.id)
+		expect(left.purchased).toBe(0)
+	})
+
+	it('should only log an early fraud warning on a charge billing did not sell', async () => {
+		// Given: a Radar early fraud warning on a payment intent no pack payment holds
+		const warn = vi.spyOn(payload.logger, 'warn')
+		// When: Stripe reports it
+		const status = await deliver('radar.early_fraud_warning.created', {
+			id: 'issfr_2',
+			object: 'radar.early_fraud_warning',
+			charge: 'ch_invoice',
+			payment_intent: 'pi_invoice',
+			fraud_type: 'made_with_stolen_card',
+			actionable: true,
+		})
+		// Then: it is acknowledged and an operator is told which charge to review
 		expect(status).toBe(200)
 		expect(warn).toHaveBeenCalledWith(
 			expect.objectContaining({
-				warning: 'issfr_1',
-				charge: 'ch_risky',
-				fraudType: 'made_with_stolen_card',
-				msg: 'Stripe raised an early fraud warning; review the charge and consider refunding it.',
+				provider: 'stripe',
+				warningRef: 'issfr_2',
+				providerRef: 'pi_invoice',
+				msg: 'An early fraud warning arrived for a payment billing did not sell; review the charge at the provider.',
 			}),
 		)
 	})

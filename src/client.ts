@@ -10,7 +10,7 @@ import type { z } from 'zod'
 
 import type { BillingCatalog } from './catalog.js'
 import { planQuote, changeResult } from './changes.js'
-import { callBilling, queryOf } from './client-transport.js'
+import { DEFAULT_TIMEOUT_MS, callBilling, queryOf } from './client-transport.js'
 import {
 	billingSchemas,
 	checkoutResponseSchema,
@@ -31,6 +31,11 @@ export interface BillingClientOptions {
 	 * mounted elsewhere; `/api/billing` by default.
 	 */
 	readonly base?: string
+	/**
+	 * @description Milliseconds to wait for each call before it fails as `UNAVAILABLE`; 15000 by
+	 * default.
+	 */
+	readonly timeoutMs?: number
 }
 
 export { formatMoney, packContents, packPrice, sellingCurrencies } from './storefront.js'
@@ -44,6 +49,16 @@ export { creditsPerPeriodLabel, packLotsLabel, planPriceLabel, priceLabel } from
 export type { Interval, LabelWords, PricedPlan } from './labels.js'
 export { gate } from './gate.js'
 export type { GateCheck, GateReason, GateResult, GateSnapshot } from './gate.js'
+export { canUndoChange, pendingChange, planOptions } from './plan-options.js'
+export type {
+	PendingAccount,
+	PendingChange,
+	PlanOption,
+	PlanOptionPlan,
+	PlanOptionsAccount,
+	PlanOptionState,
+	UndoAccount,
+} from './plan-options.js'
 export { PAYER_CODES, forwardingFetch, serviceBillingClient } from './service-client.js'
 export type {
 	ServiceBillingClient,
@@ -82,6 +97,7 @@ export function createBillingClient<
 			url: `${base}/${path}`,
 			schema,
 			init: { credentials: 'same-origin' },
+			timeoutMs: settings.timeoutMs ?? DEFAULT_TIMEOUT_MS,
 			...(body === undefined ? {} : { body }),
 		})
 	}

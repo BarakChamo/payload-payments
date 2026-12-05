@@ -36,7 +36,8 @@ function isOpen(state: BalanceState, lot: Lot, now: Date): boolean {
 	return (
 		lot.remaining > 0 &&
 		(lot.expiresAt === undefined || lot.expiresAt > now) &&
-		(lot.payment === undefined || !state.disputed.includes(lot.payment))
+		(lot.payment === undefined ||
+			!(state.disputed.includes(lot.payment) || state.reviewing.includes(lot.payment)))
 	)
 }
 

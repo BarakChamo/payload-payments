@@ -15,6 +15,7 @@ export type { BillingCollectionOptions, BillingPluginOptions } from './plugin.js
 export type { ChargeData, CollectionCharge } from './charges.js'
 export { accountRenamed, roleAccess } from './ports.js'
 export type { ReconcileOptions } from './endpoint-support.js'
+export type { FraudWarnings } from './payment-reviews.js'
 export type {
 	Account,
 	AccountMembership,

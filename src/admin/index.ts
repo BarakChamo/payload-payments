@@ -2,8 +2,9 @@
  * @description `payload-payments/admin`: the account billing overview for Payload 4's admin, a tab
  * on the host's accounts collection that `billingPlugin({ admin: { accountView: true } })`
  * registers. Staff `access.read` allows see the account's plan and subscription, balances by credit
- * type, held reservations (with a release button), newest ledger rows and payments, with links to
- * the full lists and to record an adjustment. React server component; needs `react` and Payload 4.
+ * type, held reservations (with a release button), newest ledger rows and payments (a flagged or
+ * held payment shows its review with a release button), with links to the full lists and to record
+ * an adjustment. React server component; needs `react` and Payload 4.
  */
 
 import type { Payload, PayloadRequest } from 'payload'
@@ -145,7 +146,7 @@ function overviewOf(
 		section(
 			'Payments',
 			table(
-				['When', 'Pack', 'Amount', 'Status', 'Refunded', ''],
+				['When', 'Pack', 'Amount', 'Status', 'Review', 'Refunded', '', ''],
 				overview.payments.map((payment) => [
 					when(payment.createdAt),
 					payment.label,
@@ -153,7 +154,13 @@ function overviewOf(
 					payment.dispute === 'none'
 						? payment.status
 						: `${payment.status}, dispute ${payment.dispute}`,
+					payment.review === 'none' ? '—' : payment.review,
 					String(payment.refunded),
+					payment.review === 'flagged' || payment.review === 'held'
+						? h(ReleaseButton, {
+								url: `${routes.billing}/payments/${encodeURIComponent(payment.reference)}/release-review`,
+							})
+						: '',
 					link(list(slugs.payments, 'reference', payment.reference), 'Open'),
 				]),
 				'No payments.',

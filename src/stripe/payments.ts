@@ -170,6 +170,15 @@ function hintOf(event: Stripe.Event): NoticeHint {
 			? { kind: 'unrelated' }
 			: { kind: 'dispute', providerRef, disputeRef: object.id, state: disputeState(object) }
 	}
+	if (
+		event.type === 'radar.early_fraud_warning.created' &&
+		object.object === 'radar.early_fraud_warning'
+	) {
+		const providerRef = idOf(object.payment_intent ?? null)
+		return providerRef === undefined
+			? { kind: 'unrelated' }
+			: { kind: 'fraudWarning', providerRef, warningRef: object.id }
+	}
 	return { kind: 'unrelated' }
 }
 

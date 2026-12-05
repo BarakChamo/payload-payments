@@ -47,6 +47,19 @@ function fakeFetch(responses: readonly { status: number; body: unknown }[]) {
 	return { fetcher, sent }
 }
 
+/** @description A fetch that never answers until its signal aborts, then rejects with the reason. */
+const hangingFetch: typeof fetch = async (_input, init) =>
+	new Promise((_resolve, reject) => {
+		init?.signal?.addEventListener('abort', () => {
+			// oxlint-disable-next-line typescript/prefer-promise-reject-errors -- the abort reason is a DOMException
+			reject(init.signal?.reason)
+		})
+	})
+
+const failing: typeof fetch = async () => {
+	throw new TypeError('network down')
+}
+
 const reservation = {
 	id: 'hold:1',
 	account: '7',
@@ -192,6 +205,76 @@ describe('serviceBillingClient', () => {
 			'https://cms.example.com/cms/api/billing/reservations/hold%3A1/fail',
 			'users API-Key secret',
 		])
+	})
+})
+
+describe('billing timeouts', () => {
+	it('should report a service call that outlasts timeoutMs as unavailable, with the timeout message', async () => {
+		// Given: a service client over a fetch that never answers, with a 20 ms timeout
+		const billing = serviceBillingClient({
+			baseUrl: 'https://cms.example.com',
+			apiKey: 'secret',
+			fetch: hangingFetch,
+			timeoutMs: 20,
+		})
+		// When: it reads a reservation
+		const result = await billing.reservation('hold:1')
+		// Then: it fails as unavailable, saying billing did not answer in time
+		expect(result).toStrictEqual({
+			ok: false,
+			error: {
+				kind: 'unavailable',
+				code: 'UNAVAILABLE',
+				message: 'Billing did not answer in time.',
+			},
+		})
+	})
+
+	it('should keep the unreachable message for other network failures', async () => {
+		// Given: a fetch that rejects at once
+		// When: the service client calls it
+		const result = await service(failing).reservation('hold:1')
+		// Then: the message is the unreachable one
+		expect(result).toMatchObject({
+			ok: false,
+			error: { kind: 'unavailable', message: 'The billing service is unreachable.' },
+		})
+	})
+
+	it('should pass a signal to fetch, with a default timeout that lets prompt answers through', async () => {
+		// Given: a fetch that records its signal and answers
+		let signal: AbortSignal | null | undefined
+		const fetcher: typeof fetch = async (_input, init) => {
+			signal = init?.signal
+			return Response.json(reservation)
+		}
+		// When: the service client reads a reservation without setting a timeout
+		const result = await service(fetcher).reservation('hold:1')
+		// Then: it succeeded and the call carried a live signal
+		expect(result.ok).toBe(true)
+		expect(signal?.aborted).toBe(false)
+	})
+
+	it('should fail a browser client call that outlasts timeoutMs as UNAVAILABLE', async () => {
+		// Given: a browser client over a fetch that never answers, with a 20 ms timeout
+		const client = createBillingClient(
+			defineBilling({
+				accounts: ['personal'],
+				currency: 'usd',
+				id: 'client',
+				meters: { render: { credits: 1, label: 'Renders', unit: 'video' } },
+				plans: { free: { grants: { credits: 0 }, label: 'Free', limits: {} } },
+			}),
+			hangingFetch,
+			{ timeoutMs: 20 },
+		)
+		// When: it reads a reservation
+		const result = await client.reservation('hold:1')
+		// Then: it fails with the timeout message
+		expect(result).toStrictEqual({
+			ok: false,
+			error: { code: 'UNAVAILABLE', message: 'Billing did not answer in time.' },
+		})
 	})
 })
 
