@@ -135,6 +135,48 @@ describe('early fraud warnings', () => {
 		expect(account.purchased).toBe(0)
 	})
 
+	it('should keep the rest of a held pack frozen after a partial refund, until released', async () => {
+		// Given: a held pack of 120 coins
+		const buyer = await harness.person('partly-refunded')
+		const reference = await harness.walletPack(buyer)
+		await warn(reference, 'w-partial')
+		// When: half its price is refunded
+		const reversed = await paymentOperations(catalog).reverse(harness.payload, {
+			reference,
+			amount: 250,
+			cause: 'refund',
+			eventId: 're-partial',
+		})
+		const whileHeld = await buyer.current()
+		const frozen = await harness.spend(buyer.userId, 1, 'partial-frozen')
+		// Then: a share was reversed, and nothing is spendable while it is held
+		expect(reversed).toStrictEqual({ ok: true, value: 'reversed' })
+		expect([whileHeld.purchased, frozen.status]).toStrictEqual([0, 402])
+		// When: staff release it
+		await release(reference, harness.staff.headers)
+		const released = await buyer.current()
+		const spent = await harness.spend(buyer.userId, 1, 'partial-released')
+		// Then: the share not refunded is spendable
+		expect(released.purchased).toBeGreaterThan(0)
+		expect(released.purchased).toBeLessThan(120)
+		expect(spent.status).toBe(200)
+	})
+
+	it('should freeze only what is left of a pack spent before the warning', async () => {
+		// Given: a pack of 120 coins with 20 spent
+		const buyer = await harness.person('partly-spent')
+		const reference = await harness.walletPack(buyer)
+		const before = await harness.spend(buyer.userId, 20, 'spent-before')
+		// When: a warning holds it
+		await warn(reference, 'w-spent')
+		const frozen = await harness.spend(buyer.userId, 1, 'spent-frozen')
+		// Then: the earlier spend stands, and the 100 left are frozen until release
+		expect([before.status, frozen.status]).toStrictEqual([200, 402])
+		await release(reference, harness.staff.headers)
+		const account = await buyer.current()
+		expect(account.purchased).toBe(100)
+	})
+
 	it('should write nothing for a warning under log', async () => {
 		// Given: a pack and a logger to watch
 		const buyer = await harness.person('logged')
