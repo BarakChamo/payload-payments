@@ -23,14 +23,15 @@ emulator. See [TESTING.md](TESTING.md).
 ## Before you open a pull request
 
 ```bash
-npm run typecheck
-npm run lint
-npm run test:unit
+npm run format                       # oxfmt; `npm run lint:fix` and `npm run lint:md:fix` fix the rest
+npm run check                        # format, markdown, unused code, lint, types, unit and int tests, build
 npm run test:int                     # TEST_DB=postgres or TEST_DB=mongodb to try other databases
 npm run build && npm pack --dry-run  # if you changed exports, dependencies or imports
 npm run test:e2e                     # if you changed anything the dev app shows
 npm run test:payload3                # if you touched anything version-sensitive
 ```
+
+`npm run check:static` runs only the fast checks: oxfmt, rumdl, knip, oxlint and TypeScript.
 
 CI runs all of these on Payload 3 and Payload 4 across SQLite, Postgres and MongoDB, and every check
 must pass before a pull request can merge.
