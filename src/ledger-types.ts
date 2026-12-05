@@ -26,6 +26,7 @@ export type EntryKind =
 	| 'expiry'
 	| 'reversal'
 	| 'dispute'
+	| 'review'
 
 /**
  * @description One persisted ledger entry as the fold reads it. Credits in carry their `lots`;
@@ -51,11 +52,13 @@ export interface LedgerEntry {
 	readonly credits: number
 	readonly lots?: readonly IssuedLot[] | undefined
 	readonly draws?: readonly Draw[] | undefined
-	/** @description The payment a credit-in, reversal or dispute entry belongs to. */
+	/** @description The payment a credit-in, reversal, dispute or review entry belongs to. */
 	readonly payment?: string | undefined
 	/** @description Debt a reversal adds because the credits were already spent. */
 	readonly debt: number
 	readonly dispute?: 'opened' | 'won' | 'lost' | undefined
+	/** @description On a review entry, whether staff review froze the payment's lots or released them. */
+	readonly review?: 'held' | 'released' | undefined
 	/**
 	 * @description On a reservation, when it expires; on an extension, its new expiry. A reservation
 	 * without one expires ten minutes after it was made.
@@ -116,6 +119,8 @@ export interface BalanceState {
 	readonly lots: readonly Lot[]
 	readonly debt: number
 	readonly disputed: readonly string[]
+	/** @description Payments whose lots are frozen for staff review, such as after a fraud warning. */
+	readonly reviewing: readonly string[]
 	readonly holds: Readonly<Record<string, Hold>>
 	/** @description Usage by period key; only the latest periods are kept. */
 	readonly periods: Readonly<Record<string, PeriodTotals>>
@@ -129,6 +134,7 @@ export const EMPTY_BALANCE: BalanceState = {
 	lots: [],
 	debt: 0,
 	disputed: [],
+	reviewing: [],
 	holds: {},
 	periods: {},
 	daily: {},

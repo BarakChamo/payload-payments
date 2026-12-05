@@ -63,6 +63,11 @@ const disputeSchema = z
 	.nullish()
 	.transform((value) => value ?? undefined)
 
+const reviewSchema = z
+	.enum(['held', 'released'])
+	.nullish()
+	.transform((value) => value ?? undefined)
+
 /** @description A ledger row as Payload returns it, parsed. */
 export const ledgerRow = z.object({
 	account: relationId,
@@ -85,6 +90,7 @@ export const ledgerRow = z.object({
 	payment: text,
 	debt: numeric,
 	dispute: disputeSchema,
+	review: reviewSchema,
 	reason: text,
 	label: text,
 	offer: text,
@@ -113,6 +119,7 @@ export interface RowData {
 	readonly payment?: string | null
 	readonly debt?: number
 	readonly dispute?: 'opened' | 'won' | 'lost'
+	readonly review?: 'held' | 'released'
 	readonly offer?: string | null
 	readonly label?: string | null
 	readonly issuedBy?: string | null

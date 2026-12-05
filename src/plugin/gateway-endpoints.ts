@@ -85,7 +85,13 @@ async function receive(
 	if (read.value.kind === 'unrelated') {
 		return (await forward(subscriptions, request, notice)) ?? gateway.acknowledgement()
 	}
-	const applied = await applyNotice(request.payload, input.catalog, gateway, read.value)
+	const applied = await applyNotice(
+		request.payload,
+		input.catalog,
+		gateway,
+		read.value,
+		input.fraudWarnings,
+	)
 	return applied.ok ? gateway.acknowledgement() : unsettled(request, gateway, applied.error)
 }
 

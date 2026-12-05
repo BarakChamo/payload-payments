@@ -10,6 +10,7 @@ import type { PayloadRequest } from 'payload'
 import type { PaymentGateway } from '../gateway/index.js'
 import type { BillingCatalog } from '../index.js'
 import { canManage, membershipsOf } from './accounts.js'
+import type { FraudWarnings } from './payment-reviews.js'
 import { allows } from './ports.js'
 import type { BillingAccess, BillingRule } from './ports.js'
 import type { RateSource } from './rates.js'
@@ -40,13 +41,16 @@ export interface BillingEndpointInput {
 	readonly reconcile?: ReconcileOptions | undefined
 	/** @description Rates for catalogs that convert prices; absent, only explicit prices sell. */
 	readonly rates?: RateSource | undefined
+	/** @description What a provider's early fraud warning does to its payment; `log` by default. */
+	readonly fraudWarnings?: FraudWarnings | undefined
 }
 
 export const fail = (status: number, code: string, message: string) =>
 	Response.json({ error: { code, message } }, { status })
 
 /** @description Key prefixes the runtime writes; a caller's key may not claim them. */
-export const RESERVED_KEYS = /^(?:hold|outcome|stripe|offer|payment|reverse|dispute|expire):/u
+export const RESERVED_KEYS =
+	/^(?:hold|outcome|stripe|offer|payment|reverse|dispute|review|expire):/u
 
 export async function bodyOf(request: PayloadRequest): Promise<unknown> {
 	await addDataAndFileToRequest(request)

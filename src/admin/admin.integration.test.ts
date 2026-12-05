@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { accountOverview } from '../plugin/account-overview.js'
 import { bootCredits, catalog } from '../plugin/credits-test-support.js'
 import type { CreditsHarness } from '../plugin/credits-test-support.js'
+import { paymentOperations } from '../plugin/payments.js'
 import { AccountBillingView } from './index.js'
 
 let harness: CreditsHarness
@@ -100,6 +101,23 @@ describe('AccountBillingView', () => {
 		expect(html).toContain(
 			`/admin/collections/billing-ledger?where[account][equals]=${buyer.account}`,
 		)
+	})
+
+	it('should show a held payment’s review with a release action', async () => {
+		// Given: a pack paid through the wallet and held after a fraud warning
+		const buyer = await harness.person('dee')
+		const reference = await harness.walletPack(buyer)
+		await paymentOperations(catalog).review(harness.payload, {
+			reference,
+			warningRef: 'w-admin',
+			mode: 'hold',
+		})
+		// When: staff open the account's billing tab
+		const html = await rendered(buyer.account, harness.staff.headers)
+		// Then: the payment shows as held, with a release button (no reservation is held)
+		expect(html).toContain('<td>held</td>')
+		expect(html).toContain('Nothing held.')
+		expect(html).toContain('Release')
 	})
 
 	it('should refuse a member who is not staff', async () => {

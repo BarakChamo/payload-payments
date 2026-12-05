@@ -33,6 +33,10 @@ const paymentRow = z.object({
 	amount: z.number(),
 	refunded: z.number().nullish(),
 	dispute: z.enum(['none', 'open', 'won', 'lost']),
+	review: z
+		.enum(['none', 'flagged', 'held', 'released'])
+		.nullish()
+		.transform((value) => value ?? 'none'),
 	credits: z.number(),
 	createdAt: z.coerce.date(),
 	confirmedAt: z.coerce.date().nullish(),
@@ -128,6 +132,32 @@ export async function ledgerPage(
 	}
 }
 
+/** @description A stored payment as members see it. */
+function summaryOf(document: unknown): PaymentSummary {
+	const row = paymentRow.parse(document)
+	return {
+		...row,
+		refunded: row.refunded ?? 0,
+		createdAt: row.createdAt.toISOString(),
+		confirmedAt: row.confirmedAt?.toISOString() ?? null,
+	}
+}
+
+/** @description The payment with this reference as members see it, if there is one. */
+export async function paymentSummary(
+	payload: Payload,
+	reference: string,
+): Promise<PaymentSummary | undefined> {
+	const found = await payload.find({
+		collection: slugsOf(payload).payments,
+		depth: 0,
+		limit: 1,
+		overrideAccess: true,
+		where: { reference: { equals: reference } },
+	})
+	return found.docs[0] === undefined ? undefined : summaryOf(found.docs[0])
+}
+
 /** @description A page of the account's payments, newest first; pages count from 1. */
 export async function paymentsPage(
 	payload: Payload,
@@ -144,15 +174,7 @@ export async function paymentsPage(
 		sort: '-createdAt',
 		where: { account: { equals: account } },
 	})
-	const payments = found.docs.map((document): PaymentSummary => {
-		const row = paymentRow.parse(document)
-		return {
-			...row,
-			refunded: row.refunded ?? 0,
-			createdAt: row.createdAt.toISOString(),
-			confirmedAt: row.confirmedAt?.toISOString() ?? null,
-		}
-	})
+	const payments = found.docs.map((document) => summaryOf(document))
 	return { payments, nextCursor: found.hasNextPage ? String(number + 1) : null }
 }
 

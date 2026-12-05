@@ -3,7 +3,7 @@
  * checkout for a pending payment, and settles payments by asking the gateway what happened (a
  * lookup), never by trusting a notice: from a notice, or from a reconcile run for payments whose
  * notice never came. Refund and dispute notices, which the gateway verified, reverse or freeze a
- * payment once per refund or dispute state.
+ * payment once per refund or dispute state, and a fraud warning can flag or freeze it for review.
  */
 
 import { err, ok } from '@tenets/result'
@@ -22,6 +22,7 @@ import {
 	setPayment,
 } from './payment-records.js'
 import type { PaymentError, PaymentRecord } from './payment-records.js'
+import type { FraudWarnings } from './payment-reviews.js'
 import { lateAfter, paymentOperations } from './payments.js'
 
 /** @description What settling a payment did. */
@@ -137,7 +138,7 @@ async function noticedPayment(
 }
 
 /** @description What a notice did, for the webhook to answer and log. */
-export type NoticeOutcome = Settlement | 'reversed' | 'disputed' | 'ignored'
+export type NoticeOutcome = Settlement | 'reversed' | 'disputed' | 'reviewed' | 'ignored'
 
 /**
  * @description Tells an operator about a refund or dispute of money billing did not take, such as a
@@ -147,9 +148,16 @@ export type NoticeOutcome = Settlement | 'reversed' | 'disputed' | 'ignored'
 function logUnsold(
 	payload: Payload,
 	provider: string,
-	hint: Extract<NoticeHint, { kind: 'refund' | 'dispute' }>,
+	hint: Extract<NoticeHint, { kind: 'refund' | 'dispute' | 'fraudWarning' }>,
 ) {
-	if (hint.kind === 'dispute') {
+	if (hint.kind === 'fraudWarning') {
+		payload.logger.warn({
+			provider,
+			warningRef: hint.warningRef,
+			providerRef: hint.providerRef,
+			msg: 'An early fraud warning arrived for a payment billing did not sell; review the charge at the provider.',
+		})
+	} else if (hint.kind === 'dispute') {
 		payload.logger.warn({
 			provider,
 			disputeRef: hint.disputeRef,
@@ -170,7 +178,8 @@ function logUnsold(
 
 /**
  * @description Applies a verified notice. A payment notice settles the payment through a lookup; a
- * succeeded refund reverses its share once; a decided dispute state is recorded once. Notices about
+ * succeeded refund reverses its share once; a decided dispute state is recorded once; a fraud
+ * warning is logged, or flags or holds its payment as `fraudWarnings` says. Notices about
  * payments billing did not start, refunds not yet succeeded and undecided disputes are ignored.
  */
 export async function applyNotice(
@@ -178,6 +187,7 @@ export async function applyNotice(
 	catalog: BillingCatalog,
 	gateway: PaymentGateway,
 	hint: Exclude<NoticeHint, { kind: 'unrelated' }>,
+	fraudWarnings: FraudWarnings = 'log',
 ): Promise<Result<NoticeOutcome, SettleError>> {
 	if (hint.kind === 'payment') {
 		const payment = await noticedPayment(payload, gateway, hint)
@@ -191,6 +201,23 @@ export async function applyNotice(
 		return ok('ignored')
 	}
 	const operations = paymentOperations(catalog)
+	if (hint.kind === 'fraudWarning') {
+		if (fraudWarnings === 'log') {
+			payload.logger.warn({
+				provider: gateway.provider,
+				warningRef: hint.warningRef,
+				payment: payment.reference,
+				msg: 'The provider raised an early fraud warning; review the charge and consider refunding it.',
+			})
+			return ok('ignored')
+		}
+		const reviewed = await operations.review(payload, {
+			reference: payment.reference,
+			warningRef: hint.warningRef,
+			mode: fraudWarnings,
+		})
+		return reviewed.ok ? ok('reviewed') : reviewed
+	}
 	if (hint.kind === 'refund') {
 		if (!hint.succeeded) {
 			return ok('ignored')

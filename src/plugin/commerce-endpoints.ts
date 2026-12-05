@@ -37,6 +37,7 @@ import { purchaseOffer } from './offers.js'
 import { createPayment, paymentByReference, paymentOperations } from './payments.js'
 import type { PaymentRecord } from './payments.js'
 import { quoteIn } from './rates.js'
+import { reviewEndpoints } from './review-endpoints.js'
 import { isTransientConflict, retryTransient } from './write-conflicts.js'
 
 /** @description The payment kind for money staff record by hand; it has no gateway. */
@@ -355,6 +356,7 @@ export function commerceEndpoints(input: BillingEndpointInput): Endpoint[] {
 			method: 'post',
 			path: '/payments/:reference/refund',
 		},
+		...reviewEndpoints(input),
 		...gatewayEndpoints(input),
 	]
 }

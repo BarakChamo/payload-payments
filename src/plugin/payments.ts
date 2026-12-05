@@ -3,7 +3,8 @@
  * created pending with a snapshot of its quote (pack, grants, amount, currency, rate), so a
  * confirmed payment grants what the buyer was shown even after the catalog or rates change.
  * Confirmation issues its lots once; refunds and chargebacks reverse a share of them, keyed by the
- * provider's event; a dispute freezes them until it closes. The ledger is the record of credits;
+ * provider's event; a dispute freezes them until it closes, and so can a fraud warning until
+ * staff release the payment. The ledger is the record of credits;
  * this collection is the record of money, and its `refunded` total is recomputed from the reversal
  * rows.
  */
@@ -23,6 +24,7 @@ import {
 } from './payment-records.js'
 import type { PaymentError, PaymentRecord } from './payment-records.js'
 import { reverse } from './payment-reversals.js'
+import { releaseReview, review } from './payment-reviews.js'
 import { issueCredits } from './purchases.js'
 
 export { createPayment, paymentByReference } from './payment-records.js'
@@ -170,6 +172,14 @@ export interface PaymentOperations {
 		payload: Payload,
 		input: Parameters<typeof dispute>[2],
 	) => ReturnType<typeof dispute>
+	readonly review: (
+		payload: Payload,
+		input: Parameters<typeof review>[1],
+	) => ReturnType<typeof review>
+	readonly releaseReview: (
+		payload: Payload,
+		input: Parameters<typeof releaseReview>[1],
+	) => ReturnType<typeof releaseReview>
 	readonly byProviderRef: (
 		payload: Payload,
 		provider: string,
@@ -184,6 +194,8 @@ export function paymentOperations(catalog: BillingCatalog): PaymentOperations {
 		fail,
 		reverse: async (payload, input) => reverse(payload, catalog, input),
 		dispute: async (payload, input) => dispute(payload, catalog, input),
+		review,
+		releaseReview,
 		byProviderRef: paymentByProviderRef,
 	}
 }
