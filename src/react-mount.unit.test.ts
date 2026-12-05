@@ -8,12 +8,11 @@
 import { ok } from '@tenets/result'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import type { Root } from 'react-dom/client'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import type { AccountsResponse } from './http.js'
 import { createBillingHooks } from './react.js'
-
-Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
 
 const snapshot: AccountsResponse = {
 	payerId: null,
@@ -33,20 +32,24 @@ function counted() {
 	return { loads, BillingProvider: hooks.BillingProvider }
 }
 
-let unmount = () => {}
+const mounted: Root[] = []
+
+beforeAll(() => {
+	Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true)
+})
 
 afterEach(() => {
 	act(() => {
-		unmount()
+		for (const root of mounted.splice(0)) {
+			root.unmount()
+		}
 	})
 })
 
 /** @description Mounts `element` in a fresh container and lets its effects and loads settle. */
 async function mount(element: ReturnType<typeof createElement>) {
 	const root = createRoot(document.createElement('div'))
-	unmount = () => {
-		root.unmount()
-	}
+	mounted.push(root)
 	await act(async () => {
 		root.render(element)
 	})
@@ -71,7 +74,7 @@ describe('BillingProvider in the browser', () => {
 		await mount(createElement(seeded.BillingProvider, { initial: ok(snapshot) }))
 		// When: the window regains focus
 		await act(async () => {
-			window.dispatchEvent(new Event('focus'))
+			globalThis.dispatchEvent(new Event('focus'))
 		})
 		// Then: it loaded once
 		expect(seeded.loads.count).toBe(1)
