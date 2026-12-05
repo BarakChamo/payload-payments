@@ -14,8 +14,8 @@ import type { Payload } from 'payload'
 import { createBillingClient } from 'payload-payments/client'
 import { createAccountAccess, DEFAULT_SLUGS, saveCustomerRef } from 'payload-payments/plugin'
 import { USER_HEADER } from 'payload-payments/plugin/testing'
-import { planLookupKey, syncStripeCatalog } from 'payload-payments/stripe'
-import { Stripe } from 'stripe'
+import { planLookupKey, stripeClient, syncStripeCatalog } from 'payload-payments/stripe'
+import type { Stripe } from 'stripe'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
@@ -45,7 +45,7 @@ describe.skipIf(!sandbox)('the Stripe example in a Stripe sandbox', () => {
 	let payload: Payload
 
 	beforeAll(async () => {
-		stripe = new Stripe(secretKey)
+		stripe = stripeClient({ secretKey })
 		await syncStripeCatalog(stripe, catalog)
 		payload = await bootExample(async (db) =>
 			stripeExampleConfig({ db, stripe: { secretKey, webhookSecret: WEBHOOK_SECRET } }),
@@ -159,8 +159,17 @@ describe.skipIf(!sandbox)('the Stripe example in a Stripe sandbox', () => {
 			const plan = await buyer.client.checkoutPlan(buyer.account, 'pro', false)
 			const pack = await buyer.client.buyPack(buyer.account, 'boost')
 			const portal = await buyer.client.openPortal(buyer.account)
-			// Then: a second sync created nothing, and Stripe hosted each session
+			// Then: a second sync created nothing new, kept billing's portal configuration, and Stripe
+			// hosted each session
 			expect(again).toMatchObject({ products: [], prices: [], meters: [] })
+			invariant(again.portalConfiguration !== null, 'The sync keeps a portal configuration.')
+			const configuration = await stripe.billingPortal.configurations.retrieve(
+				again.portalConfiguration,
+			)
+			expect(configuration.features).toMatchObject({
+				subscription_update: { enabled: false },
+				subscription_cancel: { enabled: true, mode: 'at_period_end' },
+			})
 			expect(plan.ok && plan.value.url).toMatch(/^https:\/\/checkout\.stripe\.com\//u)
 			expect(pack.ok && pack.value.url).toMatch(/^https:\/\/checkout\.stripe\.com\//u)
 			expect(portal.ok && portal.value.url).toMatch(/^https:\/\/billing\.stripe\.com\//u)
