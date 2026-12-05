@@ -6,6 +6,10 @@ exclude = [
 	".claude",
 	".openhands",
 	".trail",
+	# Agent instruction files trail writes and rewrites.
+	"AGENTS.md",
+	"GEMINI.md",
+	".github/copilot-instructions.md",
 	".tmp",
 	"dist",
 	"node_modules",
