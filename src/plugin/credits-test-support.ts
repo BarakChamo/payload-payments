@@ -129,19 +129,19 @@ export const accountOf = (id: string) => ({
  */
 export async function bootCredits(
 	billing: BillingCatalog = catalog,
-	extra: Pick<Parameters<typeof testPayload>[1] & object, 'host'> = {},
+	extra: Pick<Parameters<typeof testPayload>[1] & object, 'host' | 'charges'> = {},
 ) {
 	const wallet = testGateway(walletOptions)
 	const payload = await testPayload(billing, { payments: [wallet.gateway], seedPacks: packs, ...extra })
 
 	async function call(
 		path: string,
-		init: { body?: unknown; headers?: Record<string, string> } = {},
+		init: { body?: unknown; headers?: Record<string, string>; method?: string } = {},
 	) {
 		const request = new Request(`http://localhost/api${path}`, {
 			...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
 			headers: { 'content-type': 'application/json', host: 'localhost', ...init.headers },
-			method: init.body === undefined ? 'GET' : 'POST',
+			method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
 		})
 		const response = await handleEndpoints({ config: payload.config, request })
 		const json: unknown = await response.json()

@@ -33,6 +33,8 @@ export async function testPayload(
 		readonly subscriptions?: SubscriptionProvider
 		/** @description The host's own collections, endpoints and boot step. */
 		readonly host?: TestHostOptions['host']
+		/** @description Collections whose writes billing charges for. */
+		readonly charges?: TestHostOptions['charges']
 	} = {},
 ): Promise<Payload> {
 	const database = await createTestDatabase()
@@ -46,6 +48,7 @@ export async function testPayload(
 			seedPacks: options.seedPacks,
 			subscriptions: options.subscriptions,
 			host: options.host,
+			charges: options.charges,
 		}),
 	})
 	cleanups.set(payload, database.cleanup)

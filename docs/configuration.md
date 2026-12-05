@@ -38,6 +38,7 @@ billingPlugin({
 | `collections`   | `Partial<Record<BillingCollection, BillingCollectionOptions>>` | `{}`  | Slugs and overrides per collection. See [Collections](#collections).                                                                 |
 | `endpoints`     | `{ basePath?: string }`                                 | `/billing`   | Where the endpoints are mounted under Payload's API route.                                                                            |
 | `admin`         | `{ group?: string }`                                    | `Billing`    | The admin navigation group of the billing collections.                                                                                |
+| `charges`       | `Record<slug, CollectionCharge>`                        | `{}`         | Host collections whose creates pay for their work. See [Charged collections](#charged-collections).                                  |
 | `disabled`      | `boolean`                                               | `false`      | Installs the collections, so the schema does not change, but no endpoints and no pack seeding.                                       |
 
 The plugin throws an `InvariantError` at config build when:
@@ -193,6 +194,52 @@ REST API, the collections follow `access`:
   next read;
 - payments, subscriptions, customers and paid periods are read-only (`read`);
 - credit packs and access grants are edited by `catalog`.
+
+## Charged collections
+
+`charges` makes creating a document in one of your collections pay for the work it records. Billing
+adds its hooks after yours.
+
+```ts
+billingPlugin({
+	// ...
+	charges: {
+		// The API reserved a render; saving its result captures the reservation.
+		renders: {
+			mode: 'reservation',
+			meter: 'render',
+			key: (data) => `render:${data.job}`,
+		},
+		// Saving an export charges for its pages.
+		exports: {
+			mode: 'debit',
+			meter: 'render',
+			quantity: (data) => data.pages,
+			key: (data) => `export:${data.job}`,
+			account: (data) => data.team, // optional
+		},
+	},
+})
+```
+
+**Reservation mode.** The create names a reservation, made earlier by `POST <base>/debit` with
+`reserve` or by `reserve`, in the hidden virtual field `billingReservation` (rename it with
+`field`). Billing refuses the write unless the reservation is held, was made for `key(data)` on the
+same meter, and belongs to the write's payer. It then captures the reservation in the write's
+transaction: all of it, or `quantity(data)` units. A failed write leaves the reservation to its
+owner, who fails or releases it, or it lapses.
+
+**Debit mode.** Billing charges `quantity` units (1 by default) to the payer under `key(data)` in
+the write's transaction, so a rolled-back write is not charged and a repeated key is charged once. A
+refused charge refuses the write with the debit's status: 402 `INSUFFICIENT_CREDITS`, 403
+`FEATURE_LOCKED`, 429 `QUOTA_EXHAUSTED`, and so on. On a database without transactions billing
+reserves instead (`ttlMinutes`, `onFailure`), captures once the write is stored, and releases the
+reserve when the write fails over REST. Otherwise the reserve fails when it lapses: expiry is
+failure.
+
+**Who pays.** `account(data, req)` when it returns an account. Otherwise a member's write is paid by
+their session's payer. A write by staff, the service account or server code (no user) is paid by
+the reservation's account, and in debit mode it must name an account. The key check always applies.
 
 ## Endpoints
 
