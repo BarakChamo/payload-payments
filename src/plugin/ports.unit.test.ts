@@ -8,6 +8,9 @@ import { describe, expect, it } from 'vitest'
 
 import { defineBilling } from '../catalog.js'
 import { BillingContext, CONTEXT_KEY, catalogOf } from './ports.js'
+import { DEFAULT_SLUGS } from './slugs.js'
+import { testAccounts } from './testing/accounts.js'
+import { testAccess } from './testing/host.js'
 
 const catalog = defineBilling({
 	accounts: ['personal'],
@@ -24,8 +27,8 @@ describe('catalogOf', () => {
 	it('should find a context made by another copy of the plugin', () => {
 		// Given: a context from this copy, and its fields copied onto an object no class of ours made,
 		// as another module copy's instance looks from here
-		const context = Reflect.construct(BillingContext, [{}, {}, {}, undefined, catalog])
-		const otherCopy = Object.create(null)
+		const context = new BillingContext(testAccounts, testAccess, DEFAULT_SLUGS, undefined, catalog)
+		const otherCopy: Record<PropertyKey, unknown> = {}
 		for (const key of Reflect.ownKeys(context)) {
 			Reflect.set(otherCopy, key, Reflect.get(context, key))
 		}
