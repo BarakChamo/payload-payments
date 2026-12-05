@@ -18,8 +18,8 @@ const client = createBillingClient(catalog) // same-origin, under /api/billing
 | `options` | `{ base: '/api/billing' }`  | `base` is the billing routes' path or URL: Payload's API route plus the plugin's `basePath`.            |
 
 Requests are sent with `cache: 'no-store'` and `credentials: 'same-origin'`. Every method resolves
-to a `Result`, never throws: `{ ok: true, value }`, or `{ ok: false, error: { code, message } }`
-with the route's error, `UNAVAILABLE` when billing could not be reached, or `INVALID_RESPONSE` when
+to a `Result`, never throws: `{ ok: true, value }`, or `{ ok: false, error: { code, message,
+status? } }` with the route's error and HTTP status, `UNAVAILABLE` when billing could not be reached, or `INVALID_RESPONSE` when
 the response does not match your catalog.
 
 ### Signed-in calls (browser)
@@ -34,7 +34,22 @@ the response does not match your catalog.
 | `openPortal(accountId, returnUrl?)`                  | `POST subscriptions/portal` → `{ url }` |
 | `previewChange(accountId, plan)`                     | `POST plan-change` (preview)           |
 | `changePlan({ accountId, operation: 'confirm', token })` or `changePlan({ accountId, operation: 'undo' })` | `POST plan-change` |
-| `reservation(id)`                                    | `GET reservations/:id`                 |
+| `reservation(id)`                                    | `GET reservations/:id` → status, expiry, `released` |
+| `ledger(accountId, { cursor?, limit? })`             | `GET accounts/:id/ledger`              |
+| `payments(accountId, { cursor?, limit? })`           | `GET accounts/:id/payments`            |
+| `subscription(accountId)`                            | `GET accounts/:id/subscription`        |
+
+`ledger` and `payments` answer a page with `nextCursor`; pass it back as `cursor` for the next one.
+
+Rendering on the server for a signed-in request, wrap fetch with `forwardingFetch(request.headers)`.
+It carries the request's cookie, authorization and origin, and leaves redirects to the app. Give the
+client an absolute `base`:
+
+```ts
+const client = createBillingClient(catalog, forwardingFetch(await headers()), {
+	base: 'https://cms.example.com/api/billing',
+})
+```
 
 ```ts
 const bought = await client.buyPack(accountId, 'starter', { currency: 'eur' })
@@ -45,48 +60,81 @@ if (bought.ok) {
 
 ### Service calls (server)
 
-A server whose transport carries credentials that pass `access.usage` also charges for work:
-
-| Method                | Route          |
-| --------------------- | -------------- |
-| `debit(request)`      | `POST debit`   |
-| `release(reservation)`| `POST release` |
+`serviceBillingClient` is for a server holding the service account's key, such as an API that runs
+the work billing charges for. It needs no catalog:
 
 ```ts
-const service = createBillingClient(
-	catalog,
-	async (input, init) => {
-		const headers = new Headers(init?.headers)
-		headers.set('authorization', `users API-Key ${process.env.BILLING_SERVICE_KEY}`)
-		return fetch(input, { ...init, headers })
-	},
-	{ base: 'https://cms.example.com/api/billing' },
-)
+import { serviceBillingClient } from 'payload-payments/client'
 
-const charged = await service.debit({
+const billing = serviceBillingClient({
+	baseUrl: 'https://cms.example.com',
+	apiKey: process.env.BILLING_SERVICE_KEY,
+	header: 'x-api-key', // the default; the header your Payload auth reads the key from
+	base: '/api/billing', // the default
+})
+
+const reserved = await billing.reserve({
 	userId,
 	accountId,
-	key: `export:${exportId}`,
-	meter: 'export',
-	quantity: 1,
-	reserve: true,
+	key: `render:${renderId}`,
+	meter: 'render',
+	quantity: 4,
+	ttlMinutes: 20,
+	onFailure: 'release',
 })
-if (!charged.ok) {
-	// charged.error.code is one of DEBIT_ERROR_CODES, or UNAVAILABLE / INVALID_RESPONSE
+if (!reserved.ok) {
+	if (reserved.error.kind === 'payer') {
+		// INSUFFICIENT_CREDITS, FEATURE_LOCKED, QUOTA_EXHAUSTED or KEY_CONFLICT: show it to the user
+	} else {
+		// billing is unavailable (error.code and error.status say why): retry or report
+	}
 }
 
-// ...the work failed: return the held credits.
-if (charged.ok && charged.value.reservation !== undefined) {
-	await service.release(charged.value.reservation)
-}
+// ...the work finished with one render: keep one, refund the rest.
+await billing.capture(reserved.value.reservation, { quantity: 1 })
+// ...or it failed: apply the reservation's policy.
+await billing.fail(reserved.value.reservation)
 ```
 
-How the service authenticates is up to your Payload auth: the example uses a Payload API key on a
-`users` collection with `useAPIKey` enabled. Whatever passes your `access.usage` rule works.
+| Method                               | Route                              |
+| ------------------------------------ | ---------------------------------- |
+| `charge(request)`                    | `POST debit`                       |
+| `reserve(request)`                   | `POST debit` with `reserve: true`  |
+| `capture(id, { quantity? })`         | `POST reservations/:id/capture`    |
+| `release(id)`                        | `POST reservations/:id/release`    |
+| `fail(id)`                           | `POST reservations/:id/fail`       |
+| `extend(id, ttlMinutes)`             | `POST reservations/:id/extend`     |
+| `reservation(id)`                    | `GET reservations/:id`             |
+
+Errors carry `kind`: `'payer'` for the codes in `PAYER_CODES`, the payer's own situation, and
+`'unavailable'` for everything else, an unknown meter and an unreachable server included.
+
+How the service authenticates is up to your Payload auth. Whatever passes your `access.usage` rule
+works, such as a Payload API key on a `users` collection with `useAPIKey` enabled (send it as
+`header: 'authorization'` with `apiKey: 'users API-Key <key>'`).
+
+`createBillingClient` still has `debit`, `release`, `capture`, `fail` and `extend` for a transport
+that carries the service's credentials.
 
 To capture a reservation when the work's result is saved, call `captureReservation(req, operation,
 key)` from `payload-payments/plugin` in the hook that saves it, with the same request, so the
 capture commits with the result. `operation` is the debit's `key`, and `key` is the reservation id.
+
+## Gating on the snapshot
+
+`gate(snapshot, check, accountId?)` says whether the account snapshot allows an action, so a UI
+can hide or disable it before calling the server. It checks the payer unless you pass an account.
+
+```ts
+gate(snapshot, { feature: 'css_export' }) // { allowed: true }
+gate(snapshot, { plan: ['pro', 'team'] }) // { allowed: false, reason: 'PLAN_REQUIRED' }
+gate(snapshot, { meter: 'render', quantity: 4 })
+```
+
+For one unit of a meter it takes the server's own answer. For more units it also checks today's
+limit, the plan's allowance and the credits. Possible reasons: `FEATURE_LOCKED`, `PLAN_REQUIRED`,
+`QUOTA_EXHAUSTED`, `INSUFFICIENT_CREDITS`, `UNKNOWN_METER` and `NO_ACCOUNT`. An active access grant
+counts toward a plan gate. The server still decides; the gate is for display.
 
 ## Storefront helpers
 
@@ -98,6 +146,13 @@ Pure functions over the account snapshot, also exported from `payload-payments/c
 | `packPrice(snapshot, pack, currency)`     | `{ kind: 'fixed', amount }`, `{ kind: 'converted' }` (priced at checkout), or `undefined`. |
 | `formatMoney(amount, currency, locale?)`  | Minor units formatted by the currency's own digits: cents, or whole yen.                   |
 | `packContents(grants, locale?)`           | What a pack issues, such as `1,500 Credits + 250 Bonus credits (expire after 90 days)`.    |
+| `planPriceLabel(plan, { annual, currency, labels?, locale? })` | `Pro · $9.00/month`, `Pro · monthly only` without an annual price, or `Pro` without a price. |
+| `packLotsLabel(pack, { labels? })`        | ` (100 credits + 50 bonus, 30-day)`, or `''` for a single lot that never expires.         |
+| `priceLabel(amount, currency, { interval?, labels?, locale? })` | `$9.00/month`.                                                       |
+| `creditsPerPeriodLabel(credits, { interval?, labels? })` | `· 500 credits/month`.                                                   |
+
+The `labels` bag replaces the words (`month`, `year`, `monthlyOnly`, `day`, `credits`) for
+translation. Calls to action such as `Review …` and `Invitation only` stay your app's strings.
 
 ```ts
 const snapshot = (await client.getAccounts()).value
