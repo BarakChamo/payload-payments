@@ -72,6 +72,7 @@ describe('early fraud warnings', () => {
 		await expect(kindsOf(buyer.account)).resolves.toStrictEqual(['purchase', 'spend'])
 	})
 
+	// @lat: [[tests#Fraud reviews#Held pack frozen until release]]
 	it('should freeze a held pack until staff release it', async () => {
 		// Given: a pack of 120 coins paid through the wallet
 		const buyer = await harness.person('held')
@@ -95,6 +96,7 @@ describe('early fraud warnings', () => {
 		expect([account.purchased, spent.status]).toStrictEqual([120, 200])
 	})
 
+	// @lat: [[tests#Fraud reviews#Warning applied once and never reopened]]
 	it('should apply a replayed warning once and never reopen a released payment', async () => {
 		// Given: a held pack that staff released
 		const buyer = await harness.person('replayed')
@@ -114,6 +116,7 @@ describe('early fraud warnings', () => {
 		expect(account.purchased).toBe(120)
 	})
 
+	// @lat: [[tests#Fraud reviews#Refund reverses a held payment directly]]
 	it('should reverse a held payment on a refund without releasing it first', async () => {
 		// Given: a held pack
 		const buyer = await harness.person('refunded')

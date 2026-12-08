@@ -124,6 +124,7 @@ describe('charging and reserving', () => {
 })
 
 describe('ending a reservation', () => {
+	// @lat: [[tests#Reservations#Capture once and replay]]
 	it('should capture all of a reservation once, and replay a repeat', async () => {
 		// Given: four reserved renders
 		const buyer = await funded('kay')
@@ -139,6 +140,7 @@ describe('ending a reservation', () => {
 		await expect(buyer.purchased()).resolves.toBe(116)
 	})
 
+	// @lat: [[tests#Reservations#Partial capture returns the rest]]
 	it('should keep only the units a partial capture names and return the rest', async () => {
 		// Given: four reserved renders
 		const buyer = await funded('lin')
@@ -161,6 +163,7 @@ describe('ending a reservation', () => {
 		await expect(buyer.purchased()).resolves.toBe(120)
 	})
 
+	// @lat: [[tests#Reservations#Failure policy applied on failure]]
 	it('should keep what the failure policy says when the work fails', async () => {
 		// Given: two reservations of four renders, one refunding on failure and one keeping a render
 		const buyer = await funded('nan')
@@ -179,6 +182,7 @@ describe('ending a reservation', () => {
 		await expect(buyer.purchased()).resolves.toBe(119)
 	})
 
+	// @lat: [[tests#Reservations#Different ending refused]]
 	it('should refuse a different ending once a reservation has ended', async () => {
 		// Given: four reserved renders, released
 		const buyer = await funded('ola')

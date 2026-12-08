@@ -119,6 +119,7 @@ async function raceSpends(account: Awaited<ReturnType<typeof fundedAccount>>) {
 }
 
 describe.skipIf(!transactional)('offers in a transaction', () => {
+	// @lat: [[tests#Concurrency#Offer is all or nothing]]
 	it('should leave neither the debit nor the grant when the grant write fails', async () => {
 		// Given: an account with 120 credits and a grant write that fails
 		const account = await fundedAccount('atomic', 120)
@@ -139,6 +140,7 @@ describe.skipIf(!transactional)('offers in a transaction', () => {
 })
 
 describe.skipIf(!transactional)('concurrent spends', () => {
+	// @lat: [[tests#Concurrency#Concurrent spends serialize]]
 	it('should serialize concurrent spends on the account sequence', async () => {
 		// Given: an account with 100 credits
 		const account = await fundedAccount('racer', 100)
@@ -181,6 +183,7 @@ async function userExists(id: string) {
 }
 
 describe.skipIf(!transactional)('billing writes inside a host transaction', () => {
+	// @lat: [[tests#Concurrency#Capture inside a host transaction fails rather than commits alone]]
 	it('should fail the capture, not commit it alone, when a concurrent spend takes its position', async () => {
 		// Given: an account with a 10-render reservation, and a host transaction holding its result
 		const account = await fundedAccount('capturer', 100)

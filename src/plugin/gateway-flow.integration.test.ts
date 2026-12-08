@@ -64,6 +64,7 @@ describe('checkout through a gateway', () => {
 })
 
 describe('notices', () => {
+	// @lat: [[tests#Payment decisions#Unpaid notice grants nothing]]
 	it('should decide by the lookup: a notice for an unpaid checkout grants nothing', async () => {
 		// Given: a checkout the buyer has not paid
 		const person = await buyer('Hedy')
@@ -77,6 +78,7 @@ describe('notices', () => {
 		expect(checked?.lastCheckedAt).toBeInstanceOf(Date)
 	})
 
+	// @lat: [[tests#Payment decisions#Down lookup is retried and grants once]]
 	it('should ask the gateway to retry when its lookup is down, and grant once on redelivery', async () => {
 		// Given: a paid checkout, and a gateway whose next lookup fails
 		const person = await buyer('Katherine')
@@ -91,6 +93,7 @@ describe('notices', () => {
 		expect([first, second, await person.purchased()]).toStrictEqual([503, 200, 120])
 	})
 
+	// @lat: [[tests#Payment decisions#Forged notice changes nothing]]
 	it('should refuse a forged notice and change nothing', async () => {
 		// Given: a paid checkout
 		const person = await buyer('Mary')
@@ -102,6 +105,7 @@ describe('notices', () => {
 		expect([status, await person.purchased()]).toStrictEqual([400, 0])
 	})
 
+	// @lat: [[tests#Payment decisions#Late payment grants nothing]]
 	it('should grant nothing for a payment confirmed long after its quote closed', async () => {
 		// Given: a checkout paid two hours after its quote closed
 		const person = await buyer('Radia')
@@ -117,6 +121,7 @@ describe('notices', () => {
 		})
 	})
 
+	// @lat: [[tests#Payment decisions#Unrelated notice goes to the subscription provider]]
 	it('should acknowledge a notice about something else, and hand it to the subscription provider', async () => {
 		// Given: a buyer, and a signed notice from the shared provider about a subscription
 		const person = await buyer('Annie')

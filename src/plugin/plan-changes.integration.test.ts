@@ -53,6 +53,7 @@ describe('changing plans', () => {
 		expect(state.plan).toBe('studio')
 	})
 
+	// @lat: [[tests#Plan changes#Downgrade scheduled at renewal]]
 	it('should schedule a downgrade at renewal, show it, undo it, and apply it when the period renews', async () => {
 		// Given: a paid Studio account
 		const member = await subscribed('Frances', 'studio')
@@ -87,6 +88,7 @@ describe('changing plans', () => {
 		expect(state.cancelsAt).not.toBeNull()
 	})
 
+	// @lat: [[tests#Plan changes#Tampered quote refused]]
 	it('should refuse a tampered quote', async () => {
 		// Given: a paid Pro account and a quote for Studio
 		const member = await subscribed('Annie', 'pro')

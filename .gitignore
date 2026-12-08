@@ -55,3 +55,8 @@ bench-results.txt
 /.agents/skills/
 /.claude/skills/
 /.openhands/skills/
+.lat-build
+.mcp.json
+.pi
+.opencode
+.codex
