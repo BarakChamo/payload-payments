@@ -42,8 +42,10 @@ period end) and amount due with a key derived from the Payload secret
 ([[src/plugin/quote.ts#quoteSecret]]); [[src/plugin/quote.ts#unseal]] rejects tampered tokens and
 those past [[src/plugin/quote.ts#quoteExpiry]] (ten minutes).
 
-On confirm the provider refuses `apply` when the subscription no longer matches `binding`, throwing
-[[src/plugin/quote.ts#ChangeUnavailableError]], which the route answers as 409 `CHANGE_UNAVAILABLE`.
+On confirm, billing first re-checks that the subscription, account and provider still match and the
+change is still allowed; then the provider refuses `apply` when the subscription no longer matches
+`binding`. Either refusal throws [[src/plugin/quote.ts#ChangeUnavailableError]], which the route
+answers as 409 `CHANGE_UNAVAILABLE`.
 
 ## Transitions
 
@@ -55,9 +57,12 @@ Checkout always applies immediately, and cancelling keeps the paid period.
 
 ## Overage
 
-A meter with `overage` bills usage credits cannot cover instead of refusing it, but only when the
-account's live subscription is with a provider that has `reportUsage`.
+A meter with `overage` bills usage credits cannot cover instead of refusing it, but only on
+`POST <base>/debit`, for a debit that is not a reservation, when the account's live subscription is
+with a provider that has `reportUsage`.
 
-Billing records the overage on the ledger row first and calls `reportUsage` once per debit key; a
-reporting failure is logged and the ledger keeps the overage (see
+Server-side charges ([[src/plugin/product-access.ts#createAccountAccess]]), billed jobs and charged
+collections never bill overage: they pass `overageBilling: false` and are refused when credits run
+out. Billing records the overage on the ledger row first and calls `reportUsage` once per debit key;
+a reporting failure is logged and the ledger keeps the overage (see
 [[ledger#Lots and spending order]]).

@@ -147,6 +147,7 @@ function taxedCharge(intent: string, tax: number) {
 }
 
 describe('Stripe reversal webhooks', () => {
+	// @lat: [[tests#Stripe#Stripe refund reversed once]]
 	it('should reverse a refund once across its created, updated and redelivered events', async () => {
 		// Given: a Stripe-paid pack of 100 credits, charged without tax
 		const { account, reference } = await paidPack('refund', 'pi_refund')
@@ -373,6 +374,7 @@ describe('Stripe Checkout sessions', () => {
 		expect([status, record?.status]).toStrictEqual([200, 'failed'])
 	})
 
+	// @lat: [[tests#Stripe#Stripe event decided by lookup]]
 	it('should decide by the lookup, not the event: a session Stripe still holds open grants nothing', async () => {
 		// Given: a pending pack, an event claiming it paid, and Stripe holding the session open
 		const { account, payment } = await pendingPack('claimed')
@@ -514,6 +516,7 @@ describe('Stripe refunds of packs Stripe Tax added tax to', () => {
 })
 
 describe('Stripe webhook endpoint', () => {
+	// @lat: [[tests#Stripe#Unsigned Stripe event refused]]
 	it('should refuse an event without a valid signature', async () => {
 		// Given: a forged refund
 		const body = JSON.stringify({ type: 'refund.created', data: { object: {} } })

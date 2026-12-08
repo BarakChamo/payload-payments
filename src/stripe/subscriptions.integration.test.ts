@@ -234,6 +234,7 @@ describe('Stripe subscription events', () => {
 })
 
 describe('Stripe paid invoices', () => {
+	// @lat: [[tests#Stripe#Paid invoice lines recorded once]]
 	it('should grant paid time and prorated credits once, through a failed invoice and replays', async () => {
 		// Given: a Pro customer whose Studio upgrade was invoiced mid-period
 		const account = await customerAccount(payload, 'Katherine', 'cus_invoices')

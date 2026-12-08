@@ -27,6 +27,8 @@ const formatConfig = {
 		'AGENTS.md',
 		'GEMINI.md',
 		'.github/copilot-instructions.md',
+		// The lat knowledge graph; `lat check` validates it.
+		'lat.md/**',
 		'opencode.json',
 		'.gemini/**',
 		'.tmp/**',

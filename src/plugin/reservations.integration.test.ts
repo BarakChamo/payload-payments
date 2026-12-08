@@ -208,6 +208,7 @@ describe('ending a reservation', () => {
 		})
 	})
 
+	// @lat: [[tests#Reservations#Another account's reservation not found]]
 	it('should not find a reservation for another account', async () => {
 		// Given: four renders reserved by one person, and another person's account
 		const owner = await funded('quinn')

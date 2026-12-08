@@ -80,6 +80,7 @@ describe('payments through another provider', () => {
 		expect([eur.status, usd.status]).toStrictEqual([400, 400])
 	})
 
+	// @lat: [[tests#Payment decisions#Different charge grants nothing]]
 	it('should grant nothing when the provider charged a different amount', async () => {
 		// Given: a pending NGN payment
 		const buyer = await harness.person('wole')
@@ -121,6 +122,7 @@ describe('payments staff record by hand', () => {
 		expect(balance.purchased).toBe(120)
 	})
 
+	// @lat: [[tests#Payment decisions#Concurrent duplicate payment grants once]]
 	it('should grant a pack once when the same payment is sent twice at once', async () => {
 		// Given: a person, and a payment a double-click sends twice
 		const buyer = await harness.person('double')
@@ -134,6 +136,7 @@ describe('payments staff record by hand', () => {
 		expect(balance.purchased).toBe(120)
 	})
 
+	// @lat: [[tests#Payment decisions#Payment key reused elsewhere refused]]
 	it('should refuse a key already used for another account or pack', async () => {
 		// Given: a payment recorded for one person under a key
 		const first = await harness.person('payee')
@@ -176,6 +179,7 @@ describe('staff and service routes', () => {
 	const elsewhere = 'https://attacker.example'
 	const session = { cookie: 'payload-token=session' }
 
+	// @lat: [[tests#Payment decisions#Cross-site staff request refused]]
 	it('should refuse a cookie-carrying request from outside the app, and grant nothing', async () => {
 		// Given: a person, and requests carrying a staff or service session's cookies from another site
 		const buyer = await harness.person('forged')
