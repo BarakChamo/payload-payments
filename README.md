@@ -174,7 +174,7 @@ A debit is paid in a fixed order:
 1. the meter's own allowance for the period
 2. the plan's period credits
 3. credit lots, by priority, then soonest expiry, then oldest
-4. billed overage, when the meter and subscription allow it
+4. billed overage, on a metered `POST /api/billing/debit` when the meter and subscription allow it
 
 Every write takes an **idempotency key**, so a retry replays the first result. Long-running work can
 **reserve** credits and capture them when it succeeds. If the work fails, release them. Unused

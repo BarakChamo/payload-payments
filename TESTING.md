@@ -34,7 +34,7 @@ TEST_DB=mongodb npm run test:int        # integration, MongoDB
 npm test                                # unit + integration
 npm run test:e2e                        # Playwright against the dev app
 npm run test:live                       # Stripe test mode (see below)
-npm run check:static                    # format, markdown, unused code, lint, types
+npm run check:static                    # format, markdown, unused code, lint, knowledge graph, types
 ```
 
 Integration files run one at a time (`fileParallelism: false`). Each file boots one Payload

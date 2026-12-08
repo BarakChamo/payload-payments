@@ -24,14 +24,14 @@ emulator. See [TESTING.md](TESTING.md).
 
 ```bash
 npm run format                       # oxfmt; `npm run lint:fix` and `npm run lint:md:fix` fix the rest
-npm run check                        # format, markdown, unused code, lint, types, unit and int tests, build
+npm run check                        # format, markdown, unused code, lint, knowledge graph, types, unit and int tests, build
 npm run test:int                     # TEST_DB=postgres or TEST_DB=mongodb to try other databases
 npm run build && npm pack --dry-run  # if you changed exports, dependencies or imports
 npm run test:e2e                     # if you changed anything the dev app shows
 npm run test:payload3                # if you touched anything version-sensitive
 ```
 
-`npm run check:static` runs only the fast checks: oxfmt, rumdl, knip, oxlint and TypeScript.
+`npm run check:static` runs only the fast checks: oxfmt, rumdl, knip, oxlint, `lat check` and TypeScript.
 
 CI runs all of these on Payload 3 and Payload 4 across SQLite, Postgres and MongoDB, and every check
 must pass before a pull request can merge.
@@ -56,6 +56,18 @@ to run it; maintainers run it before releases.
   carry keys, signatures or raw provider bodies.
 - **Update the docs.** New options and exports go in the README and `docs/`, and user-visible
   changes get a line in [CHANGELOG.md](CHANGELOG.md).
+- **Keep the knowledge graph current.** `lat.md/` records what billing does and why, linked to the
+  code. When you change behavior it describes, update it in the same pull request.
+  `npm run lint:lat` (part of `npm run check`) validates it, and fails when a test listed in
+  `lat.md/tests.md` loses the `// @lat:` comment above it. The formatter and markdown lint skip
+  `lat.md/`. Optional: `npm i -g lat.md` for `lat search`, and for the Claude Code hooks this repo
+  configures, which call `lat` on every prompt.
+
+## Merging
+
+`main` requires every CI check to pass and the branch to be up to date with `main`. The
+maintainer's pull requests merge automatically once that holds; others are reviewed and merged by
+hand. When `main` moves under an open pull request, update its branch to merge it.
 
 ## License
 

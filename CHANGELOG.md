@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Docs
+
+- Overage is billed only for a metered, non-reserving `POST <basePath>/debit`. Server-side charges
+  (`createAccountAccess`), billed jobs and charged collections fail with `INSUFFICIENT_CREDITS`
+  instead. The README, Concepts and Subscriptions said overage applied to any debit.
+
 ## 0.4.1 (2026-12-05)
 
 ### Fixed

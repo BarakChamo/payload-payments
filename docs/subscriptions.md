@@ -149,6 +149,10 @@ refusing it, when the account's live subscription is with a provider that has `r
 `unitAmount` is in the catalog currency's minor units per unit and may be fractional. Billing
 records the overage on the ledger row and calls `reportUsage` once per debit key.
 
+Only a metered debit through `POST <basePath>/debit` (the route `serviceBillingClient` calls) bills
+overage, and not when it reserves. Server-side charges (`createAccountAccess`), billed jobs and
+charged collections never do: when credits run out they fail with `INSUFFICIENT_CREDITS`.
+
 ## Writing a provider
 
 Start from `testSubscriptions` in `src/plugin/testing/subscriptions.ts`, which implements every
