@@ -1,0 +1,33 @@
+name: Branch cleanup
+
+# Deletes the branches of merged pull requests. Merges that auto-merge makes are attributed to
+# github-actions, and GitHub neither applies "delete head branch" to them nor starts workflows for
+# them, so a schedule does the cleanup. A branch is deleted only while it still points at the commit
+# that was merged, so new work pushed under a reused name is kept.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  delete-merged:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete merged branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr list --repo "$REPO" --state merged --limit 100 \
+            --json headRefName,headRefOid,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | "\(.headRefName) \(.headRefOid)"' |
+          while read -r branch merged; do
+            current=$(gh api "repos/$REPO/git/ref/heads/$branch" --jq .object.sha 2>/dev/null) || continue
+            if [ "$current" = "$merged" ]; then
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$branch" && echo "Deleted $branch"
+            fi
+          done
