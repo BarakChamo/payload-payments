@@ -3,6 +3,7 @@
 import { describeGatewayContract } from './contract-suite.js'
 import { testGateway } from './test-gateway.js'
 
+// @lat: [[tests#Gateway contract#Test gateway meets the contract]]
 describeGatewayContract('the test gateway', () => {
 	const test = testGateway({ currencies: ['ngn', 'usd'] })
 	return {
