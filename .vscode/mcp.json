@@ -1,10 +1,8 @@
 {
-  "servers": {
-    "lat": {
-      "command": "lat",
-      "args": [
-        "mcp"
-      ]
-    }
-  }
+	"servers": {
+		"lat": {
+			"command": "lat",
+			"args": ["mcp"]
+		}
+	}
 }
