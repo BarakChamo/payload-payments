@@ -5,8 +5,9 @@ lat:
 
 # Tests
 
-Specifications of the key tests: the behaviors that, if broken, would corrupt balances, grant unpaid
-credits or charge twice. Suite layout is in [[testing]].
+Specifications of the key tests: behaviors that, if broken, would corrupt balances, grant unpaid
+credits or charge twice, plus the gateway contract and the end-to-end flows. Suite layout is in
+[[testing]].
 
 Each leaf section is tied to exactly one test by an `@lat:` comment beside it.
 
@@ -253,3 +254,70 @@ records the refunded amount on the payment.
 
 Through a failed invoice and replayed paid ones, the open invoice grants nothing and each paid line
 is recorded once, granting the upgraded plan and its prorated credits.
+
+## Gateway contract
+
+Every payment gateway is run through
+[[src/gateway/testing/contract-suite.ts#describeGatewayContract]] ([[gateways#Contract suite]]),
+which checks the eight promises billing relies on.
+
+The suite checks that a gateway opens checkouts on `https:` pages with a checkout id it can look up,
+refuses a malformed request and a currency it does not charge before calling the provider, reports
+open, paid and failed payments about the payment asked, reports a paid payment's real charge in
+lower case with the provider's id for the money, verifies a genuine notice and names its payment,
+refuses a forged signature, and recognises a notice about something else. The suite ships in
+`payload-payments/gateway/testing`, so it carries no tags; each gateway that runs it does.
+
+### Test gateway meets the contract
+
+The deterministic [[src/gateway/testing/test-gateway.ts#testGateway]] passes the suite, so the
+reference implementation that other tests and hosts rely on keeps the contract.
+
+### Stripe gateway meets the contract
+
+[[src/stripe/payments.ts#stripePaymentGateway]] passes the suite over a fake Stripe transport, so
+the built-in gateway keeps the contract without a Stripe account.
+
+### Example gateway meets the contract
+
+The custom gateway example ([[examples/custom-gateway]]) passes the suite, so the walkthrough in
+[[docs/gateways.md]] stays a working gateway.
+
+## End to end
+
+Playwright tests that drive the dev app in a browser ([[test/e2e/billing.e2e.ts]]), on SQLite with
+the test gateway, covering what only the assembled app shows.
+
+### Admin lists collections and seeded packs
+
+Billing's collections appear in the admin, and the seeded credit packs are listed with their
+credits.
+
+### Purchase confirmed by the gateway notice
+
+A customer starts a pack checkout, gets a 32-hex payment reference, pays, and the gateway's notice
+confirms it: the account gains the pack's credits and the payment shows as confirmed in the admin.
+
+### Staff adjustment through the admin form
+
+Staff create a credit adjustment in the ledger collection's admin form, and the account's purchased
+credits rise by that amount.
+
+### Customer cannot read the ledger
+
+A signed-in customer reading the ledger collection over the REST API is refused with 403.
+
+### Forged notice refused end to end
+
+A notice with a forged signature is refused with 400 and grants no credits.
+
+### Reconcile needs the scheduler's secret
+
+The reconcile route refuses a request without the scheduler's secret with 401, and runs with it,
+reporting what it checked and no errors.
+
+### Staff see the account billing tab
+
+Staff opening an account in the admin see its billing tab, with balances, held reservations and a
+link to the full ledger.
+

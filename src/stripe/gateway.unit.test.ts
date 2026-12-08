@@ -40,6 +40,7 @@ const packCheckout = {
 	noticeUrl: 'https://app.example/api/billing/providers/stripe/webhook',
 }
 
+// @lat: [[tests#Gateway contract#Stripe gateway meets the contract]]
 describeGatewayContract('Stripe', () => {
 	const state = { now: session('open') }
 	serve({

@@ -9,6 +9,7 @@ import { describeGatewayContract } from 'payload-payments/gateway/testing'
 import { acmeNotice, fakeAcme } from './fake-acme.js'
 import { acmePay } from './src/acme-pay.js'
 
+// @lat: [[tests#Gateway contract#Example gateway meets the contract]]
 describeGatewayContract('Acme Pay', () => {
 	const acme = fakeAcme()
 	const secretKey = 'sk_acme_test'

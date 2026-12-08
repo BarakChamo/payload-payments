@@ -57,6 +57,7 @@ async function signInAsStaff(page: Page) {
 	await expect(page).not.toHaveURL(/login/u, { timeout: 60_000 })
 }
 
+// @lat: [[tests#End to end#Admin lists collections and seeded packs]]
 test('the admin lists billing’s collections and the seeded credit packs', async ({ page }) => {
 	await signInAsStaff(page)
 	await page.goto('/admin/collections/billing-credit-packs')
@@ -70,6 +71,7 @@ test('the admin lists billing’s collections and the seeded credit packs', asyn
 	}
 })
 
+// @lat: [[tests#End to end#Purchase confirmed by the gateway notice]]
 test('a customer buys a pack and the gateway’s notice confirms it', async ({ page }) => {
 	const context = await customer()
 	const before = await personalAccount(context)
@@ -100,6 +102,7 @@ test('a customer buys a pack and the gateway’s notice confirms it', async ({ p
 	await context.dispose()
 })
 
+// @lat: [[tests#End to end#Staff adjustment through the admin form]]
 test('staff add a credit adjustment through the admin form', async ({ page }) => {
 	const context = await customer()
 	const before = await personalAccount(context)
@@ -124,6 +127,7 @@ test('staff add a credit adjustment through the admin form', async ({ page }) =>
 	await context.dispose()
 })
 
+// @lat: [[tests#End to end#Customer cannot read the ledger]]
 test('a customer cannot read the ledger collection', async () => {
 	const context = await customer()
 	const response = await context.get('/api/billing-ledger')
@@ -131,6 +135,7 @@ test('a customer cannot read the ledger collection', async () => {
 	await context.dispose()
 })
 
+// @lat: [[tests#End to end#Forged notice refused end to end]]
 test('a forged notice is refused and grants nothing', async () => {
 	const context = await http.newContext({ baseURL: baseURL() })
 	const response = await context.post('/api/billing/providers/dev_pay/webhook', {
@@ -141,6 +146,7 @@ test('a forged notice is refused and grants nothing', async () => {
 	await context.dispose()
 })
 
+// @lat: [[tests#End to end#Reconcile needs the scheduler's secret]]
 test('reconcile answers only to the scheduler’s secret', async () => {
 	const context = await http.newContext({ baseURL: baseURL() })
 	const refused = await context.get('/api/billing/payments/reconcile')
@@ -153,6 +159,7 @@ test('reconcile answers only to the scheduler’s secret', async () => {
 	await context.dispose()
 })
 
+// @lat: [[tests#End to end#Staff see the account billing tab]]
 test('staff see an account’s billing tab', async ({ page }) => {
 	const context = await customer()
 	const account = await personalAccount(context)
