@@ -9,11 +9,13 @@ the single adapter that runs the checkout, decision, reversal and reconcile flow
 minimums and checkout expiry range, and four operations: start a checkout, look up a payment, read a
 notice and acknowledge it, plus optional refunds.
 
-The provider name is lower snake case, unique among the host's gateways, and never `manual`
-(reserved for staff-recorded payments). [[src/gateway/define.ts#defineGateway]] validates a gateway
-and its answers; [[src/gateway/fetch.ts#gatewayFetch]] and [[src/gateway/signatures.ts#hmac]] /
-[[src/gateway/signatures.ts#constantTimeEqual]] help write one. A checkout uses the gateway it
-names, or the first that [[src/gateway/contract.ts#sells]] in its currency.
+The provider name should be lower snake case (documented, not checked), must be unique among the
+host's gateways, and is never `manual` ([[commerce#Payments]]); uniqueness and `manual` are enforced
+at boot. [[src/gateway/define.ts#defineGateway]] validates a gateway and its answers;
+[[src/gateway/fetch.ts#gatewayFetch]] and [[src/gateway/signatures.ts#hmac]] /
+[[src/gateway/signatures.ts#constantTimeEqual]] help write one. A checkout uses the gateway it names
+if that gateway [[src/gateway/contract.ts#sells]] in the currency (otherwise 400
+`UNSUPPORTED_PROVIDER`), or else the first that does.
 
 ## Plugin flow
 
@@ -21,12 +23,14 @@ names, or the first that [[src/gateway/contract.ts#sells]] in its currency.
 reconcile runs; [[src/plugin/gateway-endpoints.ts#gatewayEndpoints]] mounts the routes.
 
 - **Start.** [[src/plugin/gateways.ts#startGatewayCheckout]] keeps the returned `checkoutRef` (and
-  `customerRef`) and redirects the buyer; a refused checkout fails the payment and answers 502.
+  `customerRef`) and the route returns the hosted page's URL for the client to open; a refused
+  checkout fails the payment and answers 502.
 - **Notice.** `<base>/providers/<name>/webhook` hands raw headers and body to `readNotice`. A bad
   signature or malformed notice answers 400 and changes nothing.
 - **Refunds, disputes and fraud warnings** are applied from the verified notice to the payment whose
   `providerRef` it names, once per refund, dispute state or warning ([[commerce#Reversals]]). Ones
-  naming money billing did not take are logged and reverse nothing.
+  naming money billing did not take are logged ([[src/plugin/gateways.ts#logUnsold]]) and reverse
+  nothing.
 - **Unrelated** notices go to the subscription provider with the same name, so one provider keeps
   one webhook URL ([[subscriptions#Provider contract]]).
 
