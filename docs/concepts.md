@@ -57,8 +57,12 @@ A debit is paid in this order:
 1. the meter's own allowance for the period (plan `grants` in meter units);
 2. period credits (the plan's `credits` grant for the period);
 3. lots, by ascending credit-type `priority`, then soonest expiry, then oldest;
-4. billed overage, only when the meter has `overage`, the account has a live subscription, and its
-   provider reports usage.
+4. billed overage, only for a metered debit through `POST <basePath>/debit` that is not a
+   reservation, when the meter has `overage`, the account has a live subscription, and its provider
+   reports usage.
+
+Server-side charges (`createAccountAccess`), billed jobs and charged collections never bill
+overage: when credits run out they fail with `INSUFFICIENT_CREDITS`.
 
 When none of these covers the cost, the debit fails with `INSUFFICIENT_CREDITS`, carrying what
 was `required` and what was `available`.
