@@ -126,6 +126,7 @@ describe.skipIf(payload3OnMongo())('a reservation-mode collection', () => {
 		expect([saved.status, ...(await standing(reservation))]).toStrictEqual([201, 'captured', 2])
 	})
 
+	// @lat: [[tests#Charged collections#Reservation for another key refused]]
 	it('should refuse a reservation made for another key, and leave it held', async () => {
 		// Given: a reservation for job c1
 		const { reservation } = await withReservation('cy', 'c1')
@@ -174,6 +175,7 @@ describe.skipIf(payload3OnMongo())('a reservation-mode collection', () => {
 })
 
 describe.skipIf(payload3OnMongo())('a debit-mode collection', () => {
+	// @lat: [[tests#Charged collections#Debit charged once per key]]
 	it('should charge the session payer for the write, once per key', async () => {
 		// Given: a person with 120 coins
 		const buyer = await harness.person('gus')
@@ -192,6 +194,7 @@ describe.skipIf(payload3OnMongo())('a debit-mode collection', () => {
 		await expect(buyer.current()).resolves.toMatchObject({ purchased: 116 })
 	})
 
+	// @lat: [[tests#Charged collections#Unpayable write stores nothing]]
 	it('should refuse a write the payer cannot pay for, storing nothing', async () => {
 		// Given: a person with 120 coins
 		const buyer = await harness.person('hal')

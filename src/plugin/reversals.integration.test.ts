@@ -64,6 +64,7 @@ describe('refunds and chargebacks', () => {
 		})
 	})
 
+	// @lat: [[tests#Reversals#Full refund removes an unspent pack once]]
 	it('should remove an unspent pack on a full staff refund, once', async () => {
 		// Given: an unspent pack recorded by staff
 		const buyer = await harness.person('hopper')
@@ -85,6 +86,7 @@ describe('refunds and chargebacks', () => {
 		})
 	})
 
+	// @lat: [[tests#Reversals#Partial refund absorbs spent credits]]
 	it('should reverse a share for a partial refund and absorb credits already spent', async () => {
 		// Given: a pack with 100 of its 120 coins spent
 		const buyer = await harness.person('liskov')
@@ -99,6 +101,7 @@ describe('refunds and chargebacks', () => {
 		expect([account.purchased, account.debt]).toStrictEqual([0, 0])
 	})
 
+	// @lat: [[tests#Reversals#Dispute freezes, releases or charges back]]
 	it('should freeze a disputed pack, release it when won, and charge back into debt when lost', async () => {
 		// Given: a pack of 120 coins paid through the wallet
 		const buyer = await harness.person('turing')
@@ -122,6 +125,7 @@ describe('refunds and chargebacks', () => {
 		expect([after.debt, after.purchased]).toStrictEqual([0, 380])
 	})
 
+	// @lat: [[tests#Reversals#Refund revokes bought access]]
 	it('should revoke access bought with refunded credits', async () => {
 		// Given: a day pass bought with a pack's coins
 		const buyer = await harness.person('dijkstra')

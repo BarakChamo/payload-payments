@@ -9,6 +9,7 @@ import { applyEntry, project } from './ledger.js'
 import { spendableLots } from './lots.js'
 
 describe('spendableLots', () => {
+	// @lat: [[tests#Ledger fold#Lot spend order]]
 	it('should spend bonus before paid credits, then the soonest-expiring lot', () => {
 		// Given: a pack (paid + bonus expiring on the 31st) and an older bonus expiring on the 10th
 		const state = project(catalog, [
@@ -86,6 +87,7 @@ describe('applyEntry', () => {
 		])
 	})
 
+	// @lat: [[tests#Ledger fold#Out-of-sequence rows refused]]
 	it('should reject an entry out of sequence', () => {
 		// Given: an empty account
 		// When: its first applied entry claims sequence 2
@@ -95,6 +97,7 @@ describe('applyEntry', () => {
 		).toThrow('Ledger entry late is sequence 2, expected 1.')
 	})
 
+	// @lat: [[tests#Ledger fold#Debt repaid first]]
 	it('should settle outstanding debt from new credits first', () => {
 		// Given: an account owing 30 credits after a chargeback
 		const owing = project(catalog, [
@@ -150,6 +153,7 @@ describe('reservations', () => {
 		draws: [{ lot: 'stripe:a#0', credits: 4 }],
 	})
 
+	// @lat: [[tests#Ledger fold#Release returns credits to their lots]]
 	it('should return a released reservation to the lots it drew from and stop holding it', () => {
 		// Given: a reservation of 4 purchased credits
 		const held = project(plain, [purchase, hold])

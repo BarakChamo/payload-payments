@@ -31,6 +31,7 @@ const request = (overrides: Partial<AllocationRequest>): AllocationRequest => ({
 })
 
 describe('allocate', () => {
+	// @lat: [[tests#Allocation#Meter allowance before period credits]]
 	it('should spend the meter allowance before period credits', () => {
 		// Given: two included renders and fifty period credits
 		// When: three renders are debited
@@ -42,6 +43,7 @@ describe('allocate', () => {
 		})
 	})
 
+	// @lat: [[tests#Allocation#Lots after period credits]]
 	it('should draw lots in the given order once the period credits are spent', () => {
 		// Given: the allowance and period credits nearly used, a 2-credit lot before a 20-credit lot
 		const used = { credits: 48, included: { render: 2 } }
@@ -84,6 +86,7 @@ describe('allocate', () => {
 		})
 	})
 
+	// @lat: [[tests#Allocation#Overage billed only when allowed]]
 	it('should bill what an overage meter cannot cover', () => {
 		// Given: one period credit left on a meter that bills overage
 		const used = { credits: 49, included: {} }
@@ -146,6 +149,7 @@ describe('allocateCredits', () => {
 		})
 	})
 
+	// @lat: [[tests#Allocation#Shortfall reports required and available]]
 	it('should refuse with the required and available credits when the account is short', () => {
 		// Given: fifteen credits available in all
 		// When: an item priced at fifty credits is bought
