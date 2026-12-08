@@ -68,6 +68,7 @@ to run it; maintainers run it before releases.
 `main` requires every CI check to pass and the branch to be up to date with `main`. The
 maintainer's pull requests merge automatically once that holds; others are reviewed and merged by
 hand. When `main` moves under an open pull request, update its branch to merge it.
+Merged branches are deleted by a daily workflow.
 
 ## License
 
