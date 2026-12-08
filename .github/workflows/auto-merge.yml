@@ -1,0 +1,21 @@
+name: Auto-merge
+
+# Turns on auto-merge for the repository owner's pull requests, so they merge once every check
+# required on main passes. Pull requests from anyone else wait for the owner's review.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable:
+    if: github.event.pull_request.user.login == github.repository_owner && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh pr merge --auto --merge "$PR"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.html_url }}
