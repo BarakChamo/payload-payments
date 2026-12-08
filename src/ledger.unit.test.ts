@@ -153,7 +153,7 @@ describe('reservations', () => {
 		draws: [{ lot: 'stripe:a#0', credits: 4 }],
 	})
 
-	// @lat: [[tests#Ledger fold#Release returns credits to their lots]]
+	// @lat: [[tests#Ledger fold#Release returns credits to their lot]]
 	it('should return a released reservation to the lots it drew from and stop holding it', () => {
 		// Given: a reservation of 4 purchased credits
 		const held = project(plain, [purchase, hold])

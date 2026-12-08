@@ -93,7 +93,7 @@ describe('notices', () => {
 		expect([first, second, await person.purchased()]).toStrictEqual([503, 200, 120])
 	})
 
-	// @lat: [[tests#Payment decisions#Forged notice changes nothing]]
+	// @lat: [[tests#Payment decisions#Forged notice grants nothing]]
 	it('should refuse a forged notice and change nothing', async () => {
 		// Given: a paid checkout
 		const person = await buyer('Mary')

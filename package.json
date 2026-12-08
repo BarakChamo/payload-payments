@@ -121,7 +121,8 @@
 		"lint:md": "rumdl check --config .config/rumdl.toml .",
 		"lint:md:fix": "rumdl check --fix --config .config/rumdl.toml .",
 		"knip": "knip -c .config/knip.jsonc",
-		"check:static": "npm run format:check && npm run lint:md && npm run knip && npm run lint && npm run typecheck",
+		"lint:lat": "npx --yes lat.md@0.13.14 check",
+		"check:static": "npm run format:check && npm run lint:md && npm run knip && npm run lint && npm run lint:lat && npm run typecheck",
 		"check": "npm run check:static && npm test && npm run build"
 	},
 	"dependencies": {

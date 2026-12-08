@@ -61,23 +61,26 @@ and captures once stored. Payload 3 on MongoDB is unsupported here (see [[testin
 
 ## Billed jobs
 
-Payload jobs can be billed by reserving first and letting the task capture on success or fail after
-its last retry.
+Payload jobs can be billed by reserving first and letting the task capture on success or fail the
+reservation after its last retry.
 
 [[src/plugin/jobs.ts#queueBilled]] reserves then queues with the reservation in the job input; the
-default key digests the input, so queueing the same input twice replays and queues nothing.
-[[src/plugin/jobs.ts#billedTask]] and [[src/plugin/jobs.ts#billedWorkflow]] extend the hold at each
-attempt and count failed attempts against `retries` themselves, giving the same rule on Payload 3
-and 4.
+default key digests the input, so queueing the same input twice replays and queues nothing, unless
+the earlier reservation ended keeping nothing, when a fresh hold is made and the job queues again.
+[[src/plugin/jobs.ts#billedTask]] extends the hold at each attempt and counts failed attempts
+against `retries` itself, because Payload's `onFail` does not say which attempt was the last.
+[[src/plugin/jobs.ts#billedWorkflow]] fails the hold after its last retry only when the workflow
+sets its own `retries`; otherwise the reservation lapses, and expiry is failure.
 
 ## Endpoints
 
-Routes mount under Payload's API route plus a configurable base path (default `/api/billing`) and
-authenticate as public, session, manager, capability, or signed.
+Routes mount under Payload's API route plus a configurable base path (default `/billing`, so
+`/api/billing`) and authenticate as public, session, manager, capability, or signed.
 
-[[src/plugin/endpoints.ts#billingEndpoints]] assembles commerce, history, reservation, review,
-subscription and gateway endpoint groups. Errors share one safe-to-show shape built by
-[[src/plugin/endpoint-support.ts#fail]]. The route table is in [[docs/http-api.md]].
+[[src/plugin/endpoints.ts#billingEndpoints]] assembles account reads, `POST /debit`, subscription,
+reservation, history and commerce groups; commerce includes the review and gateway routes. Errors
+share one safe-to-show shape built by [[src/plugin/endpoint-support.ts#fail]]. The route table is in
+[[docs/http-api.md]].
 
 ## Clients
 

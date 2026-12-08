@@ -12,8 +12,9 @@ admin-managed packs stored in `billing-credit-packs`.
   stored pack holds a key code later claims, code's pack sells and each boot logs the stored one
   ([[src/plugin/pack-seed.ts#reportShadowedPacks]]) until an admin archives it.
 - **Admin-managed** packs are created, repriced and archived by the `catalog` capability, and
-  checked against the catalog on every save ([[src/packs.ts#parseCreditPack]]). Keys never change
-  and packs are archived, not deleted, so payment history always names the same pack.
+  checked against the catalog on every save except archiving, which always succeeds
+  ([[src/packs.ts#parseCreditPack]]). Keys never change and packs are archived, not deleted, so
+  payment history always names the same pack.
 
 The storefront lists both by `sortOrder`, then key ([[src/plugin/packs.ts#packsOnSale]]). Starter
 packs are seeded after the host's `onInit` by [[src/plugin/pack-seed.ts#creditPackBoot]]. A pack
@@ -46,14 +47,23 @@ decision by lookup, to a one-time grant of the pack's lots.
 4. **Grant.** Confirmation issues the lots exactly once
    ([[src/plugin/payments.ts#paymentOperations]]).
 
-A paid amount or currency differing from the quote, or a first confirmation after
-[[src/plugin/payments.ts#lateAfter]] (one hour past the quote's expiry), grants nothing: the payment
-is failed and logged for an operator to refund. This protects against stale prices and replayed
-checkouts.
+A paid amount, currency or provider differing from the recorded payment grants nothing
+(`PAYMENT_MISMATCH`). Neither does a payment paid after [[src/plugin/payments.ts#lateAfter]], one
+hour past the quote's expiry, judged by the provider's `paidAt` or, when it gives none, the time of
+confirmation (`PAYMENT_LATE`). For a gateway payment, settling then fails the payment and logs an
+error for an operator to refund it at the provider ([[src/plugin/gateways.ts#settle]]); product code
+confirming a payment itself gets the error and the payment stays pending. The hour is a grace
+period, stated in the code: a buyer who paid just before the checkout closed is not refused because
+the provider reported late.
 
 Payments taken outside any gateway are recorded by staff (provider `manual`) and confirmed at once,
 or created and confirmed by product code via [[src/plugin/product-commerce.ts#productCommerce]]
 after it verifies them itself (for example an app-store receipt).
+
+`manual` is reserved: [[src/plugin/plugin.ts#billingPlugin]] refuses at boot a gateway with that
+name, or two gateways with the same name. A payment's provider name decides which gateway may settle
+it ([[src/plugin/gateways.ts#applyNotice]] only acts on payments recorded under the notifying
+gateway's name), so a gateway named `manual` could look up, settle or fail staff-recorded payments.
 
 ### References and currencies
 
@@ -71,18 +81,21 @@ A refund or lost chargeback reverses a payment's credits in proportion to the am
 unspent credits are removed and the catalog's `reversals` policy decides spent ones.
 
 [[src/reversal.ts#reversalOf]] computes the reversal and [[src/plugin/payment-reversals.ts#reverse]]
-applies it. For credits already spent, `absorb` writes them off (default for refunds) and `debt`
-makes the account owe them (default for chargebacks), repaid first from later credits. With
-`revokeAccess` (default) access bought with reversed credits is revoked. Each refund and each
-dispute state applies once, keyed by the provider's refund or dispute id.
+applies it. For credits already spent, `absorb` writes them off (default for refunds); `debt`
+(default for chargebacks) takes them from the account's other spendable credits, and whatever those
+cannot cover becomes debt, repaid first from later credits. With `revokeAccess` (default), offer
+access bought with credits from any of the payment's lots is revoked, even on a partial reversal
+([[src/plugin/payment-reversals.ts#revokeFundedAccess]]). Each refund and each dispute state applies
+once, keyed by the provider's refund or dispute id.
 
 ### Disputes
 
 An open dispute freezes the payment's lots so they cannot be spent; a won dispute releases them and
 a lost one charges back.
 
-Frozen lots are excluded from the spendable set, so balances, the snapshot and the admin view hide
-them until release ([[src/reversal.ts#releaseEntry]]).
+Frozen lots are excluded from the spendable set ([[src/lots.ts#spendableLots]]), so balances hide
+them until a won or lost dispute row removes the payment from the disputed set
+([[src/ledger.ts#applyDispute]]).
 
 ### Reviews
 
@@ -91,7 +104,7 @@ the `fraudWarnings` option: `log`, `flag` or `hold`.
 
 The payment's `review` is `none`, `flagged`, `held` or `released`
 ([[src/plugin/payment-records.ts#paymentReviewSchema]]). [[src/plugin/payment-reviews.ts#review]]
-marks a flagged payment; a held one also has its lots frozen by a `review` row, like a dispute,
-until [[src/plugin/payment-reviews.ts#releaseReview]] or a refund, which reverses the frozen lots
-without a release first. A warning applies once per `warningRef`, and a released payment is never
-reviewed again.
+flags the payment (`flag`) or holds it (`hold`), freezing its lots with a `review` row like a
+dispute until [[src/plugin/payment-reviews.ts#releaseReview]]. A refund reverses frozen lots without
+a release first, and any remainder stays frozen. A payment is flagged or held at most once (a held
+payment ignores later warnings), and a released one is never reviewed again.

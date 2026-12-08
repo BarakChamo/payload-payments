@@ -183,7 +183,7 @@ async function userExists(id: string) {
 }
 
 describe.skipIf(!transactional)('billing writes inside a host transaction', () => {
-	// @lat: [[tests#Concurrency#Capture inside a host transaction fails rather than commits alone]]
+	// @lat: [[tests#Concurrency#Capture inside a host transaction never commits alone]]
 	it('should fail the capture, not commit it alone, when a concurrent spend takes its position', async () => {
 		// Given: an account with a 10-render reservation, and a host transaction holding its result
 		const account = await fundedAccount('capturer', 100)

@@ -86,7 +86,7 @@ describe('refunds and chargebacks', () => {
 		})
 	})
 
-	// @lat: [[tests#Reversals#Partial refund absorbs spent credits]]
+	// @lat: [[tests#Reversals#Partial refunds absorb spent credits]]
 	it('should reverse a share for a partial refund and absorb credits already spent', async () => {
 		// Given: a pack with 100 of its 120 coins spent
 		const buyer = await harness.person('liskov')

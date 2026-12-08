@@ -224,6 +224,7 @@ describe('createAccountAccess.payments', () => {
 		])
 	})
 
+	// @lat: [[tests#Payment decisions#Wrong provider grants nothing]]
 	it('should grant nothing when the provider that confirms is not the one recorded', async () => {
 		// Given: a payment recorded for one provider
 		const { account } = await harness.person('in-app-mismatch')

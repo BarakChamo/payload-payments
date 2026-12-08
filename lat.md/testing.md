@@ -11,8 +11,9 @@ their own tests in the same projects.
 
 ## Matrix
 
-CI runs unit and integration suites on Payload 4 and Payload 3 across all three databases, because
-transaction behavior and adapters differ by version and database.
+CI runs unit and integration suites on Payload 4 and Payload 3 across all three databases. The
+transaction suite needs Postgres or MongoDB, and the Payload 3 MongoDB adapter has its own known
+failure ([[testing#Known gaps]]).
 
 [[scripts/test-payload3.sh]] copies the repo and pins Payload 3 to run the same suites. Integration
 files run one at a time, each on its own database.
@@ -22,9 +23,9 @@ files run one at a time, each on its own database.
 The Stripe adapter is tested three ways: a fake transport in unit tests, a local Stripe emulator in
 integration tests, and Stripe test mode in the live suite.
 
-The live suite ([[examples/stripe-subscriptions/stripe-sandbox.live.test.ts]]) skips without a key
-and refuses any non-test key. The fake cannot prove what the real API requires on create, so stored
-configuration is checked live.
+The live suite ([[examples/stripe-subscriptions/stripe-sandbox.live.test.ts]]) runs only with an
+`sk_test_` key and skips otherwise. Per a teammate's learning, the fake cannot prove what the real
+API requires on create, so stored configuration is checked live.
 
 ## Known gaps
 

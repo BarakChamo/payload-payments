@@ -30,10 +30,10 @@ rows.
 New credits settle outstanding debt from a `debt` reversal before they become spendable
 ([[commerce#Reversals]]).
 
-### Release returns credits to their lots
+### Release returns credits to their lot
 
-A released reservation returns its credits to the exact lots it drew from and stops holding them, so
-expiry and priority survive a release.
+A released reservation, written without draws, returns its credits to the lot it drew from, stops
+holding them, and undoes the day's metered usage.
 
 ## Allocation
 
@@ -48,10 +48,14 @@ A meter debit spends the meter's own period allowance before the plan's period c
 
 Once period credits run out, lots are drawn in the order given by the spend order.
 
-### Overage billed only when allowed
+### Overage billed past credits
 
-A meter with overage bills what credits cannot cover instead of refusing, when the account can be
-billed ([[subscriptions#Overage]]).
+A meter with overage bills the units its period credits cannot cover instead of refusing the debit.
+
+### Overage refused when unbillable
+
+An overage meter refuses the debit when the account cannot be billed, so overage never accrues
+without someone to charge.
 
 ### Shortfall reports required and available
 
@@ -73,10 +77,11 @@ When the access-grant write fails, neither the offer's credit spend nor the gran
 Concurrent spends on one account serialize on the account sequence, so they never draw the same
 credits.
 
-### Capture inside a host transaction fails rather than commits alone
+### Capture inside a host transaction never commits alone
 
-When a concurrent spend takes the capture's sequence inside a host write, the capture fails and the
-host transaction rolls back with it ([[ledger#Reservations]]).
+When a concurrent spend takes a capture's ledger position, a capture inside a host transaction
+throws instead of committing on its own, so rolling back the host leaves neither the capture nor the
+host's write ([[ledger#Reservations]]).
 
 ## Payment decisions
 
@@ -92,9 +97,10 @@ A notice for a checkout the lookup reports unpaid grants no credits, whatever th
 When the lookup is unavailable the route answers so the provider redelivers, and the redelivery
 grants once.
 
-### Forged notice changes nothing
+### Forged notice grants nothing
 
-A notice with a bad signature is refused and writes nothing.
+A notice with a bad signature is refused with 400 and grants no credits, even for a checkout that
+was paid.
 
 ### Late payment grants nothing
 
@@ -106,6 +112,31 @@ A payment confirmed long after its quote closed grants nothing
 A notice the gateway does not recognise as a payment is acknowledged and handed to the subscription
 provider with the same name.
 
+### Different charge grants nothing
+
+When the provider reports a smaller charge than the quote, the notice is acknowledged, no credits
+are granted and the payment is closed for an operator.
+
+### Wrong provider grants nothing
+
+A payment recorded for one provider and confirmed by another is refused as a mismatch, and no
+credits arrive.
+
+### Concurrent duplicate payment grants once
+
+The same staff-recorded payment sent twice at once (a double-click) succeeds both times with one
+reference, and the pack is granted once.
+
+### Payment key reused elsewhere refused
+
+A staff payment key already used for one account is refused for another account or another pack, and
+grants nothing.
+
+### Cross-site staff request refused
+
+Requests carrying a staff or service session's cookies from another site are refused, both when
+recording a payment and when debiting, and the account holds nothing ([[plugin#Origin checks]]).
+
 ## Reversals
 
 Integration tests of [[commerce#Reversals]]: refunds and disputes reverse credits proportionally and
@@ -115,10 +146,10 @@ once.
 
 A full staff refund of an unspent pack removes its credits, and repeating it removes nothing more.
 
-### Partial refund absorbs spent credits
+### Partial refunds absorb spent credits
 
-A partial refund reverses its share of the pack and absorbs credits already spent, under the default
-refund policy.
+Partial refunds that add up to the whole payment remove the unspent credits and write off the spent
+ones without creating debt, under the default `absorb` policy.
 
 ### Dispute freezes, releases or charges back
 
@@ -165,10 +196,15 @@ Failing a reservation keeps what its failure policy says.
 
 Once a reservation has ended, a different ending is refused.
 
+### Another account's reservation not found
+
+Capturing a reservation from another account answers not found, and the reservation stays held.
+
 ## Charged collections
 
 Integration tests of [[plugin#Charged collections]]: writes and charges commit together, and
-reservations cannot be misused.
+reservations cannot be misused. Skipped on Payload 3 with MongoDB, whose adapter breaks the session
+on these writes ([[testing#Known gaps]]).
 
 ### Reservation for another key refused
 
@@ -194,3 +230,26 @@ renews.
 ### Tampered quote refused
 
 Confirming with a tampered quote token is refused, so a client cannot change what was priced.
+
+## Stripe
+
+Integration tests of the Stripe adapter against the local Stripe emulator ([[stripe]]).
+
+### Unsigned Stripe event refused
+
+An event without a valid Stripe signature is refused by the webhook ([[stripe#Shared webhook]]).
+
+### Stripe event decided by lookup
+
+An event claiming a session paid, while Stripe still holds the session open, is acknowledged and
+grants nothing ([[gateways#Decide by lookup]]).
+
+### Stripe refund reversed once
+
+A partial refund delivered as created, updated and redelivered events removes its credits once and
+records the refunded amount on the payment.
+
+### Paid invoice lines recorded once
+
+Through a failed invoice and replayed paid ones, the open invoice grants nothing and each paid line
+is recorded once, granting the upgraded plan and its prorated credits.

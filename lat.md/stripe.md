@@ -4,9 +4,10 @@ The Stripe adapter is built only on the plugin's public APIs and returns both a 
 packs and a subscription provider for plans, sharing one client and one webhook.
 
 [[src/stripe/index.ts#stripeBilling]] makes no request when built;
-[[src/stripe/index.ts#stripeClient]] defaults to a 20 s timeout and one network retry, which is safe
-because billing's writes carry idempotency keys. Either provider may be used alone. The user guide
-is [[docs/stripe.md]].
+[[src/stripe/index.ts#stripeClient]] defaults to a 20 s timeout and one network retry. Retries are
+safe: billing passes idempotency keys where it has them, and the Stripe SDK adds its own key to
+every POST it sends, so a retried create is deduplicated too. Either provider may be used alone. The
+user guide is [[docs/stripe.md]].
 
 ## Payment gateway
 
@@ -14,10 +15,11 @@ is [[docs/stripe.md]].
 inline, tax-exclusive line item and billing's reference in metadata, and decides them by retrieving
 the session.
 
-The payment intent id is the `providerRef`. Under Adaptive Pricing the lookup reports the amount in
-the session's source currency, so the payment matches billing's quote; a paid session that does not
-say what it charged is treated as invalid and looked up later. Disputes are decided by the dispute's
-current state read from Stripe, so out-of-order events apply correctly.
+The payment intent id is the `providerRef` (the session id when there is no intent). Under Adaptive
+Pricing the lookup reports the amount in the session's source currency, so the payment matches
+billing's quote; a paid session that does not say what it charged is treated as invalid and looked
+up later. Disputes are decided by the dispute's current state read from Stripe, so out-of-order
+events apply correctly.
 
 ## Tax
 
@@ -30,8 +32,12 @@ the charged currency and amount.
 
 ## Shared webhook
 
-Both providers share `<base>/providers/stripe/webhook`: the gateway verifies each event and
-classifies it, and everything not about a pack payment is handed to the subscription provider.
+Both providers share `<base>/providers/stripe/webhook`: the gateway verifies and classifies each
+event, and hands only the ones it calls unrelated to the subscription provider.
+
+Pack payments, refunds, disputes and fraud warnings stay with the gateway; those on charges billing
+did not sell, such as subscription invoices, are logged. Unrelated events (subscriptions, schedules,
+invoices) go to the subscription provider.
 
 [[src/stripe/payments.ts#verifiedEvent]] verifies signatures. Checkout sessions without billing's
 metadata are ignored. The subscription side
@@ -40,23 +46,26 @@ subscriptions, schedules and paid invoices ([[src/stripe/invoices.ts#recordPaidI
 
 ## Subscription provider
 
-[[src/stripe/subscriptions.ts#stripeSubscriptions]] implements checkout, the customer portal, plan
-changes via [[src/stripe/plan-changes.ts#stripePlanChanges]], invoices and meter-based overage.
+[[src/stripe/subscriptions.ts#stripeSubscriptions]] implements checkout, the customer portal and
+meter-based overage; [[src/stripe/index.ts#stripeBilling]] adds plan changes
+([[src/stripe/plan-changes.ts#stripePlanChanges]]), notices (subscriptions and paid invoices) and
+account renames.
 
 Customers are created on first checkout and stored in `billing-customers`
 ([[src/stripe/customers.ts#customerResolver]]); subscriptions are matched to accounts through them.
 
 ## Catalog sync
 
-[[src/stripe/catalog.ts#syncStripeCatalog]] creates the Stripe products, prices, meters and portal
-configuration the catalog needs, and never deletes anything.
+[[src/stripe/catalog.ts#syncStripeCatalog]] creates or updates the Stripe products, prices, meters
+and portal configuration the catalog needs, and never deletes or archives anything.
 
 It computes a desired state ([[src/stripe/catalog.ts#desiredStripeCatalog]]) and a plan of changes
-([[src/stripe/catalog.ts#planStripeChanges]]) keyed by catalog-id lookup keys. The portal
-configuration ([[src/stripe/portal.ts#syncPortalConfiguration]]) turns plan switching off so plan
-changes go through billing's quotes ([[subscriptions#Plan-change quotes]]). Stripe cannot filter
-configurations by metadata server-side, so the `billing_catalog` tag is matched client-side after
-listing.
+([[src/stripe/catalog.ts#planStripeChanges]]) keyed by catalog-id lookup keys; updates set tax
+behavior on existing prices and move lookup keys to new prices. The portal configuration
+([[src/stripe/portal.ts#syncPortalConfiguration]]) turns plan switching off so plan changes go
+through billing's quotes ([[subscriptions#Plan-change quotes]]). The configuration is found by
+listing active ones and matching the `billing_catalog` tag client-side; a teammate's learning in
+`.trail/learnings/` says Stripe cannot filter configurations by metadata server-side.
 
 ## Webhook endpoint checks
 

@@ -86,7 +86,7 @@ describe('allocate', () => {
 		})
 	})
 
-	// @lat: [[tests#Allocation#Overage billed only when allowed]]
+	// @lat: [[tests#Allocation#Overage billed past credits]]
 	it('should bill what an overage meter cannot cover', () => {
 		// Given: one period credit left on a meter that bills overage
 		const used = { credits: 49, included: {} }
@@ -99,6 +99,7 @@ describe('allocate', () => {
 		})
 	})
 
+	// @lat: [[tests#Allocation#Overage refused when unbillable]]
 	it('should refuse overage when the account has no Stripe customer', () => {
 		// Given: an overage meter, no credits, no customer to bill
 		const used = { credits: 50, included: {} }
