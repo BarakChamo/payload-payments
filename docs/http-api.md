@@ -3,7 +3,8 @@
 The plugin mounts its endpoints under Payload's API route plus `endpoints.basePath`. With the
 defaults that is `/api/billing`; this page writes it as `<base>`. The request and response schemas
 are exported from `payload-payments/http` (and `payload-payments/changes` for plan changes), and
-`createBillingClient` (see [Client and React](client.md)) calls every route below.
+`createBillingClient` (see [Client and React](client.md)) calls the session, manager and service
+routes. The staff, webhook and reconcile routes have no client method.
 
 ## Authentication
 
@@ -25,7 +26,8 @@ Errors have one shape:
 
 `message` is safe to show. `required` and `available` appear only on `INSUFFICIENT_CREDITS`.
 
-Common refusals on manager routes:
+A capability route answers `403 FORBIDDEN` when its rule refuses the caller. Common refusals on
+manager routes:
 
 | Status | Code              | Why                                                                      |
 | ------ | ----------------- | ------------------------------------------------------------------------ |
@@ -35,29 +37,30 @@ Common refusals on manager routes:
 
 ## Routes
 
-| Method       | Path                                | Auth                      | Purpose                                         |
-| ------------ | ----------------------------------- | ------------------------- | ----------------------------------------------- |
-| `GET`        | `<base>/catalog`                    | Public                    | The public catalog and packs on sale            |
-| `GET`        | `<base>/accounts`                   | Session                   | The caller's accounts, balances and access      |
-| `GET`        | `<base>/accounts/:id/ledger`        | Member, `read`            | The account's ledger, newest first              |
-| `GET`        | `<base>/accounts/:id/payments`      | Member, `read`            | The account's payments, newest first            |
-| `GET`        | `<base>/accounts/:id/subscription`  | Member, `read`            | The account's subscription                      |
-| `POST`       | `<base>/debit`                      | `usage`                   | Charge an account for work                      |
-| `GET`        | `<base>/reservations/:id`           | Session (member), `usage` | A reservation now                               |
-| `POST`       | `<base>/reservations/:id/capture`   | `usage`                   | Keep all or part of a reservation               |
-| `POST`       | `<base>/reservations/:id/release`   | `usage` or `adjust`       | Refund a reservation                            |
-| `POST`       | `<base>/reservations/:id/fail`      | `usage`                   | End a reservation under its failure policy      |
-| `POST`       | `<base>/reservations/:id/extend`    | `usage`                   | Move a reservation's expiry                     |
-| `POST`       | `<base>/release`                    | `usage`                   | Refund a reservation (the original route)       |
-| `POST`       | `<base>/credit-packs/checkout`      | Manager                   | Start a credit-pack checkout                    |
-| `POST`       | `<base>/offers/purchase`            | Manager                   | Buy an offer with credits                       |
-| `POST`       | `<base>/payments`                   | `payments`                | Record a payment taken outside the app          |
-| `POST`       | `<base>/payments/:reference/refund` | `payments`                | Refund a payment                                |
-| `POST`       | `<base>/subscriptions/checkout`     | Manager                   | Start a subscription checkout                   |
-| `POST`       | `<base>/subscriptions/portal`       | Manager                   | Open the provider's billing portal              |
-| `POST`       | `<base>/plan-change`                | Manager                   | Preview, confirm or undo a plan change          |
-| `POST`       | `<base>/providers/:name/webhook`    | Signed                    | A provider's notices                            |
-| `GET`/`POST` | `<base>/payments/reconcile`         | Bearer secret             | Settle pending payments (with `reconcile` only) |
+| Method       | Path                                        | Auth                      | Purpose                                         |
+| ------------ | ------------------------------------------- | ------------------------- | ----------------------------------------------- |
+| `GET`        | `<base>/catalog`                            | Public                    | The public catalog and packs on sale            |
+| `GET`        | `<base>/accounts`                           | Session                   | The caller's accounts, balances and access      |
+| `GET`        | `<base>/accounts/:id/ledger`                | Member, `read`            | The account's ledger, newest first              |
+| `GET`        | `<base>/accounts/:id/payments`              | Member, `read`            | The account's payments, newest first            |
+| `GET`        | `<base>/accounts/:id/subscription`          | Member, `read`            | The account's subscription                      |
+| `POST`       | `<base>/debit`                              | `usage`                   | Charge an account for work                      |
+| `GET`        | `<base>/reservations/:id`                   | Session (member), `usage` | A reservation now                               |
+| `POST`       | `<base>/reservations/:id/capture`           | `usage`                   | Keep all or part of a reservation               |
+| `POST`       | `<base>/reservations/:id/release`           | `usage` or `adjust`       | Refund a reservation                            |
+| `POST`       | `<base>/reservations/:id/fail`              | `usage`                   | End a reservation under its failure policy      |
+| `POST`       | `<base>/reservations/:id/extend`            | `usage`                   | Move a reservation's expiry                     |
+| `POST`       | `<base>/release`                            | `usage`                   | Refund a reservation (the original route)       |
+| `POST`       | `<base>/credit-packs/checkout`              | Manager                   | Start a credit-pack checkout                    |
+| `POST`       | `<base>/offers/purchase`                    | Manager                   | Buy an offer with credits                       |
+| `POST`       | `<base>/payments`                           | `payments`                | Record a payment taken outside the app          |
+| `POST`       | `<base>/payments/:reference/refund`         | `payments`                | Refund a payment                                |
+| `POST`       | `<base>/payments/:reference/release-review` | `payments`                | End a payment's fraud review                    |
+| `POST`       | `<base>/subscriptions/checkout`             | Manager                   | Start a subscription checkout                   |
+| `POST`       | `<base>/subscriptions/portal`               | Manager                   | Open the provider's billing portal              |
+| `POST`       | `<base>/plan-change`                        | Manager                   | Preview, confirm or undo a plan change          |
+| `POST`       | `<base>/providers/:name/webhook`            | Signed                    | A provider's notices                            |
+| `GET`/`POST` | `<base>/payments/reconcile`                 | Bearer secret             | Settle pending payments (with `reconcile` only) |
 
 With `disabled: true`, none of these are mounted.
 
@@ -108,8 +111,8 @@ by your catalog.
 ## History
 
 Any member of an account reads its history; a caller `access.read` allows (staff) reads any
-account's. Anyone else gets `403 FORBIDDEN`, and a caller who is not signed in `401
-UNAUTHENTICATED`.
+account's. Anyone else gets `403 FORBIDDEN`, a caller who is not signed in `401 UNAUTHENTICATED`,
+and an invalid `cursor` or `limit` `400 INVALID_REQUEST`.
 
 ### `GET <base>/accounts/:id/ledger?cursor&limit`
 
@@ -175,7 +178,7 @@ With `reserve: true` the debit is held until it is captured, released or failed,
 `ttlMinutes` is how long it lasts: the meter's `reservation.ttlMinutes`, or 10, by default, and at
 most the meter's `reservation.maxTtlMinutes`, or 1440 (a day). `onFailure` is what it keeps if it
 fails or lapses: `'release'` (nothing, the default), `'capture'` (everything) or `{ capture: n }`
-(n units, metered only). **A reservation that lapses has failed:** its policy applies.
+(n units, metered only).
 
 `userId` is who did the work. `accountId` is the account that pays; without it, the user's
 personal account. `key` (up to 200 characters) makes the debit happen once: a repeat answers the
@@ -232,9 +235,10 @@ it does not exist or the caller cannot see it.
 
 #### `POST <base>/reservations/:id/capture | release | fail`
 
-Requires `access.usage`. `capture` keeps everything, or `{ quantity }` units of a metered
-reservation, and returns the rest. `release` refunds it whatever its policy. `fail` keeps what its
-policy says. Repeating the ending that ended it answers it again; a different ending is refused.
+Requires `access.usage`; `release` also accepts `access.adjust`. `capture` keeps everything, or
+`{ quantity }` units of a metered reservation, and returns the rest. `release` refunds it whatever
+its policy. `fail` keeps what its policy says. Repeating the ending that ended it answers it again;
+a different ending is refused.
 
 #### `POST <base>/reservations/:id/extend`
 
@@ -352,19 +356,13 @@ A plan's trial is included only if the account never had one.
 One route, three operations (schemas in `payload-payments/changes`):
 
 ```ts
-{
-	operation: ('preview', accountId, plan)
-}
+const preview = { operation: 'preview', accountId, plan }
 // 200: { kind, plan, currency, amountDue, additionalCredits, effectiveAt, expiresAt, token }
 
-{
-	operation: ('confirm', accountId, token)
-}
+const confirm = { operation: 'confirm', accountId, token }
 // 200: { status: 'applied' | 'scheduled' | 'pending_payment', url: string | null }
 
-{
-	operation: ('undo', accountId)
-}
+const undo = { operation: 'undo', accountId }
 // 200: { status: 'restored', url: null }
 ```
 

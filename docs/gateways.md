@@ -27,7 +27,9 @@ A checkout uses the gateway it names (`provider`), or the first one that charges
    and changes nothing.
 3. **Decide.** For a `payment` hint, the plugin finds the payment by `reference` or `checkoutRef`
    and calls `lookup`. It never trusts the notice's own claims about the payment.
-   - `paid`: confirm, with the amount and currency the lookup reports;
+   - `paid`: confirm, with the amount and currency the lookup reports. If they differ from the
+     quote, or the customer paid more than an hour after it expired, the payment is failed instead
+     and logged for an operator to refund;
    - `failed`: fail;
    - `open` or `pending`: no change, unless the quote expired more than an hour ago, which fails it.
 
@@ -101,6 +103,9 @@ Ask the provider what happened, and answer one of:
 - `reference` must be the reference asked about.
 - `amount` and `currency` are what was actually charged; any case is accepted.
 - `providerRef` is the provider's id for the money, which refunds and disputes name.
+- `paidAt` is when the customer paid. Report it if the provider does: billing uses it to accept a
+  payment made on time but settled late. Without it, a payment confirmed more than an hour after its
+  quote expired is refused.
 - `summary` holds non-secret details for support, such as the provider's status words.
 
 `NOT_FOUND` means the provider has no such payment.
@@ -239,7 +244,7 @@ describeGatewayContract('acme_pay', () => {
 })
 ```
 
-It proves that:
+It checks that:
 
 - a checkout opens on an `https:` page with a checkout id;
 - refused requests never reach the provider;
@@ -294,7 +299,8 @@ reference.
 - [ ] `expiry` matches the provider's checkout lifetime, or is absent.
 - [ ] `startCheckout` sends `reference` as the provider's reference and returns a `checkoutRef`
       that `lookup` can use.
-- [ ] `lookup` reports what was charged, in minor units, and the provider's id for the money.
+- [ ] `lookup` reports what was charged, in minor units, when it was paid, and the provider's id for
+      the money.
 - [ ] `readNotice` verifies signatures in constant time and refuses anything unverified.
 - [ ] Error messages carry no secrets or raw provider bodies.
 - [ ] The gateway passes `describeGatewayContract`.

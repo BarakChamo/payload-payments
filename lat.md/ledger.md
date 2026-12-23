@@ -103,7 +103,7 @@ Default and maximum lifetimes are [[src/reservations.ts#RESERVATION_MINUTES]] an
 
 [[src/plugin/reservations.ts#endReservation]] writes exactly one outcome row per hold, so the first
 ending wins and a different later ending is refused. [[src/plugin/reservations.ts#expireHold]] fails
-a lapsed hold under its policy when it is next read — the safety net when a worker dies.
+a lapsed hold under its policy when it is next read, which covers a worker that died.
 
 Inside a Payload request with a transaction, [[src/plugin/reservations.ts#captureReservation]]
 writes in the host's transaction ([[src/plugin/entries.ts#transactionOf]]), so the saved result and
