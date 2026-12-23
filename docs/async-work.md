@@ -16,8 +16,8 @@ can't pay is refused up front. When the work ends, the reservation is captured, 
    - `release` refunds everything;
    - `fail` keeps what `onFailure` says: `release` (the default), `capture`, or
      `{ capture: n }` units.
-5. **Expiry is failure.** A reservation nobody ends lapses and is failed under its `onFailure`
-   policy. That is the safety net when a worker dies.
+5. **Expiry.** If a worker dies and nobody ends the reservation, it lapses and is failed under its
+   `onFailure` policy.
 
 A UI reads `GET <base>/reservations/:id` for `status`: `held`, `captured`, `released` or
 `expired`.
@@ -86,7 +86,8 @@ if (!queued.ok) return refuse(queued.error) // e.g. INSUFFICIENT_CREDITS, nothin
 
 - `queue` reserves the cost, then queues the job with the reservation in its `billingReservation`
   input. The key defaults to `job:<slug>:<digest of the input>`, so queueing the same input twice
-  replays the first reservation and queues nothing (`replayed: true`). Pass `key` to choose your own.
+  replays the first reservation and queues nothing (`replayed: true`), unless that reservation ended
+  keeping nothing, when the job is reserved and queued again. Pass `key` to choose your own.
 - Each attempt extends the reservation as it starts (`ttlMinutes` option, or the meter's), and
   refuses to run if the reservation already ended.
 - Success captures the reservation.

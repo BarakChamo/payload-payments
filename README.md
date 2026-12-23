@@ -20,9 +20,9 @@ contract for any other payment provider.
 ---
 
 Your product charges credits for work, sells credit packs, and bills plans by subscription.
-payload-payments gives you all three inside your Payload app. It keeps every balance change in an
-append-only ledger you can audit. It works with your own users, accounts and roles. And it decides
-payments by asking the provider what happened, not by trusting a webhook.
+payload-payments does all three inside your Payload app, using your own users, accounts and roles.
+Every balance change is a row in an append-only ledger you can audit. Payments are decided by asking
+the provider what happened, never by trusting a webhook.
 
 ## Quick start
 
@@ -130,8 +130,6 @@ if (!spent.ok) {
 }
 ```
 
-That's a working billing setup. The sections below explain each part.
-
 ## Features
 
 - **[Catalog](#the-catalog)**: meters, plans, credit types, packs and offers in one typed definition
@@ -144,7 +142,7 @@ That's a working billing setup. The sections below explain each part.
 - **[Payment gateways](#payment-gateways)**: a provider-neutral contract with checkout, refunds,
   disputes and reconcile
 - **[Stripe](#stripe)**: a gateway, a subscription provider and a catalog sync
-- **[Your accounts, your roles](#accounts-and-access)**: no auth library, just two small interfaces
+- **[Your accounts, your roles](#accounts-and-access)**: two small interfaces, no auth library
 - **[Client and React](#client-and-react)**: a typed HTTP client and hooks for the browser
 
 ## The catalog
@@ -177,8 +175,8 @@ A debit is paid in a fixed order:
 4. billed overage, on a metered `POST /api/billing/debit` when the meter and subscription allow it
 
 Every write takes an **idempotency key**, so a retry replays the first result. Long-running work can
-**reserve** credits and capture them when it succeeds. If the work fails, release them. Unused
-reservations return on their own after ten minutes.
+**reserve** credits, then capture them if it succeeds or release them if it fails. A reservation
+nobody ends returns its credits after ten minutes, unless you set another lifetime or policy.
 
 → [Concepts: the ledger, lots and reservations](docs/concepts.md#the-ledger)
 
@@ -210,7 +208,7 @@ A payment gateway takes money for credit packs. The `PaymentGateway` contract is
 no Payload code. The plugin runs the rest of the flow for every gateway:
 
 - **Checkout.** A pending payment is created with a quote, and the gateway opens a hosted checkout.
-- **Decision.** Notices only trigger a lookup, and the lookup decides the payment. A forged or
+- **Decision.** A notice only triggers a lookup, and the lookup decides the payment, so a forged or
   replayed webhook can't grant credits.
 - **Reconcile.** A scheduled run looks up payments whose notice never came.
 - **Refunds and disputes.** Both reverse the credits the payment granted, according to your policy.
@@ -218,8 +216,8 @@ no Payload code. The plugin runs the rest of the flow for every gateway:
   marks the payment for staff review, and `hold` also freezes its credits until staff release or
   refund it.
 
-A contract test suite and a deterministic test gateway come with it, so a new provider can be
-written and proven without a sandbox account.
+The package includes a contract test suite and a deterministic test gateway, so you can write and
+test a new provider without a sandbox account.
 
 → [Payment gateways](docs/gateways.md) · [Custom gateway example](examples/custom-gateway)
 
@@ -272,11 +270,11 @@ clients time out after 15 seconds (`timeoutMs`).
 
 ## What the plugin adds
 
-| Adds            | Details                                                                                                                     |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| **Collections** | Ledger, balances, payments, credit packs, paid periods, access grants, customers, subscriptions                             |
-| **Endpoints**   | Catalog, accounts, debits, reservations, checkout, offers, refunds, plan changes, webhooks, reconcile, under `/api/billing` |
-| **A boot step** | Seeds admin-managed starter packs after your own `onInit`                                                                   |
+| Adds            | Details                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Collections** | Ledger, balances, payments, credit packs, paid periods, access grants, customers, subscriptions                                                        |
+| **Endpoints**   | Catalog, accounts and their history, debits, reservations, checkout, offers, refunds, reviews, plan changes, webhooks, reconcile, under `/api/billing` |
+| **A boot step** | Seeds admin-managed starter packs after your own `onInit`                                                                                              |
 
 Every collection can be renamed and overridden, and the base path and admin group are configurable.
 Your own collections, endpoints, `onInit` and `custom` settings are kept.

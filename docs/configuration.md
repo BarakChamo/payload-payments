@@ -16,6 +16,7 @@ billingPlugin({
 	fraudWarnings: 'log',
 	rates: undefined,
 	seedPacks: [],
+	charges: {},
 	collections: {},
 	endpoints: { basePath: '/billing' },
 	admin: { group: 'Billing' },
@@ -56,27 +57,27 @@ The plugin throws an `InvariantError` at config build when:
 `defineBilling(input)` from `payload-payments` parses a catalog and types it by its own meter,
 plan, limit and feature keys. An invalid catalog throws, listing every problem.
 
-| Field               | Description                                                                                                                                                                                                                                                           |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                | Prefixes every Stripe lookup key and meter event, so several catalogs can share one Stripe account.                                                                                                                                                                   |
-| `currency`          | The primary ISO currency code. Plans are priced in it.                                                                                                                                                                                                                |
-| `currencies`        | Further currencies credit packs may be priced in.                                                                                                                                                                                                                     |
-| `conversion`        | `{ round: 'minor' \| 'major' }`. Lets packs without a price point in a currency convert the primary price, using `rates`.                                                                                                                                             |
-| `quoteMinutes`      | How long a payment quote can be paid, 30 to 1440 minutes. Default 30.                                                                                                                                                                                                 |
-| `accounts`          | Which account types are billed: `personal`, `team` or both.                                                                                                                                                                                                           |
-| `meters`            | Metered actions by key: `label`, `unit`, `credits` per unit, optional `requiresFeature`, and optional `overage: { unitAmount }` in minor units per unit (decimals allowed).                                                                                           |
-| `plans`             | Plans by key: `label`, optional `price: { monthly, annual? }` in minor units, `grants` (`credits` or meter units per period), `limits`, optional `features`, `actions` (per-meter `dailyLimit`), `accounts`, `trialDays` and `enrollment` (`self_serve` or `invite`). |
-| `defaultPlan`       | The plan accounts without a subscription are on. Inferred when exactly one self-serve plan has no price.                                                                                                                                                              |
-| `features`          | Feature labels by key. Plans list the keys they include.                                                                                                                                                                                                              |
-| `transitions`       | Per plan pair: `immediate`, `renewal` or `blocked`. Without an entry, upgrades by monthly price apply now and downgrades at renewal.                                                                                                                                  |
-| `creditTypes`       | Credit types by key: `label`, `priority` (lower is spent first) and optional `expiresAfterDays`. Default: one never-expiring `credits` type.                                                                                                                          |
-| `defaultCreditType` | The type adjustments and a pack's `credits` shorthand issue. Required with several never-expiring types.                                                                                                                                                              |
-| `bonusCreditType`   | The type a pack's `bonus` shorthand issues.                                                                                                                                                                                                                           |
-| `creditPacks`       | Packs owned by code, by key. Admins see them on sale but cannot edit them.                                                                                                                                                                                            |
-| `integerCredits`    | Credits are whole numbers: costs round up and prorated grants round down.                                                                                                                                                                                             |
-| `reasons`           | Labels for reasons credits come in, beyond the built-in `purchase` and `adjustment`.                                                                                                                                                                                  |
-| `offers`            | Time-limited plan access sold for credits: `label`, `plan`, `durationDays`, `credits`.                                                                                                                                                                                |
-| `reversals`         | `refund` and `chargeback` policy for credits already spent (`absorb` or `debt`), and `revokeAccess` (default `true`). Defaults: refund `absorb`, chargeback `debt`.                                                                                                   |
+| Field               | Description                                                                                                                                                                                                                                                                                                                 |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | Prefixes every Stripe lookup key and meter event, so several catalogs can share one Stripe account.                                                                                                                                                                                                                         |
+| `currency`          | The primary ISO currency code. Plans are priced in it.                                                                                                                                                                                                                                                                      |
+| `currencies`        | Further currencies credit packs may be priced in.                                                                                                                                                                                                                                                                           |
+| `conversion`        | `{ round: 'minor' \| 'major' }`. Lets packs without a price point in a currency convert the primary price, using `rates`.                                                                                                                                                                                                   |
+| `quoteMinutes`      | How long a payment quote can be paid, 30 to 1440 minutes. Default 30.                                                                                                                                                                                                                                                       |
+| `accounts`          | Which account types are billed: `personal`, `team` or both.                                                                                                                                                                                                                                                                 |
+| `meters`            | Metered actions by key: `label`, `unit`, `credits` per unit, optional `requiresFeature`, optional `gated` (only plans that list the meter in `actions` may use it), optional `reservation` (`ttlMinutes`, `maxTtlMinutes`, `onFailure`), and optional `overage: { unitAmount }` in minor units per unit (decimals allowed). |
+| `plans`             | Plans by key: `label`, optional `price: { monthly, annual? }` in minor units, `grants` (`credits` or meter units per period), `limits`, optional `features`, `actions` (per-meter `dailyLimit`), `accounts`, `trialDays` and `enrollment` (`self_serve` or `invite`).                                                       |
+| `defaultPlan`       | The plan accounts without a subscription are on. Inferred when exactly one self-serve plan has no price.                                                                                                                                                                                                                    |
+| `features`          | Feature labels by key. Plans list the keys they include.                                                                                                                                                                                                                                                                    |
+| `transitions`       | Per plan pair: `immediate`, `renewal` or `blocked`. Without an entry, upgrades by monthly price apply now and downgrades at renewal.                                                                                                                                                                                        |
+| `creditTypes`       | Credit types by key: `label`, `priority` (lower is spent first) and optional `expiresAfterDays`. Default: one never-expiring `credits` type.                                                                                                                                                                                |
+| `defaultCreditType` | The type adjustments and a pack's `credits` shorthand issue. Required with several never-expiring types.                                                                                                                                                                                                                    |
+| `bonusCreditType`   | The type a pack's `bonus` shorthand issues.                                                                                                                                                                                                                                                                                 |
+| `creditPacks`       | Packs owned by code, by key. Admins see them on sale but cannot edit them.                                                                                                                                                                                                                                                  |
+| `integerCredits`    | Credits are whole numbers: costs round up and prorated grants round down.                                                                                                                                                                                                                                                   |
+| `reasons`           | Labels for reasons credits come in, beyond the built-in `purchase` and `adjustment`.                                                                                                                                                                                                                                        |
+| `offers`            | Time-limited plan access sold for credits: `label`, `plan`, `durationDays`, `credits`.                                                                                                                                                                                                                                      |
+| `reversals`         | `refund` and `chargeback` policy for credits already spent (`absorb` or `debt`), and `revokeAccess` (default `true`). Defaults: refund `absorb`, chargeback `debt`.                                                                                                                                                         |
 
 Each plan must define the same `limits`. Grants name only `credits` or a declared meter. A parsed
 catalog can be passed to `defineBilling` again.
@@ -121,13 +122,13 @@ plain Payload collections.
 `BillingAccess` names a rule for each capability billing guards. A rule is
 `(req: PayloadRequest) => boolean | Promise<boolean>`, independent of Payload's access types.
 
-| Capability | Guards                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------- |
-| `read`     | Reading the ledger, balances, payments, paid periods, packs and grants in the admin and REST API. |
-| `adjust`   | Recording a credit adjustment by hand, or resetting a cached balance.                             |
-| `catalog`  | Creating and editing credit packs and access grants.                                              |
-| `payments` | Recording a payment taken outside the app (`POST <basePath>/payments`) and refunding a payment.   |
-| `usage`    | Service debits (`POST <basePath>/debit`) and releasing reservations.                              |
+| Capability | Guards                                                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `read`     | Reading billing's collections in the admin and REST API, any account's history routes, and the account billing tab.         |
+| `adjust`   | Recording a credit adjustment by hand, resetting a cached balance, or releasing a reservation.                              |
+| `catalog`  | Creating and editing credit packs and access grants.                                                                        |
+| `payments` | Recording a payment taken outside the app (`POST <basePath>/payments`), refunding a payment, and releasing one from review. |
+| `usage`    | Service debits (`POST <basePath>/debit`), and reading, ending and extending reservations.                                   |
 
 `roleAccess({ staff, admin, service })` builds the common setup from three rules: staff `read` and
 `adjust`, admins also manage the `catalog` and `payments`, and the service account records `usage`.
@@ -144,9 +145,9 @@ checkout, portal and plan-change requests must carry an `Origin` header whose ho
 `https:`. Plain `http:` is accepted only for `localhost` and `*.localhost`. The checkout returns the
 buyer to that origin.
 
-Staff and service routes (debits, releases, manual payments and refunds) apply the same check to a
-request that carries cookies and no `Authorization` header: that is what a browser sends on its
-own, and what a cross-site form or script would send with a signed-in staff member's session.
+Staff and service routes (debits, reservations, manual payments, refunds and reviews) apply the same
+check to a request that carries cookies and no `Authorization` header: that is what a browser sends
+on its own, and what a cross-site form or script would send with a signed-in staff member's session.
 Services that authenticate by header, such as an API key, are not affected.
 
 ## Collections
@@ -236,8 +237,8 @@ the write's transaction, so a rolled-back write is not charged and a repeated ke
 refused charge refuses the write with the debit's status: 402 `INSUFFICIENT_CREDITS`, 403
 `FEATURE_LOCKED`, 429 `QUOTA_EXHAUSTED`, and so on. On a database without transactions billing
 reserves instead (`ttlMinutes`, `onFailure`), captures once the write is stored, and releases the
-reserve when the write fails over REST. Otherwise the reserve fails when it lapses: expiry is
-failure.
+reserve when the write fails over REST. Otherwise the reserve lapses and is failed under
+`onFailure`.
 
 **Who pays.** `account(data, req)` when it returns an account. Otherwise a member's write is paid by
 their session's payer. A write by staff, the service account or server code (no user) is paid by
@@ -269,10 +270,10 @@ Billing tab's links include it. See [HTTP API](http-api.md) for each route.
 
 ## Rates
 
-A `RateSource` is `{ name, rate({ from, to }) }`, returning `Result<{ value, source }, GatewayError>`
-where `value` is units of `to` per unit of `from`. `fixedRates(name, { eur: 0.92 })` serves fixed
-rates from the primary currency, such as rates an operator publishes daily. A missing pair answers
-`RATE_UNAVAILABLE` at checkout.
+A `RateSource` is `{ name, rate({ from, to }) }`, returning `Result<{ value, source },
+GatewayError>` where `value` is units of `to` per unit of `from`. `fixedRates(name, { eur: 0.92 })`
+serves fixed rates from the primary currency, such as rates an operator publishes daily. A missing
+pair answers `RATE_UNAVAILABLE` at checkout.
 
 ## Seed packs
 
@@ -297,5 +298,13 @@ The plugin adds collections, so generate and run migrations as you would for you
 after installing or upgrading it. Generate them with the plugin installed, with the same options
 you deploy with.
 
-Upgrading to 0.3.0 adds two nullable ledger columns, `reservedUntil` and `onFailure`. Generate and
-run a migration; nothing needs backfilling.
+These releases changed the schema. Generate and run a migration when you upgrade past one; nothing
+needs backfilling.
+
+| Release | Change                                                                                                                            |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 0.4.0   | Payments gain a required `review` select (default `none`). The ledger gains a `review` entry kind and a nullable `review` select. |
+| 0.3.0   | The ledger gains two nullable columns, `reservedUntil` and `onFailure`.                                                           |
+| 0.2.0   | The ledger's `sequence` and `revision` become required.                                                                           |
+
+The [changelog](../CHANGELOG.md) has each release's full upgrade notes.

@@ -156,5 +156,5 @@ charged collections never do: when credits run out they fail with `INSUFFICIENT_
 ## Writing a provider
 
 Start from `testSubscriptions` in `src/plugin/testing/subscriptions.ts`, which implements every
-member against signed test notices, and from Stripe's provider in `src/stripe/`. Prove it with the
+member against signed test notices, and from Stripe's provider in `src/stripe/`. Test it with the
 plugin test host (see [Testing your integration](testing-your-integration.md)).

@@ -31,7 +31,7 @@ entry points need.
 - **Another service**: `/client` with the service account's credentials, to debit and reserve
   over HTTP.
 - **A provider package**: `/gateway` to implement a payment gateway, and `/gateway/testing` to
-  prove it.
+  test it.
 - **Your tests**: `/plugin/testing` and `/gateway/testing`. See
   [Testing your integration](testing-your-integration.md).
 

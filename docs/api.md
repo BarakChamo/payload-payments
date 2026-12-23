@@ -1,30 +1,37 @@
 # API reference
 
-Every public export, by entry point. Types are exported beside their values; each export's
-declaration carries its full documentation.
+Every public export, by entry point. Each export's declaration carries its full documentation.
 
 ## `payload-payments`
 
 The billing model, independent of storage and of any provider. Safe in browsers.
 
-| Export                                                                                                | Description                                                                  |
-| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `defineBilling(input)`                                                                                | Parses a catalog and types it by its own keys. Throws listing every problem. |
-| `keysOf(record)`, `planAccounts(catalog, plan)`, `roundCredits`                                       | Catalog helpers.                                                             |
-| `ACCOUNT_TYPES`, `CREDITS`, `DEFAULT_CREDIT_TYPE`, `BUILT_IN_REASONS`                                 | Constants.                                                                   |
-| `allocate(catalog, request)`, `price`, `pay`, `available`, `allocateCredits(catalog, funds, credits)` | How a debit is priced and paid.                                              |
-| `project(catalog, entries, from?)`, `applyEntry`                                                      | Fold ledger entries into a `BalanceState`.                                   |
-| `EMPTY_BALANCE`, `dayOf`, `lotId`, `balanceStateSchema`, `foldFingerprint`                            | Balance state and its cache key.                                             |
-| `issueLots`, `spendableLots`, `drawFrom`, `balancesByType`, `dueExpiries`                             | Credit lots.                                                                 |
-| `reversalOf`, `releaseEntry`, `withReleased`                                                          | Reversals and reservation releases.                                          |
-| `currencyCode`, `normalizeCurrency`, `minorDigits`, `needsRate`, `quotePack`, `refundFraction`        | Currencies and pack quotes.                                                  |
-| `parseCreditPack(catalog, input)`                                                                     | Checks a pack against the catalog.                                           |
-| `currentPeriod(now, subscription?)`                                                                   | The allowance window.                                                        |
-| `actionAccess`, `windowGrant`, `planTransition`                                                       | Meter availability, prorated grants and plan-change policy.                  |
+| Export                                                                                                                                                                                        | Description                                                                  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `defineBilling(input)`                                                                                                                                                                        | Parses a catalog and types it by its own keys. Throws listing every problem. |
+| `keysOf(record)`, `planAccounts(catalog, plan)`, `roundCredits`                                                                                                                               | Catalog helpers.                                                             |
+| `ACCOUNT_TYPES`, `CREDITS`, `DEFAULT_CREDIT_TYPE`, `BUILT_IN_REASONS`                                                                                                                         | Constants.                                                                   |
+| `allocate(catalog, request)`, `price`, `pay`, `available`, `allocateCredits(catalog, funds, credits)`                                                                                         | How a debit is priced and paid.                                              |
+| `project(catalog, entries, from?)`, `applyEntry`                                                                                                                                              | Fold ledger entries into a `BalanceState`.                                   |
+| `EMPTY_BALANCE`, `dayOf`, `lotId`, `balanceStateSchema`, `foldFingerprint`                                                                                                                    | Balance state and its cache key.                                             |
+| `issueLots`, `spendableLots`, `drawFrom`, `balancesByType`, `dueExpiries`                                                                                                                     | Credit lots.                                                                 |
+| `RESERVATION_MINUTES`, `MAX_RESERVATION_MINUTES`, `reservationTerms`, `holdExpired`, `holdExpiresAt`, `keptOnFailure`, `outcomeEntry`, `extensionEntry`, `withSettled`, `failurePolicySchema` | A reservation's lifetime, failure policy and ledger rows.                    |
+| `reversalOf`, `releaseEntry`, `withReleased`                                                                                                                                                  | Reversals and reservation releases.                                          |
+| `currencyCode`, `normalizeCurrency`, `minorDigits`, `needsRate`, `quotePack`, `refundFraction`                                                                                                | Currencies and pack quotes.                                                  |
+| `parseCreditPack(catalog, input)`                                                                                                                                                             | Checks a pack against the catalog.                                           |
+| `currentPeriod(now, subscription?)`                                                                                                                                                           | The allowance window.                                                        |
+| `actionAccess`, `windowGrant`, `planTransition`                                                                                                                                               | Meter availability, prorated grants and plan-change policy.                  |
 
-Types include `BillingCatalog`, `CatalogInput`, `MeterInput`, `PlanInput`, `CreditTypeInput`,
-`OfferInput`, `CreditPack`, `CreditPackInput`, `LedgerEntry`, `BalanceState`, `Lot`, `Allocation`,
-`Quote` and `Period`.
+Types:
+
+- **Catalog:** `BillingCatalog`, `CatalogInput`, `AccountType`, `MeterInput`, `PlanInput`,
+  `CreditTypeInput`, `OfferInput`, `ConversionInput`, `ReversalsInput`, `ReversalPolicy`,
+  `CreditPack`, `CreditPackInput`, `CodeCreditPackInput` and `PackError`.
+- **Ledger and lots:** `LedgerEntry`, `EntryKind`, `BalanceState`, `PeriodTotals`, `Lot`,
+  `IssuedLot`, `Draw`, `Hold`, `TypeBalance` and `Reversal`.
+- **Debits and reservations:** `Allocation`, `AllocationRequest`, `Funds`, `PeriodUsage`, `Payment`,
+  `InsufficientCredits`, `FailurePolicy`, `InvalidReservation` and `OutcomeCatalog`.
+- **Quotes and periods:** `Quote`, `QuoteError`, `Rate` and `Period`.
 
 ## `payload-payments/changes`
 
@@ -33,23 +40,24 @@ Types include `BillingCatalog`, `CatalogInput`, `MeterInput`, `PlanInput`, `Cred
 
 ## `payload-payments/http`
 
-| Export                                                                                                                                                                                                     | Description                                                  |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| `billingSchemas(catalog)`                                                                                                                                                                                  | `{ catalog, accounts }` schemas typed by the catalog's keys. |
-| `accountsResponseSchema` (`AccountsResponse`, `BillingAccount`), `providerSchema`                                                                                                                          | `GET <base>/accounts`.                                       |
-| `publicCatalog(catalog, packs)`                                                                                                                                                                            | The public catalog projection.                               |
-| `debitResponseSchema` (`DebitRequest`, `DebitResponse`), `allocationSchema`, `DEBIT_ERROR_CODES` (`DebitErrorCode`)                                                                                        | `POST <base>/debit`.                                         |
-| `reservationSchema` (`ReservationResponse`), `RESERVATION_STATUSES`, `captureRequestSchema`, `extendRequestSchema`, `failurePolicySchema` (`FailurePolicy`, `ReservationTerms`), `RESERVATION_ERROR_CODES` | Reservations.                                                |
-| `releaseResponseSchema`, `reservationStatusSchema`                                                                                                                                                         | The original release route and the `released` flag.          |
-| `historyPageSchema` (`HistoryPage`, `HistoryEntry`), `paymentsPageSchema` (`PaymentsPage`, `PaymentSummary`), `subscriptionResponseSchema` (`SubscriptionResponse`), `HISTORY_PAGE`                        | An account's history.                                        |
-| `checkoutRequestSchema` (`CheckoutRequest`), `checkoutResponseSchema`                                                                                                                                      | Checkouts.                                                   |
-| `offerPurchaseRequestSchema` (`OfferPurchaseRequest`), `offerPurchaseResponseSchema`                                                                                                                       | Offers.                                                      |
-| `refundRequestSchema`, `refundResponseSchema`                                                                                                                                                              | Refunds.                                                     |
-| `billingErrorResponseSchema` (`BillingErrorResponse`)                                                                                                                                                      | The error body.                                              |
+| Export                                                                                                                                                                                                                              | Description                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `billingSchemas(catalog)`                                                                                                                                                                                                           | `{ catalog, accounts }` schemas typed by the catalog's keys. |
+| `accountsResponseSchema` (`AccountsResponse`, `BillingAccount`), `providerSchema`                                                                                                                                                   | `GET <base>/accounts`.                                       |
+| `publicCatalog(catalog, packs)`                                                                                                                                                                                                     | The public catalog projection.                               |
+| `debitResponseSchema` (`DebitRequest`, `DebitResponse`), `allocationSchema`, `DEBIT_ERROR_CODES` (`DebitErrorCode`)                                                                                                                 | `POST <base>/debit`.                                         |
+| `reservationSchema` (`ReservationResponse`), `RESERVATION_STATUSES`, `captureRequestSchema`, `extendRequestSchema`, `failurePolicySchema` (`FailurePolicy`, `ReservationTerms`), `RESERVATION_ERROR_CODES`                          | Reservations.                                                |
+| `releaseResponseSchema`, `reservationStatusSchema`                                                                                                                                                                                  | The original release route and the `released` flag.          |
+| `historyPageSchema` (`HistoryPage`), `historyEntrySchema` (`HistoryEntry`), `paymentsPageSchema` (`PaymentsPage`), `paymentSummarySchema` (`PaymentSummary`), `subscriptionResponseSchema` (`SubscriptionResponse`), `HISTORY_PAGE` | An account's history.                                        |
+| `checkoutRequestSchema` (`CheckoutRequest`), `checkoutResponseSchema`                                                                                                                                                               | Checkouts.                                                   |
+| `offerPurchaseRequestSchema` (`OfferPurchaseRequest`), `offerPurchaseResponseSchema`                                                                                                                                                | Offers.                                                      |
+| `refundRequestSchema`, `refundResponseSchema`                                                                                                                                                                                       | Refunds.                                                     |
+| `billingErrorResponseSchema` (`BillingErrorResponse`)                                                                                                                                                                               | The error body.                                              |
 
 ## `payload-payments/client`
 
-`createBillingClient(catalog, fetch?, { base?, timeoutMs? })` (`PageRequest`, `CallFailure`);
+`createBillingClient(catalog, fetch?, { base?, timeoutMs? })` (`BillingClientOptions`, `PageRequest`,
+`CallFailure`);
 `serviceBillingClient({ baseUrl, apiKey, header?, base?, timeoutMs?, fetch? })` (`ServiceBillingClient`,
 `ServiceClientOptions`, `ServiceCharge`, `ServiceReservation`, `ServiceError`, `PAYER_CODES`);
 `forwardingFetch(headers, fetch?)`; `gate(snapshot, check, accountId?, now?)` (`GateCheck`,
@@ -96,7 +104,7 @@ See [Payment gateways](gateways.md).
 
 | Export                                                                                                                                                                                                                               | Description                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `billingPlugin(options)` (`BillingPluginOptions`, `BillingCollectionOptions`, `ReconcileOptions`)                                                                                                                                    | The plugin. See [Configuration](configuration.md).                                                                                                                                                              |
+| `billingPlugin(options)` (`BillingPluginOptions`, `BillingCollectionOptions`, `ReconcileOptions`, `FraudWarnings`, `CollectionCharge`, `ChargeData`)                                                                                 | The plugin. See [Configuration](configuration.md).                                                                                                                                                              |
 | `BillingAccounts`, `BillingAccess`, `BillingRule`, `Account`, `AccountMembership`, `BillingUser`, `BillingSession`, `roleAccess(roles)`                                                                                              | What the host supplies.                                                                                                                                                                                         |
 | `DEFAULT_SLUGS`, `BillingCollection`, `BillingSlugs`                                                                                                                                                                                 | Collection names and slugs.                                                                                                                                                                                     |
 | `createAccountAccess(catalog)`                                                                                                                                                                                                       | Server-side operations: `read`, `forSession`, `grant`, `credit`, `spend`, `balance`, `buyOffer` and `payments` (`create`, `confirm`, `fail`, `reverse`, `dispute`, `review`, `releaseReview`, `byProviderRef`). |
@@ -136,7 +144,7 @@ await billing.payments.create(payload, {
 await billing.payments.confirm(payload, { reference, provider: 'app_store', providerRef })
 ```
 
-Each call authorizes nothing: authorize the actor and the account before calling. Pass the Payload
+These calls check no permissions: authorize the actor and the account before calling. Pass the Payload
 request (`req`) where accepted to join an enclosing transaction.
 
 ### Gates

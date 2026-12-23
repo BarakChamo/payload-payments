@@ -18,7 +18,7 @@ const client = createBillingClient(catalog) // same-origin, under /api/billing
 | `options` | `{ base: '/api/billing' }` | `base` is the billing routes' path or URL: Payload's API route plus the plugin's `basePath`. `timeoutMs` is how long each call waits (15000). |
 
 Requests are sent with `cache: 'no-store'` and `credentials: 'same-origin'`. Every method resolves
-to a `Result`, never throws: `{ ok: true, value }`, or `{ ok: false, error: { code, message,
+to a `Result` and never throws: `{ ok: true, value }`, or `{ ok: false, error: { code, message,
 status? } }` with the route's error and HTTP status, `UNAVAILABLE` when billing could not be
 reached or did not answer within `timeoutMs` (`Billing did not answer in time.`), or
 `INVALID_RESPONSE` when the response does not match your catalog.
@@ -103,6 +103,7 @@ if (!reserved.ok) {
 	} else {
 		// billing is unavailable (error.code and error.status say why): retry or report
 	}
+	return
 }
 
 // ...the work finished with one render: keep one, refund the rest.
@@ -197,11 +198,14 @@ The `labels` bag replaces the words (`month`, `year`, `monthlyOnly`, `day`, `cre
 translation. Calls to action such as `Review …` and `Invitation only` stay your app's strings.
 
 ```ts
-const snapshot = (await client.getAccounts()).value
-for (const currency of sellingCurrencies(snapshot)) {
-	for (const pack of snapshot.catalog.creditPacks) {
-		const price = packPrice(snapshot, pack, currency)
-		if (price?.kind === 'fixed') console.log(pack.label, formatMoney(price.amount, currency))
+const accounts = await client.getAccounts()
+if (accounts.ok) {
+	const snapshot = accounts.value
+	for (const currency of sellingCurrencies(snapshot)) {
+		for (const pack of snapshot.catalog.creditPacks) {
+			const price = packPrice(snapshot, pack, currency)
+			if (price?.kind === 'fixed') console.log(pack.label, formatMoney(price.amount, currency))
+		}
 	}
 }
 ```

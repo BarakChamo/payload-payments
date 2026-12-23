@@ -1,12 +1,13 @@
 # Releasing
 
-1. Make sure `main` is green in CI.
+1. Make sure CI passed on the last pull request merged to `main`. Auto-merged pull requests don't
+   start a CI run on `main` itself.
 2. Update `version` in `package.json`, and give the matching `## x.y.z (date)` section at the top of
    `CHANGELOG.md` its release date.
 3. Run the local checks: `npm run release:check`. It runs the static checks (format, markdown,
-   unused code, lint, types), unit tests and the build, then `npm pack --dry-run`. Check that the
-   file list contains only `dist`, `README.md`, `CHANGELOG.md`, `LICENSE` and `package.json`, and no
-   test files.
+   unused code, lint, knowledge graph, types), unit tests and the build, then `npm pack --dry-run`.
+   Check that the file list contains only `dist`, `README.md`, `CHANGELOG.md`, `LICENSE` and
+   `package.json`, and no test files.
 4. Optionally run the full suites:
    - `npm test`, plus `TEST_DB=postgres npm run test:int` and `TEST_DB=mongodb npm run test:int`;
    - `scripts/test-payload3.sh all`;
@@ -20,7 +21,7 @@
 
    The **Release** workflow (`.github/workflows/release.yml`):
    - checks that the tag matches `package.json`;
-   - runs the checks;
+   - runs the static checks, unit tests and build;
    - publishes to npm, with provenance;
    - creates the GitHub release from the `CHANGELOG.md` section.
 

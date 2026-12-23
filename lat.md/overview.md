@@ -13,7 +13,7 @@ happened rather than trusting a webhook ([[gateways#Decide by lookup]]).
 The package ships several entry points so browser and service code never pull in Payload: the model,
 client and gateway contract are Payload-free.
 
-- `payload-payments` ([[src/index.ts]]): the catalog and pure billing model —
+- `payload-payments` ([[src/index.ts]]): the catalog and pure billing model:
   [[src/catalog.ts#defineBilling]], [[src/allocate.ts#allocate]], the fold
   [[src/ledger.ts#project]].
 - `/http` and `/changes` ([[src/http.ts]], [[src/changes.ts]]): zod wire schemas for every route,

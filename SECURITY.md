@@ -22,7 +22,7 @@ These parts of the plugin protect money and balances:
 - **Notice verification.** Gateways verify provider signatures before anything is read; payments
   are decided by looking them up at the provider, never from a notice's own claims.
 - **Payment confirmation.** A payment grants its credits once, only for the quoted amount and
-  currency, and only within its quote window.
+  currency, and only if it was made no later than an hour after its quote expired.
 - **Ledger integrity.** Ledger rows are append-only and sequenced per account, and every write is
   idempotent per key, so retries and races cannot double-spend or double-grant.
 - **Endpoint access.** Service debits, manual payments, refunds and reconcile are guarded by the
