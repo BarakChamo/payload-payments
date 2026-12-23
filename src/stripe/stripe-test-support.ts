@@ -1,9 +1,9 @@
 /**
  * @description Fixtures for the Stripe adapter's suites: a fake Stripe transport that answers each
- * request from routes a test sets, signed webhook delivery to the plugin's endpoint, accounts with
- * a recorded Stripe customer, subscription records and Stripe subscription bodies, and billing's
- * plan changes over the adapter's. The emulator has no subscriptions, so these stand in for
- * Stripe.
+ * request from routes a test sets, signed webhook delivery to the plugin's endpoint, pending packs
+ * and their paid Checkout sessions, accounts with a recorded Stripe customer, subscription records
+ * and Stripe subscription bodies, and billing's plan changes over the adapter's. The emulator has
+ * no subscriptions, so these stand in for Stripe.
  */
 
 import { invariant } from '@tenets/invariant'
@@ -12,12 +12,14 @@ import { handleEndpoints } from 'payload'
 import type { Payload } from 'payload'
 import { Stripe } from 'stripe'
 
-import { defineBilling } from '../index.js'
+import { defineBilling, parseCreditPack, quotePack } from '../index.js'
 import type { BillingCatalog } from '../index.js'
 import { membershipsOf } from '../plugin/accounts.js'
 import type { Account } from '../plugin/accounts.js'
 import { testUser } from '../plugin/credits-test-support.js'
 import { saveCustomerRef } from '../plugin/customers.js'
+import { setPayment } from '../plugin/payment-records.js'
+import { createPayment } from '../plugin/payments.js'
 import { planChanges } from '../plugin/plan-changes.js'
 import type { SubscriptionRecord } from '../plugin/subscription-records.js'
 import { stripePlanChanges } from './plan-changes.js'
@@ -274,4 +276,57 @@ export function annualStripe(input: { readonly start: number; readonly end: numb
 		},
 	})
 	return state
+}
+
+/** @description A pending Stripe payment for a 100-credit pack at $10.00. */
+export async function pendingPackOn(payload: Payload, billing: BillingCatalog, name: string) {
+	const boost = parseCreditPack(billing, {
+		key: 'boost',
+		label: 'Boost',
+		credits: 100,
+		price: 1000,
+	})
+	const user = await testUser(payload, name)
+	const [account] = await membershipsOf(payload, billing, user)
+	invariant(account !== undefined, 'A new user has a personal account.')
+	invariant(boost.ok, 'The test pack fits the catalog.')
+	const quote = quotePack(billing, { pack: boost.value, currency: 'usd' })
+	invariant(quote.ok, 'The pack is priced in USD.')
+	const payment = await createPayment(payload, {
+		account,
+		quote: quote.value,
+		provider: 'stripe',
+		quoteMinutes: billing.quoteMinutes,
+	})
+	const checkoutRef = `cs_${payment.reference}`
+	await setPayment(payload, payment, { checkoutRef })
+	return { account, payment: { ...payment, checkoutRef } }
+}
+
+/** @description A paid Checkout session for a payment, as Stripe reports it. */
+export function completedSession(
+	reference: string,
+	charged: Record<string, unknown>,
+	paidAt = new Date(),
+) {
+	return {
+		id: `cs_${reference}`,
+		object: 'checkout.session',
+		mode: 'payment',
+		status: 'complete',
+		payment_status: 'paid',
+		payment_intent: {
+			id: `pi_${crypto.randomUUID()}`,
+			object: 'payment_intent',
+			status: 'succeeded',
+			latest_charge: {
+				id: `ch_${crypto.randomUUID()}`,
+				object: 'charge',
+				created: Math.floor(paidAt.getTime() / 1000),
+			},
+		},
+		metadata: { billingPayment: reference },
+		currency_conversion: null,
+		...charged,
+	}
 }

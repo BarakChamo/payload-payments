@@ -32,7 +32,7 @@ const emulator = createServer(stripePlugin, { baseUrl })
 
 /**
  * @description Stripe's API, answered by the emulator. Its Checkout sessions omit what was charged,
- * which real Stripe always reports, so a session read gets the quote's charge filled in.
+ * and when, which real Stripe always reports, so a session read gets the quote's charge filled in.
  */
 async function stripeApi(request: Request): Promise<Response> {
 	const answered = await emulator.app.request(request)
@@ -44,7 +44,16 @@ async function stripeApi(request: Request): Promise<Response> {
 	return Response.json({
 		amount_total: 100,
 		currency: 'usd',
-		payment_intent: 'pi_emulated',
+		payment_intent: {
+			id: 'pi_emulated',
+			object: 'payment_intent',
+			status: 'succeeded',
+			latest_charge: {
+				id: 'ch_emulated',
+				object: 'charge',
+				created: Math.floor(Date.now() / 1000),
+			},
+		},
 		...session,
 	})
 }
