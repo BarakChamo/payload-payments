@@ -7,6 +7,11 @@
 - **Stripe:** a credit pack paid on time is granted however late billing settles it, such as after
   an outage. The lookup now reports when the charge was made; before, a payment settled more than an
   hour after its quote closed was refused as `PAYMENT_LATE` with the customer already charged. (#38)
+- The Billing tab's links and release buttons work with an admin route of `/` and a Next.js
+  `basePath`. Links went to `//collections/…` and releases posted outside the admin app. (#31)
+- A credit-pack checkout gives its gateway a notice URL that includes the Next.js `basePath`. It is
+  now built from `routes.api` and `NEXT_BASE_PATH` (set by `withPayload`) instead of the request's
+  URL. (#39)
 
 ### Docs
 

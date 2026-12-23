@@ -9,6 +9,7 @@
 
 import { invariant } from '@tenets/invariant'
 import type { Access, CollectionSlug, Payload, PayloadRequest } from 'payload'
+import { formatAdminURL } from 'payload/shared'
 
 import type { AccountType, BillingCatalog } from '../index.js'
 import type { BillingSlugs } from './slugs.js'
@@ -200,8 +201,21 @@ export async function accountRenamed(payload: Payload, accountId: string): Promi
 	}
 }
 
-/** @description Where a Payload instance's billing endpoints are mounted, such as `/billing`. */
-export const basePathOf = (payload: ConfigHolder): string => contextOf(payload).basePath
+/**
+ * @description Where the host serves a billing route: Payload's API route plus the plugin's base
+ * path, under the Next.js base path if there is one, on `origin` when given.
+ */
+export const billingUrl = (
+	payload: Pick<Payload, 'config'>,
+	path: `/${string}`,
+	origin?: string,
+): string =>
+	// Not from a request's URL: Next.js strips its base path there.
+	formatAdminURL({
+		apiRoute: payload.config.routes.api,
+		path: `/${contextOf(payload).basePath.replace(/^\/+/u, '')}${path}`,
+		...(origin === undefined ? {} : { serverURL: origin }),
+	})
 
 /** @description The access port of a Payload instance's billing. */
 export const accessOf = (payload: ConfigHolder): BillingAccess => contextOf(payload).access

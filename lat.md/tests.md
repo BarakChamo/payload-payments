@@ -232,6 +232,21 @@ renews.
 
 Confirming with a tampered quote token is refused, so a client cannot change what was priced.
 
+## Host paths
+
+Integration tests that billing's own addresses follow where the host mounts Payload
+([[plugin#Host paths]]).
+
+### Billing tab addresses follow the host
+
+The tab's links and both release buttons follow the admin route, API route and Next.js base path,
+including an admin route of `/`, and are unchanged on a default host.
+
+### Notice address follows the base path
+
+A credit-pack checkout gives the gateway a notice address under the Next.js base path, although the
+request's URL arrives without it.
+
 ## Stripe
 
 Integration tests of the Stripe adapter against the local Stripe emulator ([[stripe]]).

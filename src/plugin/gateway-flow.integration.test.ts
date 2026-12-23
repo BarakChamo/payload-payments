@@ -5,12 +5,13 @@
  * and notices about subscriptions reach the subscription provider.
  */
 
+import { handleEndpoints } from 'payload'
 import type { Payload } from 'payload'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { hmac } from '../gateway/index.js'
 import { TEST_SIGNATURE_HEADER } from '../gateway/testing/index.js'
-import { closeTestPayload } from './credits-test-support.js'
+import { closeTestPayload, origin } from './credits-test-support.js'
 import { gatewayHarness, gatewayHost, suiteGateways } from './gateway-harness.js'
 import { paymentByReference } from './payment-records.js'
 import { DEFAULT_SLUGS } from './slugs.js'
@@ -25,11 +26,47 @@ beforeAll(async () => {
 	payload = await gatewayHost([wallet.gateway, shared.gateway])
 })
 
+afterEach(() => {
+	vi.unstubAllEnvs()
+	vi.restoreAllMocks()
+})
+
 afterAll(async () => {
 	await closeTestPayload(payload)
 })
 
 describe('checkout through a gateway', () => {
+	// @lat: [[tests#Host paths#Notice address follows the base path]]
+	it.each([
+		{ base: '', notice: '/api/billing/providers/wallet/webhook' },
+		{ base: '/admin', notice: '/admin/api/billing/providers/wallet/webhook' },
+	])('should give the gateway $notice for base path "$base"', async ({ base, notice }) => {
+		// Given: a buyer on a host whose Next.js base path is `base`
+		const person = await buyer(`Mounted${base}`)
+		const start = vi.spyOn(wallet.gateway, 'startCheckout')
+		vi.stubEnv('NEXT_BASE_PATH', base)
+		// When: they check out; Next.js strips the base path from the URL and Payload's route adds it
+		// back to the path
+		const path = '/api/billing/credit-packs/checkout'
+		const response = await handleEndpoints({
+			config: payload.config,
+			path: `${base}${path}`,
+			request: new Request(`${origin}${path}`, {
+				method: 'POST',
+				headers: {
+					host: 'localhost',
+					origin,
+					'content-type': 'application/json',
+					...person.headers,
+				},
+				body: JSON.stringify({ accountId: person.account, pack: 'coins', currency: 'ngn' }),
+			}),
+		})
+		// Then: the gateway is told to post its notice under the base path
+		expect(response.status).toBe(200)
+		expect(start.mock.calls[0]?.[0].noticeUrl).toBe(`${origin}${notice}`)
+	})
+
 	it('should keep the gateway’s checkout id on a 32-hex payment', async () => {
 		// Given: a buyer
 		const person = await buyer('Ada')
