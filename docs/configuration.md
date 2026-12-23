@@ -264,7 +264,8 @@ Anyone else sees a refusal. Leave the option off on Payload 3: everything else w
 ## Endpoints
 
 `endpoints.basePath` (default `/billing`) is joined to Payload's API route, so the defaults are
-under `/api/billing`. See [HTTP API](http-api.md) for each route.
+under `/api/billing`. With a Next.js `basePath`, the notice URLs billing gives gateways and the
+Billing tab's links include it. See [HTTP API](http-api.md) for each route.
 
 ## Rates
 

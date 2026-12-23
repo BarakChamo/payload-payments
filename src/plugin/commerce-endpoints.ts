@@ -36,6 +36,7 @@ import { startGatewayCheckout } from './gateways.js'
 import { purchaseOffer } from './offers.js'
 import { createPayment, paymentByReference, paymentOperations } from './payments.js'
 import type { PaymentRecord } from './payments.js'
+import { billingUrl } from './ports.js'
 import { quoteIn } from './rates.js'
 import { reviewEndpoints } from './review-endpoints.js'
 import { isTransientConflict, retryTransient } from './write-conflicts.js'
@@ -116,17 +117,6 @@ function chosenGateway(
 		: candidates.find((gateway) => gateway.provider === named)
 }
 
-/**
- * @description Where a gateway posts notices: its route under this API, on the calling origin. The
- * API's own path comes from the request, since the host decides where Payload is mounted.
- */
-function noticeUrl(request: PayloadRequest, origin: string, basePath: string, provider: string) {
-	const suffix = `${basePath}/credit-packs/checkout`
-	const path = URL.canParse(request.url ?? '') ? new URL(request.url ?? '').pathname : ''
-	const api = path.endsWith(suffix) ? path.slice(0, -suffix.length) : '/api'
-	return `${origin}${api}${basePath}/providers/${provider}/webhook`
-}
-
 async function checkout(input: BillingEndpointInput, request: PayloadRequest) {
 	const body = checkoutRequestSchema.safeParse(await bodyOf(request))
 	if (!body.success) {
@@ -165,7 +155,7 @@ async function checkout(input: BillingEndpointInput, request: PayloadRequest) {
 		payment,
 		account: actor.account,
 		returnUrl: `${actor.origin}/?billing=${encodeURIComponent(body.data.pack)}`,
-		noticeUrl: noticeUrl(request, actor.origin, input.basePath, gateway.provider),
+		noticeUrl: billingUrl(request.payload, `/providers/${gateway.provider}/webhook`, actor.origin),
 	})
 	if (!started.ok) {
 		request.payload.logger.warn({

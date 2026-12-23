@@ -36,6 +36,16 @@ same check to requests that carry cookies and no `Authorization` header
 ([[src/plugin/endpoint-support.ts#privilegedRefusal]]), because that is what a cross-site form would
 send with a signed-in staff session; header-authenticated services are unaffected.
 
+## Host paths
+
+Addresses billing hands out are built with Payload's `formatAdminURL` from the config's routes and
+`NEXT_BASE_PATH`, which `withPayload` sets, never from the request's URL.
+
+Next.js strips its base path from a route handler's URL and does not add it to plain anchors, so the
+billing tab ([[src/admin/index.ts#AccountBillingView]]) asks for it, and
+[[src/plugin/ports.ts#billingUrl]] adds it to release routes and the notice address a checkout gives
+its gateway.
+
 ## Collections
 
 Billing installs eight collections whose slugs the host may rename and whose configs the host may

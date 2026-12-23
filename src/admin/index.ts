@@ -8,12 +8,13 @@
  */
 
 import type { Payload, PayloadRequest } from 'payload'
+import { formatAdminURL } from 'payload/shared'
 import { createElement } from 'react'
 import type { ReactNode } from 'react'
 
 import { accountOverview } from '../plugin/account-overview.js'
 import type { AccountOverview } from '../plugin/account-overview.js'
-import { accessOf, allows, basePathOf, catalogOf, slugsOf } from '../plugin/ports.js'
+import { accessOf, allows, billingUrl, catalogOf, slugsOf } from '../plugin/ports.js'
 import { ReleaseButton } from './release-button.js'
 
 /** @description What the overview reads from Payload's document view props. */
@@ -27,6 +28,16 @@ export interface AccountBillingViewProps {
 const h = createElement
 
 const when = (iso: string) => iso.slice(0, 16).replace('T', ' ')
+
+type Path = `/${string}`
+
+/** @description The admin's and billing's addresses, under the Next.js base path if there is one. */
+const routesOf = (payload: Payload) => ({
+	// Next.js does not add its base path to plain anchors, so these ask for it.
+	admin: (path: Path) =>
+		formatAdminURL({ adminRoute: payload.config.routes.admin, includeBasePath: true, path }),
+	billing: (path: Path) => billingUrl(payload, path),
+})
 
 /** @description A titled section of the overview. */
 function section(title: string, ...children: ReactNode[]) {
@@ -59,12 +70,12 @@ function table(headers: readonly string[], rows: readonly (readonly ReactNode[])
 /** @description The overview's sections, linking into the admin and the billing API. */
 function overviewOf(
 	overview: AccountOverview,
-	routes: { readonly admin: string; readonly billing: string },
+	routes: ReturnType<typeof routesOf>,
 	slugs: ReturnType<typeof slugsOf>,
 ) {
 	const { account } = overview
 	const list = (slug: string, field: string, value: string) =>
-		`${routes.admin}/collections/${slug}?where[${field}][equals]=${encodeURIComponent(value)}`
+		routes.admin(`/collections/${slug}?where[${field}][equals]=${encodeURIComponent(value)}`)
 	const link = (href: string, text: string) => h('a', { href }, text)
 	const subscription = overview.subscription
 	return h(
@@ -109,7 +120,7 @@ function overviewOf(
 			h(
 				'p',
 				null,
-				link(`${routes.admin}/collections/${slugs.ledger}/create`, 'Record an adjustment'),
+				link(routes.admin(`/collections/${slugs.ledger}/create`), 'Record an adjustment'),
 			),
 		),
 		section(
@@ -123,7 +134,7 @@ function overviewOf(
 					String(reservation.credits),
 					when(reservation.expiresAt),
 					h(ReleaseButton, {
-						url: `${routes.billing}/reservations/${encodeURIComponent(reservation.id)}/release`,
+						url: routes.billing(`/reservations/${encodeURIComponent(reservation.id)}/release`),
 					}),
 				]),
 				'Nothing held.',
@@ -158,7 +169,9 @@ function overviewOf(
 					String(payment.refunded),
 					payment.review === 'flagged' || payment.review === 'held'
 						? h(ReleaseButton, {
-								url: `${routes.billing}/payments/${encodeURIComponent(payment.reference)}/release-review`,
+								url: routes.billing(
+									`/payments/${encodeURIComponent(payment.reference)}/release-review`,
+								),
 							})
 						: '',
 					link(list(slugs.payments, 'reference', payment.reference), 'Open'),
@@ -189,9 +202,5 @@ export async function AccountBillingView(props: AccountBillingViewProps) {
 	if (overview === undefined) {
 		return h('p', { className: 'gutter--left gutter--right' }, 'This account has no billing yet.')
 	}
-	const routes = {
-		admin: payload.config.routes.admin,
-		billing: `${payload.config.routes.api}${basePathOf(payload)}`,
-	}
-	return overviewOf(overview, routes, slugsOf(payload))
+	return overviewOf(overview, routesOf(payload), slugsOf(payload))
 }
