@@ -4,8 +4,9 @@
  * Payload's admin renders the tab.
  */
 
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { accountOverview } from '../plugin/account-overview.js'
@@ -14,7 +15,15 @@ import type { CreditsHarness } from '../plugin/credits-test-support.js'
 import { paymentOperations } from '../plugin/payments.js'
 import { AccountBillingView } from './index.js'
 
+// The button posts from the browser, so static markup would not show where to.
+vi.mock('./release-button.js', () => ({
+	ReleaseButton: ({ url }: { readonly url: string }) =>
+		createElement('button', { 'data-url': url }, 'Release'),
+}))
+
 let harness: CreditsHarness
+/** @description Where the host mounts Payload: its routes and the Next.js base path. */
+let mount: { readonly admin: string; readonly api: string; readonly base: string }
 
 beforeAll(async () => {
 	harness = await bootCredits(undefined, {
@@ -25,17 +34,27 @@ beforeAll(async () => {
 					method: 'get',
 					path: '/overview/:id',
 					handler: async (req) => {
+						const { admin, api, base } = mount
+						vi.stubEnv('NEXT_BASE_PATH', base)
+						Object.assign(req.payload.config.routes, { admin, api })
 						const view = await AccountBillingView({
 							payload: req.payload,
 							id: String(req.routeParams?.['id']),
 							initPageResult: { req },
 						})
-						return Response.json({ html: renderToStaticMarkup(view) })
+						const html = renderToStaticMarkup(view)
+						vi.unstubAllEnvs()
+						Object.assign(req.payload.config.routes, { admin: '/admin', api: '/api' })
+						return Response.json({ html })
 					},
 				},
 			],
 		},
 	})
+})
+
+beforeEach(() => {
+	mount = { admin: '/admin', api: '/api', base: '' }
 })
 
 afterAll(async () => {
@@ -65,6 +84,13 @@ async function rendered(account: string, headers: Record<string, string>) {
 	const response = await harness.call(`/overview/${account}`, { headers })
 	return z.string().parse(response.body['html'])
 }
+
+/** @description Each value of an attribute in the markup, in order. */
+const valuesOf = (html: string, attribute: string) =>
+	html
+		.split(` ${attribute}="`)
+		.slice(1)
+		.map((rest) => rest.slice(0, rest.indexOf('"')))
 
 describe('accountOverview', () => {
 	it('should gather the account’s balances, reservations, ledger and payments', async () => {
@@ -119,6 +145,39 @@ describe('AccountBillingView', () => {
 		expect(html).toContain('Nothing held.')
 		expect(html).toContain('Release')
 	})
+
+	// @lat: [[tests#Host paths#Billing tab addresses follow the host]]
+	it.each([
+		{ admin: '/admin', api: '/api', base: '', links: '/admin', posts: '/api' },
+		{ admin: '/', api: '/api', base: '/admin', links: '/admin', posts: '/admin/api' },
+		{ admin: '/admin', api: '/rest', base: '/cms', links: '/cms/admin', posts: '/cms/rest' },
+	])(
+		'should link and release under $links and $posts for admin $admin, API $api and base "$base"',
+		async ({ links, posts, ...host }) => {
+			// Given: a customer with a held reservation and a held payment, on a host mounted there
+			const buyer = await customer(`mounted${host.base}${host.api}`)
+			const reference = await harness.walletPack(buyer)
+			await paymentOperations(catalog).review(harness.payload, {
+				reference,
+				warningRef: `w-${reference}`,
+				mode: 'hold',
+			})
+			mount = host
+			// When: staff open the account's billing tab
+			const html = await rendered(buyer.account, harness.staff.headers)
+			// Then: every link opens the admin there, and both releases post to billing's API there
+			const hrefs = valuesOf(html, 'href')
+			expect(hrefs.length).toBeGreaterThan(0)
+			expect(
+				hrefs.filter((href) => !href.startsWith(`${links}/collections/billing-`)),
+			).toStrictEqual([])
+			const urls = valuesOf(html, 'data-url')
+			expect(urls).toStrictEqual([
+				`${posts}/billing/reservations/${encodeURIComponent(buyer.reservation)}/release`,
+				`${posts}/billing/payments/${reference}/release-review`,
+			])
+		},
+	)
 
 	it('should refuse a member who is not staff', async () => {
 		// Given: a customer

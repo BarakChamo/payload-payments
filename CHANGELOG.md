@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- The Billing tab's links and release buttons work with an admin route of `/` and a Next.js
+  `basePath`. Links went to `//collections/…` and releases posted outside the admin app. (#31)
+- A credit-pack checkout gives its gateway a notice URL that includes the Next.js `basePath`. It is
+  now built from `routes.api` and `NEXT_BASE_PATH` (set by `withPayload`) instead of the request's
+  URL. (#39)
+
 ### Docs
 
 - Overage is billed only for a metered, non-reserving `POST <basePath>/debit`. Server-side charges
