@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Stripe:** a credit pack paid on time is granted however late billing settles it, such as after
+  an outage. The lookup now reports when the charge was made; before, a payment settled more than an
+  hour after its quote closed was refused as `PAYMENT_LATE` with the customer already charged. (#38)
+
 ### Docs
 
 - Overage is billed only for a metered, non-reserving `POST <basePath>/debit`. Server-side charges

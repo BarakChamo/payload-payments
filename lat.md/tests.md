@@ -245,6 +245,21 @@ An event without a valid Stripe signature is refused by the webhook ([[stripe#Sh
 An event claiming a session paid, while Stripe still holds the session open, is acknowledged and
 grants nothing ([[gateways#Decide by lookup]]).
 
+### Payment made on time and settled late
+
+A pack paid before its quote closed but settled hours later is granted once across reconcile and the
+retried event, because the charge's time decides, not the time of settling.
+
+### Delayed debit clears after billing failed it
+
+A debit started on time that billing failed while it was clearing is confirmed and granted when its
+success event arrives.
+
+### Paid session without its charge
+
+A paid session whose intent comes without its charge answers 503 for redelivery and stays pending,
+rather than being judged by the current time.
+
 ### Stripe refund reversed once
 
 A partial refund delivered as created, updated and redelivered events removes its credits once and

@@ -14,21 +14,27 @@
  * secret.
  */
 
-import { invariant } from '@tenets/invariant'
 import type { Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { PaymentGateway } from '../gateway/index.js'
-import { defineBilling, parseCreditPack, quotePack } from '../index.js'
-import { membershipsOf } from '../plugin/accounts.js'
+import { defineBilling } from '../index.js'
 import type { Account } from '../plugin/accounts.js'
 import { balanceOf } from '../plugin/balance.js'
-import { testPayload, testUser } from '../plugin/credits-test-support.js'
+import { testPayload } from '../plugin/credits-test-support.js'
 import { debit } from '../plugin/ledger.js'
-import { setPayment } from '../plugin/payment-records.js'
-import { createPayment, paymentByReference, paymentOperations } from '../plugin/payments.js'
+import { paymentByReference, paymentOperations } from '../plugin/payments.js'
 import { stripeBilling } from './index.js'
-import { deliver as deliverTo, fake, post, posted, serve, settings } from './stripe-test-support.js'
+import {
+	completedSession,
+	deliver as deliverTo,
+	fake,
+	pendingPackOn,
+	post,
+	posted,
+	serve,
+	settings,
+} from './stripe-test-support.js'
 
 const catalog = defineBilling({
 	id: 'reversals',
@@ -38,7 +44,6 @@ const catalog = defineBilling({
 	meters: {},
 	plans: { free: { label: 'Free', grants: { credits: 0 }, limits: {} } },
 })
-const boost = parseCreditPack(catalog, { key: 'boost', label: 'Boost', credits: 100, price: 1000 })
 
 let payload: Payload
 let gateway: PaymentGateway
@@ -47,24 +52,7 @@ let gateway: PaymentGateway
 const deliver = async (type: string, object: Record<string, unknown>) =>
 	deliverTo(payload, type, object)
 
-/** @description A pending Stripe payment for a 100-credit pack at $10.00. */
-async function pendingPack(name: string) {
-	const user = await testUser(payload, name)
-	const [account] = await membershipsOf(payload, catalog, user)
-	invariant(account !== undefined, 'A new user has a personal account.')
-	invariant(boost.ok, 'The test pack fits the catalog.')
-	const quote = quotePack(catalog, { pack: boost.value, currency: 'usd' })
-	invariant(quote.ok, 'The pack is priced in USD.')
-	const payment = await createPayment(payload, {
-		account,
-		quote: quote.value,
-		provider: 'stripe',
-		quoteMinutes: catalog.quoteMinutes,
-	})
-	const checkoutRef = `cs_${payment.reference}`
-	await setPayment(payload, payment, { checkoutRef })
-	return { account, payment: { ...payment, checkoutRef } }
-}
+const pendingPack = async (name: string) => pendingPackOn(payload, catalog, name)
 
 /** @description Stripe answers a lookup of the payment's Checkout session with `session`. */
 function stripeHolds(session: Readonly<Record<string, unknown>> & { readonly id: string }) {
@@ -246,21 +234,6 @@ describe('Stripe reversal webhooks', () => {
 		await expect(paymentByReference(payload, reference)).resolves.toMatchObject({ dispute: 'won' })
 	})
 })
-
-/** @description A paid Checkout session for a payment, as Stripe reports it. */
-function completedSession(reference: string, charged: Record<string, unknown>) {
-	return {
-		id: `cs_${reference}`,
-		object: 'checkout.session',
-		mode: 'payment',
-		status: 'complete',
-		payment_status: 'paid',
-		payment_intent: `pi_${crypto.randomUUID()}`,
-		metadata: { billingPayment: reference },
-		currency_conversion: null,
-		...charged,
-	}
-}
 
 describe('Stripe Checkout sessions', () => {
 	it('should confirm a session Adaptive Pricing showed in another currency by its source amount', async () => {

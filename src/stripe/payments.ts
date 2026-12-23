@@ -78,8 +78,23 @@ function intentFailed(session: Stripe.Checkout.Session): boolean {
 }
 
 /**
+ * @description When the customer paid: when the intent's charge was made. A session without an
+ * intent has no charge to read, and null means Stripe left out one it should have.
+ */
+function paidAtOf(session: Stripe.Checkout.Session): { paidAt?: Date } | null {
+	const intent = session.payment_intent
+	if (intent === null) {
+		return {}
+	}
+	const charge = typeof intent === 'object' ? intent.latest_charge : null
+	return typeof charge === 'object' && charge !== null
+		? { paidAt: new Date(charge.created * 1000) }
+		: null
+}
+
+/**
  * @description A Checkout session as a payment outcome; a paid session that does not say what it
- * charged is an answer billing cannot use.
+ * charged, or when, is an answer billing cannot use.
  */
 function outcomeOf(session: Stripe.Checkout.Session): Result<PaymentOutcome, GatewayError> {
 	const reference = referenceOf(session) ?? ''
@@ -94,17 +109,25 @@ function outcomeOf(session: Stripe.Checkout.Session): Result<PaymentOutcome, Gat
 		return ok({ status: 'pending', reference, summary })
 	}
 	const charged = chargedIn(session)
-	return charged === undefined
-		? err(
-				gatewayError(PROVIDER, 'INVALID_RESPONSE', 'Stripe did not say what the session charged.'),
-			)
-		: ok({
-				status: 'paid',
-				reference,
-				...charged,
-				providerRef: idOf(session.payment_intent) ?? session.id,
-				summary,
-			})
+	if (charged === undefined) {
+		return err(
+			gatewayError(PROVIDER, 'INVALID_RESPONSE', 'Stripe did not say what the session charged.'),
+		)
+	}
+	const paid = paidAtOf(session)
+	if (paid === null) {
+		return err(
+			gatewayError(PROVIDER, 'INVALID_RESPONSE', 'Stripe did not say when the session was paid.'),
+		)
+	}
+	return ok({
+		status: 'paid',
+		reference,
+		...charged,
+		...paid,
+		providerRef: idOf(session.payment_intent) ?? session.id,
+		summary,
+	})
 }
 
 /**
@@ -297,7 +320,7 @@ export function stripePaymentGateway(input: StripeGatewayInput): PaymentGateway 
 				return err(gatewayError(PROVIDER, 'NOT_FOUND', 'The payment has no Checkout session.'))
 			}
 			const session = await stripe.checkout.sessions.retrieve(keys.checkoutRef, {
-				expand: ['payment_intent'],
+				expand: ['payment_intent.latest_charge'],
 			})
 			return outcomeOf(session)
 		},

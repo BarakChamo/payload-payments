@@ -24,7 +24,13 @@ function session(state: 'open' | 'paid' | 'failed') {
 		payment_status: state === 'paid' ? 'paid' : 'unpaid',
 		amount_total: 500,
 		currency: 'usd',
-		payment_intent: 'pi_contract',
+		payment_intent: {
+			id: 'pi_contract',
+			object: 'payment_intent',
+			status: state === 'paid' ? 'succeeded' : 'requires_payment_method',
+			latest_charge:
+				state === 'paid' ? { id: 'ch_contract', object: 'charge', created: 1_700_000_000 } : null,
+		},
 		metadata: { billingPayment: reference },
 	}
 }
