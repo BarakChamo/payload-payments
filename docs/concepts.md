@@ -38,8 +38,7 @@ Row kinds: `usage` (a debit), `purchase`, `adjustment`, `spend`, `expiry`, `reve
 
 The **balance** is a fold of the ledger. `billing-balances` caches the fold per account with the
 sequence it reached; a read folds the snapshot plus any later rows, and rebuilds the snapshot when
-it is missing or stale. The fold is deterministic: applying rows in sequence order from any snapshot
-reaches the same state.
+it is missing or stale. Applying rows in sequence order from any snapshot reaches the same state.
 
 Every key is an **idempotency key**. Debits, grants, spends and offer purchases replay the first
 result when called again with the same key, and answer `KEY_CONFLICT` (or `GRANT_KEY_CONFLICT`)
@@ -68,8 +67,7 @@ When none of these covers the cost, the debit fails with `INSUFFICIENT_CREDITS`,
 was `required` and what was `available`.
 
 Expired lots are written off with an `expiry` row the next time the account's balance is read, and
-are never drawn. Reading each account's balance on a schedule is therefore an expiry sweep; nothing
-else has to run.
+are never drawn. To write them off promptly, read each account's balance on a schedule.
 
 ### Periods
 
@@ -97,9 +95,9 @@ last at most the meter's `reservation.maxTtlMinutes`, or a day. Its failure poli
 is `'release'` by default (keep nothing), `'capture'` (keep everything) or `{ capture: n }` (keep
 n units of a metered reservation).
 
-**Expiry is failure.** A reservation neither captured nor released before it expires is failed
-under its policy when it is next read or the account's balance is read: with the default policy its
-credits return, with `'capture'` they stay spent. Each ending is one ledger row, written once.
+A reservation nobody ends before it expires counts as failed. Its policy applies when it, or the
+account's balance, is next read: with the default policy its credits return, with `'capture'` they
+stay spent. Each ending is one ledger row, written once.
 
 ## Credit packs
 
@@ -139,9 +137,13 @@ A **payment** records money taken for a credit pack. Its life:
    the gateway's own `expiry` range.
 3. **Decision.** The payment is decided by a **lookup**, asking the gateway what happened, whether
    triggered by a notice or by a reconcile run. A paid lookup confirms it; a failed one fails it.
-4. **Grant.** Confirmation issues the pack's lots exactly once. A paid amount or currency that
-   differs from the quote, or a payment first confirmed more than an hour after its quote expired,
-   grants nothing: the payment is failed and logged for an operator to refund.
+4. **Grant.** Confirmation issues the pack's lots exactly once. A payment grants nothing if its
+   amount or currency differs from the quote, or if it was made more than an hour after the quote
+   expired: it is failed and logged for an operator to refund.
+
+The hour is judged by when the customer paid (the lookup's `paidAt`), so a payment made on time is
+granted however late billing hears of it. If the gateway doesn't report `paidAt`, the time of
+confirmation is used.
 
 Payments taken outside any gateway are recorded by staff (provider `manual`) and confirmed at
 once, or created and confirmed by product code (`createAccountAccess(catalog).payments`) after it

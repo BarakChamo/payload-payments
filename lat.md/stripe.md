@@ -19,8 +19,8 @@ The payment intent id is the `providerRef` (the session id when there is no inte
 Pricing the lookup reports the amount in the session's source currency, so the payment matches
 billing's quote. `paidAt` is when the intent's charge was made, so a payment made on time is granted
 however late it settles. A paid session that does not say what it charged, or whose intent comes
-without its charge, is treated as invalid and looked up later. Disputes are decided by the dispute's current state read from Stripe, so out-of-order
-events apply correctly.
+without its charge, is treated as invalid and looked up later. Disputes are decided by the dispute's
+current state read from Stripe, so out-of-order events apply correctly.
 
 ## Tax
 

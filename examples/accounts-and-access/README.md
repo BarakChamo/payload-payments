@@ -21,7 +21,7 @@ collections and routes are installed under names the host chose.
     plugin refuses one that drops a billing field or changes the slug.
   - The routes are served under `/api/money` instead of `/api/billing`, and the rest of billing's
     admin sits in a "Money" group.
-- **Tests that prove it:**
+- **Tests that check:**
   - an organization's members see it, and an outsider neither sees it nor can buy for it;
   - support may read the ledger and a customer may not;
   - finance can adjust credits and support cannot.

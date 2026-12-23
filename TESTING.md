@@ -54,7 +54,7 @@ scripts/test-payload3.sh typecheck
 scripts/test-payload3.sh unit
 TEST_DB=postgres scripts/test-payload3.sh int
 scripts/test-payload3.sh e2e
-scripts/test-payload3.sh all            # typecheck, unit, and int on all three databases
+scripts/test-payload3.sh all            # typecheck, unit, int on all three databases, and e2e
 ```
 
 `npm run test:payload3` runs `all`.
@@ -68,7 +68,7 @@ The Stripe adapter is tested three ways:
    signatures.
 2. **The emulator** (integration): `@emulators/stripe` runs a local Stripe API. A pack checkout is
    created against it, and a signed `checkout.session.completed` delivered twice grants the credits
-   once, through the lookup.
+   once, through the lookup. A pack paid on time but settled late is still granted.
 3. **Live** (`npm run test:live`): Stripe test mode. Set `STRIPE_SECRET_KEY` to a `sk_test_` key
    in your environment or `.env`; the suite signs its own webhook events, so it needs no webhook
    secret. It lives in `examples/stripe-subscriptions/stripe-sandbox.live.test.ts`, skips itself
@@ -87,7 +87,8 @@ drives it with Playwright (Chromium). Install the browser once with
 
 `.github/workflows/ci.yml` runs the static checks (`npm run check:static`) once; unit and
 integration tests on Payload 4 and Payload 3 across SQLite, Postgres and MongoDB, with a typecheck
-on Payload 3; the e2e suite on both majors; and the build with `npm pack --dry-run`.
+on Payload 3; the e2e suite on both majors; the live Stripe suite, on branches of this repository;
+and the build with `npm pack --dry-run`.
 
 A unit test that needs a browser declares `// @vitest-environment jsdom` on its first line, as
 `src/react-mount.unit.test.ts` does.

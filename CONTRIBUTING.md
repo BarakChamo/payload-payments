@@ -33,11 +33,12 @@ npm run test:payload3                # if you touched anything version-sensitive
 
 `npm run check:static` runs only the fast checks: oxfmt, rumdl, knip, oxlint, `lat check` and TypeScript.
 
-CI runs all of these on Payload 3 and Payload 4 across SQLite, Postgres and MongoDB, and every check
-must pass before a pull request can merge.
+CI runs the unit and integration tests on Payload 3 and 4 across SQLite, Postgres and MongoDB, the
+e2e suite on both majors, and the static checks and build once. Every check must pass before a pull
+request can merge.
 
 The live Stripe suite (`npm run test:live`) needs a Stripe test-mode key. Contributors don't need
-to run it; maintainers run it before releases.
+to run it: CI runs it for branches of this repository.
 
 ## Guidelines
 

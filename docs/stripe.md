@@ -66,8 +66,8 @@ writes carry idempotency keys, so a retry is safe. `StripeSettings.timeoutMs` an
    It creates:
    - one product per paid plan, `<catalog.id>_plan_<plan>`;
    - a recurring price per interval, looked up by `<catalog.id>_plan_<plan>_month` or `_year`;
-   - for each meter with `overage`, a Stripe meter (`<catalog.id>_<meter>`) and a metered price
-     (`<catalog.id>_overage_<meter>`).
+   - for each meter with `overage`, a Stripe meter (`<catalog.id>_<meter>`), and a product and
+     metered price (both `<catalog.id>_overage_<meter>`).
 
    Every price is tax-exclusive: it is the price before tax, and Stripe Tax adds tax on top when
    `automaticTax` is on. A price synced before prices stated a tax behavior is marked exclusive in
@@ -183,7 +183,7 @@ A Checkout session billing did not start (no `billingPayment` metadata) is ignor
 | Checkout       | A hosted Checkout session in `payment` mode with one inline, tax-exclusive line item (the quote), `metadata.billingPayment` and `metadata.billingAccount`. With `automaticTax`, Stripe Tax adds tax on top.                                                                                                                                                    |
 | Customers      | The account's Stripe customer, created on its first checkout and kept in `billing-customers`; subscriptions are matched to accounts through it.                                                                                                                                                                                                                |
 | Lookup         | Retrieves the session with its payment intent and charge: `expired`, or `complete` with a cancelled or failed payment intent, is `failed`; not yet `complete` is `open`; `complete` and `unpaid` is `pending`; paid is `paid`, for the session's subtotal (the amount before tax), at the time its charge was made.                                            |
-| `providerRef`  | The payment intent id.                                                                                                                                                                                                                                                                                                                                         |
+| `providerRef`  | The payment intent id, or the session id when there is no intent.                                                                                                                                                                                                                                                                                              |
 | Refunds        | `refunds.create` on the payment intent, with billing's idempotency key and the amount billing asked for in `metadata.billingRefund`. A refund of everything left sends no amount, so Stripe refunds the rest of the charge; a partial one is converted to the charge (see [Tax](#tax)). Credits are reversed when a refund event reports the refund succeeded. |
 | Fraud warnings | An early fraud warning naming a payment intent is applied to the pack payment with that `providerRef`, once per warning, as the `fraudWarnings` option says: logged, flagged for staff review, or held (credits frozen until staff release it).                                                                                                                |
 | Disputes       | Each `charge.dispute.*` event is decided by the dispute's current state, read from Stripe, so events arriving out of order apply correctly. An open dispute or inquiry freezes the payment's credits; a won dispute, a closed inquiry (`warning_closed`) or a `prevented` dispute releases them; a lost one charges back.                                      |
@@ -193,8 +193,8 @@ A Checkout session billing did not start (no `billingPayment` metadata) is ignor
 With [Adaptive Pricing](https://docs.stripe.com/payments/checkout/adaptive-pricing), Stripe may
 show the buyer a local currency. The lookup reports the amount in the currency the session was
 created in, from `currency_conversion.source_currency` and its `amount_subtotal`, so the payment
-matches billing's quote. A paid session that does not say what it charged is treated as an invalid
-answer and looked up again later. Refunds of a converted payment are sent in the currency charged,
+matches billing's quote. A paid session that does not say what it charged, or when, is treated as an
+invalid answer and looked up again later. Refunds of a converted payment are sent in the currency charged,
 converted the same way as tax.
 
 ## Tax

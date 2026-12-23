@@ -97,7 +97,8 @@ share one safe-to-show shape built by [[src/plugin/endpoint-support.ts#fail]]. T
 The browser and services talk to the routes through typed clients that share the wire schemas and a
 15-second default timeout.
 
-[[src/client.ts#createBillingClient]] covers every route;
+[[src/client.ts#createBillingClient]] covers the session, manager and service routes, not the staff,
+webhook or reconcile ones;
 [[src/service-client.ts#serviceBillingClient]] is a narrower client for a service account that
 classifies failures as payer-side or unavailable. [[src/react.ts#createBillingHooks]] wraps one
 account snapshot in a provider and hooks; [[src/gate.ts#gate]] and

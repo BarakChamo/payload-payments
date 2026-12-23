@@ -1,6 +1,6 @@
 # Scheduling reconcile
 
-Providers deliver notices at least once, usually. A notice can still be lost: your app was down
+Providers usually deliver each notice at least once, but one can still be lost: your app was down
 past the provider's retry window, a webhook endpoint was misconfigured, or a firewall dropped it.
 **Reconcile** settles those payments by asking each gateway what happened.
 
@@ -33,6 +33,10 @@ your environment, and never send it to a browser.
 
 Payments are settled one at a time, and each settles on its own, so one failure does not stop the
 rest. A run is safe to repeat or overlap: confirmation is idempotent per payment.
+
+A payment made on time is still credited after a long outage if the gateway reports when it was paid,
+as Stripe's does. If the gateway doesn't, a payment confirmed more than an hour after its quote
+expired is failed and logged for you to refund.
 
 **How often:** every 5 to 15 minutes suits most apps. Raise `batch` if pending payments pile up
 faster than one batch per run.

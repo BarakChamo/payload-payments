@@ -39,13 +39,13 @@ const payload = await getPayload({
 
 `TestHostOptions` takes every `billingPlugin` option except `accounts`, plus:
 
-| Option       | Default         | Description                                                    |
-| ------------ | --------------- | -------------------------------------------------------------- |
-| `db`         | (required)      | The database adapter.                                          |
-| `hosts`      | `['localhost']` | Allowed purchase origins.                                      |
-| `access`     | `testAccess`    | The access rules.                                              |
-| `accountIds` | `'number'`      | The account collection's id type: `'number'` or `'text'`.      |
-| `host`       | none            | Your own `onInit` and `endpoints`, which the plugin must keep. |
+| Option       | Default         | Description                                                                       |
+| ------------ | --------------- | --------------------------------------------------------------------------------- |
+| `db`         | (required)      | The database adapter.                                                             |
+| `hosts`      | `['localhost']` | Allowed purchase origins.                                                         |
+| `access`     | `testAccess`    | The access rules.                                                                 |
+| `accountIds` | `'number'`      | The account collection's id type: `'number'` or `'text'`.                         |
+| `host`       | none            | Your own `onInit`, `endpoints`, `collections` and `jobs`, which the plugin keeps. |
 
 ### Driving routes
 
